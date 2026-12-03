@@ -14,16 +14,17 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Stand still for one second and you glow (team-coloured); move and it stops.
+ * Stand still for one second and you glow (team-coloured) until five seconds after you move again.
  *
- * <p>The glow lasts {@link #GLOW_TICKS} and is refreshed every tick while the player keeps still, so it fades within
- * half a second of moving and cannot outlive the card. Nothing is removed explicitly: that used to delete glowing
+ * <p>The glow lasts {@link #GLOW_TICKS} and is refreshed every tick while the player keeps still. When it faded within
+ * half a second of moving, stopping for a moment cost nothing; now hiding still gives the spot away for a while. It
+ * cannot outlive the card by more than those five seconds. Nothing is removed explicitly: that used to delete glowing
  * from other sources too, such as the killer highlight or a spectral arrow.</p>
  */
 public class StillGlowRule implements WildcardRule {
     private static final int STILL_THRESHOLD_TICKS = 20;
     private static final double MOVE_THRESHOLD_SQUARED = 0.0004;
-    private static final int GLOW_TICKS = 10;
+    private static final int GLOW_TICKS = 5 * 20;
 
     private final Map<UUID, Vec3> lastPositions = new HashMap<>();
     private final Map<UUID, Integer> stillTicks = new HashMap<>();

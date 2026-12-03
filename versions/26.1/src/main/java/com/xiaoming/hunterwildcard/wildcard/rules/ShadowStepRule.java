@@ -22,26 +22,52 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Land a hit on another player and they blink to a safe spot 2 to 8 blocks away; you hit an afterimage. In 2.0 this
  * card also replaces the former hurt-teleport card.
+ *
+ * <p>Each player holds {@link #MAX_CHARGES} blinks and gets one back every {@link #RECHARGE_TICKS}. With only a short
+ * cooldown a player could not be hit at all for the whole card; now steady pressure gets through.</p>
  */
 public class ShadowStepRule implements WildcardRule {
     private static final int STEP_COOLDOWN_TICKS = 10;
+    private static final int MAX_CHARGES = 3;
+    private static final int RECHARGE_TICKS = 20 * 20;
     /** Blocks searched up and down the target column for a safe spot. */
     private static final int VERTICAL_SEARCH = 8;
     private static final double MIN_DISTANCE = 2.0;
     private static final double MAX_DISTANCE = 8.0;
 
     private final Map<UUID, Integer> lastStepTick = new HashMap<>();
+    private final Map<UUID, Integer> charges = new HashMap<>();
+    /** Tick at which a player missing a charge gets the next one back. */
+    private final Map<UUID, Integer> rechargeAt = new HashMap<>();
     private int ticks;
 
     @Override
     public void onStart(GameContext context) {
         ticks = 0;
         lastStepTick.clear();
+        charges.clear();
+        rechargeAt.clear();
     }
 
     @Override
     public void onTick(GameContext context, int remainingTicks) {
         ticks++;
+        rechargeAt.entrySet().removeIf(entry -> {
+            if (ticks < entry.getValue()) {
+                return false;
+            }
+            int now = Math.min(MAX_CHARGES, charges.getOrDefault(entry.getKey(), MAX_CHARGES) + 1);
+            charges.put(entry.getKey(), now);
+            ServerPlayer player = context.getServer().getPlayerList().getPlayer(entry.getKey());
+            if (player != null) {
+                player.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.shadow_step.recharged", now, MAX_CHARGES), true);
+            }
+            if (now < MAX_CHARGES) {
+                entry.setValue(ticks + RECHARGE_TICKS);
+                return false;
+            }
+            return true;
+        });
     }
 
     /**
@@ -58,11 +84,15 @@ public class ShadowStepRule implements WildcardRule {
         if (last != null && ticks - last < STEP_COOLDOWN_TICKS) {
             return amount;
         }
-        if (!blinkRandomly(world, target, context.getRandom())) {
+        int left = charges.getOrDefault(target.getUUID(), MAX_CHARGES);
+        if (left <= 0 || !blinkRandomly(world, target, context.getRandom())) {
             return amount;
         }
+        left--;
+        charges.put(target.getUUID(), left);
+        rechargeAt.putIfAbsent(target.getUUID(), ticks + RECHARGE_TICKS);
         lastStepTick.put(target.getUUID(), ticks);
-        target.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.shadow_step.stepped"), true);
+        target.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.shadow_step.stepped_charges", left, MAX_CHARGES), true);
         attacker.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.shadow_step.missed"), true);
         return 0.0F;
     }
@@ -70,6 +100,8 @@ public class ShadowStepRule implements WildcardRule {
     @Override
     public void onStop(GameContext context) {
         lastStepTick.clear();
+        charges.clear();
+        rechargeAt.clear();
     }
 
     /** Teleports to a safe spot in a random direction; false when the chosen column has none. */

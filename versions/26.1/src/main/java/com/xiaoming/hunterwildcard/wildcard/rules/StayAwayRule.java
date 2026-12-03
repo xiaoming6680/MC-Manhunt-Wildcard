@@ -3,9 +3,13 @@ package com.xiaoming.hunterwildcard.wildcard.rules;
 import com.xiaoming.hunterwildcard.game.GameContext;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
 import com.xiaoming.hunterwildcard.wildcard.CardItems;
+import com.xiaoming.hunterwildcard.wildcard.RuleEffects;
 import com.xiaoming.hunterwildcard.wildcard.WildcardRule;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
@@ -15,7 +19,11 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Unit;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
@@ -24,7 +32,10 @@ import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 
 /**
- * "Stay away!": every runner in the field holds exactly one Sharpness 255 golden sword.
+ * "Stay away!": every runner in the field holds exactly one Sharpness 255 golden sword, good for
+ * {@link #STRIKES} melee hits on hunters. After the last one it turns into a plain golden sword. While a runner holds a
+ * sharp one in the main hand they glow, so hunters can tell who to avoid. An unlimited sword kept every hunter away for
+ * the whole card; now the runner has to choose when to strike.
  *
  * <ul>
  *   <li>It is a card item (see {@link CardItems}): it cannot go into containers or bundles, and any copy left
@@ -39,8 +50,13 @@ public class StayAwayRule implements WildcardRule {
     private static final String CARD_ID = "stay_away";
     private static final int SHARPNESS_LEVEL = 255;
     private static final int REFRESH_INTERVAL_TICKS = 20;
+    private static final int STRIKES = 3;
+    /** Refreshed every second while the sharp sword is in the main hand. */
+    private static final int GLOW_TICKS = 30;
 
     private static boolean active;
+    /** Strikes each runner has left; the count survives death, so a new sword is plain once they are used up. */
+    private final Map<UUID, Integer> strikesLeft = new HashMap<>();
 
     public static boolean isActive() {
         return active;
@@ -53,6 +69,7 @@ public class StayAwayRule implements WildcardRule {
     @Override
     public void onStart(GameContext context) {
         active = true;
+        strikesLeft.clear();
         for (ServerPlayer runner : context.getActiveRunners()) {
             ensureOneSword(context.getServer(), runner);
         }
@@ -65,7 +82,34 @@ public class StayAwayRule implements WildcardRule {
         }
         for (ServerPlayer runner : context.getActiveRunners()) {
             ensureOneSword(context.getServer(), runner);
+            if (isSharp(runner) && isStayAwaySword(runner.getMainHandItem())) {
+                RuleEffects.refresh(runner, MobEffects.GLOWING, 0, GLOW_TICKS, false);
+            }
         }
+    }
+
+    /** Counts a melee hit with the sharp sword on a hunter; the hit itself keeps its damage. */
+    @Override
+    public float modifyDamage(GameContext context, LivingEntity victim, DamageSource source, float amount) {
+        if (!(source.getEntity() instanceof ServerPlayer runner) || source.getDirectEntity() != runner
+                || !(victim instanceof ServerPlayer hunter) || !context.getTeamManager().isRunner(runner)
+                || !context.getTeamManager().isHunter(hunter)
+                || !isStayAwaySword(runner.getMainHandItem()) || !isSharp(runner)) {
+            return amount;
+        }
+        int left = strikesLeft.getOrDefault(runner.getUUID(), STRIKES) - 1;
+        strikesLeft.put(runner.getUUID(), left);
+        if (left > 0) {
+            runner.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.stay_away.strike", left), true);
+        } else {
+            runner.setItemInHand(InteractionHand.MAIN_HAND, createSword(context.getServer(), false));
+            runner.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.stay_away.spent"), true);
+        }
+        return amount;
+    }
+
+    private boolean isSharp(ServerPlayer runner) {
+        return strikesLeft.getOrDefault(runner.getUUID(), STRIKES) > 0;
     }
 
     @Override
@@ -83,6 +127,7 @@ public class StayAwayRule implements WildcardRule {
     @Override
     public void onStop(GameContext context) {
         active = false;
+        strikesLeft.clear();
         MinecraftServer server = context.getServer();
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             CardItems.removeAll(player, CARD_ID);
@@ -99,7 +144,7 @@ public class StayAwayRule implements WildcardRule {
     }
 
     /** Keeps exactly one sword: extra copies are removed, a missing one is given when there is room. */
-    private static void ensureOneSword(MinecraftServer server, ServerPlayer runner) {
+    private void ensureOneSword(MinecraftServer server, ServerPlayer runner) {
         Inventory inventory = runner.getInventory();
         boolean found = isStayAwaySword(runner.containerMenu.getCarried());
         for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
@@ -117,18 +162,23 @@ public class StayAwayRule implements WildcardRule {
             runner.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.stay_away.inventory_full"), true);
             return;
         }
-        inventory.add(createSword(server));
+        inventory.add(createSword(server, isSharp(runner)));
         runner.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.stay_away.received"), true);
     }
 
-    private static ItemStack createSword(MinecraftServer server) {
+    /** The sword; a plain one (no Sharpness, grey name) once the runner's strikes are used up. */
+    private static ItemStack createSword(MinecraftServer server, boolean sharp) {
         ItemStack stack = new ItemStack(Items.GOLDEN_SWORD);
         Registry<Enchantment> enchantments = server.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
-        Holder<Enchantment> sharpness = enchantments.getOrThrow(Enchantments.SHARPNESS);
-        stack.enchant(sharpness, SHARPNESS_LEVEL);
+        if (sharp) {
+            Holder<Enchantment> sharpness = enchantments.getOrThrow(Enchantments.SHARPNESS);
+            stack.enchant(sharpness, SHARPNESS_LEVEL);
+        }
         stack.enchant(enchantments.getOrThrow(Enchantments.VANISHING_CURSE), 1);
         stack.set(DataComponents.UNBREAKABLE, Unit.INSTANCE);
-        stack.set(DataComponents.ITEM_NAME, HunterWildcardText.translatable("item.stay_away_sword").withStyle(ChatFormatting.GOLD));
+        stack.set(DataComponents.ITEM_NAME, sharp
+                ? HunterWildcardText.translatable("item.stay_away_sword").withStyle(ChatFormatting.GOLD)
+                : HunterWildcardText.translatable("item.stay_away_sword.spent").withStyle(ChatFormatting.GRAY));
         return CardItems.tag(stack, CARD_ID);
     }
 }

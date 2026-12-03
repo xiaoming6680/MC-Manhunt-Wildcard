@@ -25,7 +25,7 @@ import net.minecraft.world.entity.player.Player;
 /**
  * Sneaking freezes you in place for at most five seconds: invisible and safe from other players and mobs, but
  * you cannot move, attack, use items or place blocks. Standing up ends it; a freeze of half a second or more is
- * followed by a ten-second cooldown.
+ * followed by a fifteen-second cooldown.
  *
  * <p>Falls, the void, lava and commands still hurt a frozen player. Invisibility is short and refreshed while
  * frozen, so it fades by itself on thawing instead of being removed (which also deleted invisibility potions).</p>
@@ -33,7 +33,7 @@ import net.minecraft.world.entity.player.Player;
 public class SneakFreezeRule implements WildcardRule {
     private static final Identifier MODIFIER_ID = Identifier.fromNamespaceAndPath(HunterWildcardMod.MOD_ID, "sneak_freeze");
     private static final int MAX_FROZEN_TICKS = 5 * 20;
-    private static final int COOLDOWN_TICKS = 10 * 20;
+    private static final int COOLDOWN_TICKS = 15 * 20;
     private static final int COOLDOWN_AFTER_TICKS = 10;
     private static final int INVISIBILITY_REFRESH_TICKS = 2;
     private static final int INVISIBILITY_TICKS = 6;
