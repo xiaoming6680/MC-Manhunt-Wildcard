@@ -4,7 +4,7 @@ English · [简体中文](README.zh-CN.md) · [Modrinth](https://modrinth.com/mo
 
 **Hunt, escape, and adapt to random rules that change the chase.**
 
-Minecraft `26.1–26.2` (2.0) · `1.21.1–1.21.11` (1.4.6) · Fabric · 22 wildcards · Points shop · English / Chinese
+Minecraft `26.1–26.2` (2.0) · `1.21.1–1.21.11` (1.4.6) · Fabric · 30 wildcards · Points shop · English / Chinese
 
 ![Manhunt Wildcard](Manhunt-Wildcard.jpg)
 
@@ -64,7 +64,7 @@ The Display page only affects your own client: HUD scale, background opacity, sc
 | | |
 | --- | --- |
 | ![Wildcard reveal](screenshot/2.0/en/reveal.webp) | **Wildcard reveal**: the card drops in and flips over to show its name, lean and effect, then shrinks to the top left with the time left. |
-| ![Rail and chips](screenshot/2.0/en/rail.webp) | **Compass rail**: marks supply drops, the tracked runner and the reach-location goal. In the last 10 seconds before a wildcard, or while hunters are held during preparation, the hint chip turns into an alert. |
+| ![Rail and chips](screenshot/2.0/en/rail.webp) | **Compass rail**: marks supply drops, airdrop landing spots, the tracked runner and the reach-location goal. During Deadline the hint chip shows the task; in the last 10 seconds before a wildcard, or while hunters are held during preparation, the hint chip turns into an alert. |
 | ![Space Shift](screenshot/2.0/en/swap.webp) | **Swap**: the moment Space Shift swaps everyone, a lightning-like white flash hides the cut; the new spot then shows through, pulled toward the centre with streaks and colour fringes, while two rings sweep out to the corners and the view shakes. It is over in about half a second, and the HUD stays sharp throughout. |
 | ![Spectating a teammate](screenshot/2.0/spectate.webp) | **Waiting to respawn**: the band opens from a magenta line, shows the countdown and lives left, and a fuse along its bottom burns in from both ends; the camera follows a living teammate, or flies free when nobody is left. |
 | ![Respawn](screenshot/2.0/en/revive.webp) | **Respawn**: a lime slab opens from the middle with "Respawned", chevrons rise at both sides, then the band folds away. When the last life is gone, "ELIMINATED" is stamped in. |
@@ -140,7 +140,9 @@ The Duel! wildcard picks a random hunter and a random runner and takes them to a
 
 ## Wildcards
 
-2.0 has 22 wildcards in four categories: combat, mobility, vision, and world & items. World Tilt, Backrooms! and Duel! are big events: they are drawn less often, at most once per round, and never while someone is in the End.
+2.0 has 30 wildcards in four categories: combat, mobility, vision, and world & items. World Tilt, Backrooms! and Duel! are big events: they are drawn less often, at most once per round, and never while someone is in the End.
+
+**Adaptive draw** on the rules page is on by default. While the nearest hunter and runner are more than 300 blocks apart or in different dimensions, melee cards (Last Stand, Weapon Overheat, Stay Away!, Shadow Step, Sneak Freeze, Drop Bomb, Who Are You?) are not drawn. Runners count as behind when their lives are below half or a runner died in the last 3 minutes; hunters count as behind when no runner died for 5 minutes and the sides are more than 500 blocks apart, or when a runner is in the End. When exactly one side is behind, cards leaning towards it weigh 3 times as much and cards leaning towards the other side a quarter.
 
 | World Tilt | Backrooms! |
 | --- | --- |
@@ -151,32 +153,40 @@ The Duel! wildcard picks a random hunter and a random runner and takes them to a
 | ![Tiny Players](screenshot/2.0/tiny-players.webp) | ![Stay Away](screenshot/2.0/stay-away.webp) |
 
 <details>
-<summary>All 22 wildcards</summary>
+<summary>All 30 wildcards</summary>
 
 | Category | Wildcard | Lean | Effect |
 | --- | --- | --- | --- |
 | Combat | Last Stand | Neutral | Below 3 hearts from an enemy player, your melee hits kill players in one blow and you glow; a lethal mark shows under the crosshair |
-| Combat | Weapon Overheat | Neutral | Attacking in a row builds heat; at full heat you must cool down. Heat shows under the crosshair |
+| Combat | Weapon Overheat | Neutral | Attacking players in a row builds heat; at full heat you must cool down. Heat shows under the crosshair |
 | Combat | Stay Away! | Runner | Runners get a Sharpness 255 golden sword good for 3 one-blow kills on hunters, then a plain sword; holding it makes you glow, and it cannot be dropped or picked up by hunters. The kills left show under the crosshair |
-| Combat | Duel! | Neutral | A random hunter and runner fight one-on-one in the arena (big event) |
+| Combat | Duel! | Neutral | A random hunter and runner fight one-on-one in the arena with the same kit (full iron armour, iron sword, shield, bow and 16 arrows, 8 steak); their own items return when they leave the arena. The loser loses a life, and a winning runner gains one (big event) |
+| Combat | Loaner Gear | Neutral | Armour below diamond is swapped for temporary diamond armour, and everyone gets a Sharpness III diamond sword; the original gear returns when the card ends or the player leaves |
+| Combat | Underdog | Neutral | On each side, the player with the most deaths gets double max health plus Resistance II, Strength II and Speed II until the card ends |
 | Mobility | Flash | Runner | Everyone gets Speed X |
 | Mobility | Shadow Step | Runner | Dodges a hit and blinks to a safe spot 2–8 blocks away; 3 dodges each, one back every 20 seconds. Dodges left and the time to the next one show under the crosshair |
 | Mobility | Space Shift | Neutral | At intervals, everyone in a dimension swaps to another player's position, always onto safe ground |
-| Mobility | Portals | Neutral | Players are paired; a single-use rift gate near each leads to the other |
-| Mobility | Pearl Frenzy | Runner | Temporary Ender Pearls at intervals, with possible side effects; taken back at the end |
+| Mobility | Portals | Hunter | Hunters and runners are paired first; a single-use rift gate near each leads to the other |
+| Mobility | Pearl Frenzy | Runner | A temporary Ender Pearl every 20 seconds, up to 8, with possible side effects; unused grants are taken back at the end, your own pearls stay |
 | Mobility | Wind Charge Brawl | Neutral | Wind Charges at intervals, with stronger blasts |
-| Mobility | Hunger Chase | Runner | Eating any food grants Speed VI for 10 seconds |
+| Mobility | Hunger Chase | Runner | Eating any food grants Speed X for 15 seconds |
+| Mobility | Rubber Band | Neutral | The farther hunters are from the nearest runner, the faster they run: Speed III, VI and X from 100, 300 and 800 blocks; runners get Speed V when a hunter comes within 32 blocks |
+| Mobility | Airdrop | Hunter | While the nearest runner is more than 200 blocks away, hunters get an Airdrop Beacon every 45 seconds; 3 seconds after use it lands them 40–70 blocks from that runner. The landing spot shows on the compass rail in advance, and the runner is warned |
 | Vision | Still Glow | Hunter | Standing still for over 1 second makes you glow until 5 seconds after you move |
 | Vision | Sneak Freeze | Runner | Sneaking makes you invisible and invulnerable but unable to move; up to 5 seconds, then a 15-second cooldown. The freeze and the cooldown show under the crosshair |
-| Vision | Hunter Radar | Hunter | Runners glow and are warned when a hunter comes close |
+| Vision | Hunter Radar | Hunter | Runners glow; a runner a hunter comes within 64 blocks of is warned and gets Speed II. Hunter compasses update every second and, while the runner is in another dimension, point to where the runner left the hunter's dimension |
 | Vision | Who Are You? | Runner | Everyone shows the default skin, no name tag, and the name "Player" |
 | Vision | Tiny Players | Neutral | Everyone shrinks to about one block tall |
 | Vision | World Tilt | Neutral | After 30 seconds gravity turns sideways; view and controls turn with it (big event) |
-| World & items | Supply Drop | Neutral | A chest lands between the sides, glows gold through walls, and the HUD lists its best items |
-| World & items | Drop Bomb | Neutral | Items you throw explode after 2 seconds, hurting players and mobs but no blocks |
-| World & items | Chain Mining | Runner | Mining also breaks the harvestable 3×3×3 ahead, each block wearing the tool |
-| World & items | Block Decay | Hunter | Newly placed blocks vanish after a delay |
+| World & items | Supply Drop | Neutral | A chest lands between the sides, glows gold through walls, and the HUD lists its best items; the loot leans towards speedrun items (Blaze Rods, Ender Pearls, Obsidian, Flint and Steel) and gear. During the 20-second warning, every player in the drop's dimension gets a Parachute that moves them 30 blocks above the drop with Slow Falling |
+| World & items | Drop Bomb | Neutral | Items you throw explode after 2 seconds with the force of a creeper, hurting players and mobs but no blocks |
+| World & items | Chain Mining | Runner | Mining an ore breaks its whole connected vein (up to 64 blocks), iron, gold and copper dropping as ingots; other blocks also break the harvestable 3×3×3 ahead. Each block wears the tool |
+| World & items | Block Decay | Hunter | Newly placed blocks vanish after 5 seconds |
 | World & items | Backrooms! | Neutral | Everyone drops into a yellow maze; a false floor takes you back to the Overworld (big event) |
+| World & items | Signpost | Neutral | Everyone gets a Guiding Eye: runners travel to within 64 blocks of the next structure on their route (Nether Fortress, Bastion Remnant or Stronghold), hunters land 100–150 blocks from a runner's target structure |
+| World & items | Safety Net | Runner | Deaths not caused by an opponent (falls, lava, drowning and the like) do not count: the player returns to where they stood about 5 seconds earlier with 5 seconds of Resistance V. Kills by opponents count as usual |
+| World & items | Deadline | Neutral | Drawn only in Defeat the Ender Dragon rounds. Each runner gets a 180-second task fitting their progress: finishing it grants a life and 30 seconds of Speed V; failing it makes the runner glow for 60 seconds and drops the hunters nearby |
+| World & items | Harvest | Runner | Blazes drop 2–4 Blaze Rods, endermen 2 Ender Pearls, piglins barter 4–8 Ender Pearls half the time, and ores drop 3 times their loot |
 
 </details>
 
