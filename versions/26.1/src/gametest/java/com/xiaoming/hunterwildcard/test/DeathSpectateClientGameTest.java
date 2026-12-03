@@ -30,7 +30,7 @@ public final class DeathSpectateClientGameTest implements FabricClientGameTest {
     private UUID viewerId;
     @Override
     public void runTest(ClientGameTestContext c) {
-        if ("1".equals(System.getenv("HW_VISUAL_TEST_ONLY")) || "1".equals(System.getenv("HW_CONSOLE_TEST_ONLY")) || "1".equals(System.getenv("HW_DUEL_TEST_ONLY")) || "1".equals(System.getenv("HW_RULES_TEST_ONLY"))) return;
+        if ("1".equals(System.getenv("HW_SHOP_TEST_ONLY")) || "1".equals(System.getenv("HW_VISUAL_TEST_ONLY")) || "1".equals(System.getenv("HW_CONSOLE_TEST_ONLY")) || "1".equals(System.getenv("HW_DUEL_TEST_ONLY")) || "1".equals(System.getenv("HW_RULES_TEST_ONLY"))) return;
         if ("1".equals(System.getenv("HW_WATER_INPUT_TEST_ONLY"))) return;
         if ("1".equals(System.getenv("HW_NETWORK_TEST_ONLY")) || "1".equals(System.getenv("HW_INVENTORY_TEST_ONLY"))) return;
         try (TestSingleplayerContext world = c.worldBuilder().adjustSettings(creator -> creator.setAllowCommands(true)).create()) {
