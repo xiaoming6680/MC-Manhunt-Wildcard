@@ -201,6 +201,8 @@ public final class ShopScreen extends Screen {
             int x = x0 + e1;
             Ui.plate(g, x, fy, cw, fh, Ui.PANEL, 4);
             Ui.fill(g, x, fy, x + cw - 4, fy + 1, Ui.alpha(Ui.PAPER, 0.07F));
+            // Accent tick above the panel title.
+            Ui.fill(g, x + 8, fy + 1, x + 16, fy + 3, acc(Ui.LIME));
             String head = tr("console.shop.earn");
             Ui.text(g, font, head, x + 8, fy + 4, Ui.PAPER, false);
             Ui.spaced(g, font, "EARN", x + 14 + font.width(head), fy + 4, Ui.DIM, 1);
@@ -242,12 +244,13 @@ public final class ShopScreen extends Screen {
             ShopCatalog.Offer it = offers.get(i);
             int col = i % cols;
             int row = i / cols;
-            int e = enter(2 + row);
-            if (e == Integer.MIN_VALUE) {
+            // Cards drop into place one frame apart: 6, 2, then 0 pixels above their slot.
+            long ct = Ui.now() - openedAt - (long) ((6 + i) * Ui.FRAME_MS);
+            if (ct < 0 && !Ui.reduce()) {
                 continue;
             }
-            int x = x0 + col * (cwid + gap) + e;
-            int y = gy0 + row * (ch + gap) - scroll;
+            int x = x0 + col * (cwid + gap);
+            int y = gy0 + row * (ch + gap) - scroll - Math.round(Ui.steps(ct, 1, 6.0F, 2.0F, 0.0F));
             if (y > gy1 || y + ch < gy0) {
                 continue;
             }

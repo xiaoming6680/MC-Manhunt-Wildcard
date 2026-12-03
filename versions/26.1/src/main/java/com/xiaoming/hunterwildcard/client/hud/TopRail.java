@@ -5,6 +5,7 @@ import com.xiaoming.hunterwildcard.client.console.Ui;
 import com.xiaoming.hunterwildcard.client.key.HunterWildcardKeyBindings;
 import com.xiaoming.hunterwildcard.client.render.SupplyDropsClient;
 import com.xiaoming.hunterwildcard.game.GameState;
+import com.xiaoming.hunterwildcard.game.RunnerVictoryType;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.ConfigSnapshot;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.SupplyDrop;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
@@ -147,6 +148,7 @@ final class TopRail {
             }
         }
         dropMarkers(f, track != null, rx, rw, cx, ppd);
+        goalMarker(f, rx, rw, cx, ppd);
         if (track != null && track.target() != null && track.target().dimension().equals(f.dimension)) {
             BlockPos p = track.target().pos();
             marker(f, HudLayout.bearing(f.eye, p.getX() + 0.5, p.getZ() + 0.5), Integer.toString(distance(f, p)), Ui.RUN,
@@ -175,7 +177,29 @@ final class TopRail {
         }
     }
 
+    /**
+     * The runners' goal in reach-location rounds, in its own dimension only: a lime-framed square with an ink core and
+     * the distance, inverted for its first frame when the rail opens.
+     */
+    private static void goalMarker(HudFrame f, int rx, int rw, int cx, float ppd) {
+        ConfigSnapshot config = f.sync == null ? null : f.sync.config();
+        if (config == null || !f.inGame()
+                || RunnerVictoryType.fromConfig(config.runnerVictoryType(), RunnerVictoryType.DRAGON) != RunnerVictoryType.REACH_LOCATION
+                || !f.dimension.identifier().toString().equals(config.targetDimension())) {
+            return;
+        }
+        BlockPos goal = new BlockPos(config.targetX(), config.targetY(), config.targetZ());
+        marker(f, HudLayout.bearing(f.eye, goal.getX() + 0.5, goal.getZ() + 0.5), Integer.toString(distance(f, goal)), Ui.LIME,
+                rx, rw, cx, ppd, f.now - shownAt, true);
+    }
+
     private static void marker(HudFrame f, double bearing, String label, int color, int rx, int rw, int cx, float ppd, long markedAgo) {
+        marker(f, bearing, label, color, rx, rw, cx, ppd, markedAgo, false);
+    }
+
+    /** One target on the rail: a diamond (a square for the goal) when in view, an edge chevron otherwise. */
+    private static void marker(HudFrame f, double bearing, String label, int color, int rx, int rw, int cx, float ppd, long markedAgo,
+                               boolean square) {
         GuiGraphicsExtractor g = f.g;
         int ry = HudLayout.RAIL_Y;
         float rel = HudLayout.wrap180(bearing - f.yaw);
@@ -194,7 +218,12 @@ final class TopRail {
         int tx;
         if (onRail) {
             int x = Math.round(cx + rel * ppd);
-            Ui.diamond(g, x, ry + 6, 3, mc);
+            if (square) {
+                Ui.fill(g, x - 3, ry + 3, x + 4, ry + 10, mc);
+                Ui.fill(g, x - 2, ry + 4, x + 3, ry + 9, Ui.INK);
+            } else {
+                Ui.diamond(g, x, ry + 6, 3, mc);
+            }
             tx = x + 6 + lw < rx + rw - 3 ? x + 6 : x - 6 - lw;
         } else {
             int ex = right ? rx + rw - 9 : rx + 4;

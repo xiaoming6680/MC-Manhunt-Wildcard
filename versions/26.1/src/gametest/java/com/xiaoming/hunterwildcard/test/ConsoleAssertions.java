@@ -191,7 +191,7 @@ final class ConsoleAssertions {
         c.waitTicks(30);
         c.takeScreenshot("hud-wildcard-card");
         DrawOverlayAssertions.layoutSweep(c);
-        DrawOverlayAssertions.motionShots(c);
+        DrawOverlayAssertions.motionShots(c, world);
         c.runOnClient(client -> {
             WildcardDrawOverlay.setIntro(true, "flash", "hunterwildcard.wildcard.flash.description");
             check(WildcardDrawOverlay.isIntroExpanded(), "The card stays after duplicate intro packets");

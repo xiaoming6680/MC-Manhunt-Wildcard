@@ -4,9 +4,10 @@ import com.xiaoming.hunterwildcard.client.console.Ui;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
- * Weapon heat (under the crosshair, while the weapon-overheat card runs): one segment per heat level, lime while
- * filling and magenta when full; the segment just filled is paper for one frame. The label under it states the level.
- * The prototype has no read-out for this card; it is drawn in the prototype's style.
+ * Weapon heat (under the crosshair, while the weapon-overheat card runs), drawn like the friend's mod's channel bar:
+ * a plate with the level above one segment per heat level, lime while filling and magenta when full; the segment just
+ * filled is paper for one frame, the next one to fill is framed in lime, and reaching full turns every segment paper
+ * for two frames.
  */
 public final class EffectPanels {
     private static boolean heatVisible;
@@ -42,20 +43,26 @@ public final class EffectPanels {
             return;
         }
         GuiGraphicsExtractor g = f.g;
-        int w = 64;
-        int x = f.gw / 2 - w / 2;
-        int y = f.gh / 2 + 14;
         int shown = Math.min(heat, maxHeat);
         boolean full = shown >= maxHeat;
-        boolean fresh = Ui.first(f.now - heatChangedAt);
-        Ui.fill(g, x - 1, y - 1, x + w + 1, y + 4, Ui.alpha(Ui.INK, 0.74F));
+        String label = HudLayout.tr(full ? "hud2.overheat.full" : "hud2.overheat.label", shown, maxHeat);
+        int w = Math.max(64, f.font.width(label));
+        int x = f.gw / 2 - w / 2;
+        int y = f.gh / 2 + 27;
+        long dt = f.now - heatChangedAt;
+        boolean fresh = Ui.first(dt);
+        boolean fullFlash = full && Ui.first(dt, 2);
+        Ui.plate(g, x - 5, y - 13, w + 10, 22, Ui.alpha(Ui.INK, 0.7F), 3);
+        Ui.text(g, f.font, label, x, y - 10, full ? Ui.MAG : Ui.MUTED, false);
         for (int i = 0; i < maxHeat; i++) {
             int sx = x + i * w / maxHeat;
             int ex = x + (i + 1) * w / maxHeat - (i < maxHeat - 1 ? 1 : 0);
-            int color = i >= shown ? Ui.alpha(Ui.PAPER, 0.12F) : fresh && i == shown - 1 ? Ui.PAPER : full ? Ui.MAG : Ui.LIME;
-            Ui.fill(g, sx, y, ex, y + 3, color);
+            int color = fullFlash ? Ui.PAPER
+                    : i >= shown ? Ui.alpha(Ui.PAPER, 0.16F) : fresh && i == shown - 1 ? Ui.PAPER : full ? Ui.MAG : Ui.LIME;
+            Ui.fill(g, sx, y, ex, y + 5, color);
+            if (!full && i == shown) {
+                Ui.frame(g, sx - 1, y - 1, ex - sx + 2, 7, Ui.LIME);
+            }
         }
-        String label = HudLayout.tr(full ? "hud2.overheat.full" : "hud2.overheat.label", shown, maxHeat);
-        Ui.textCentered(g, f.font, label, f.gw / 2, y + 6, full ? Ui.MAG : Ui.PAPER, true);
     }
 }

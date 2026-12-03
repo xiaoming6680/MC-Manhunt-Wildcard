@@ -80,8 +80,24 @@ final class DrawOverlayAssertions {
      * seconds), the swap transition mid-way, and the console clock with its ruler. A made-up running sync is put in
      * after the console's own sync request has been answered, and the real one is restored afterwards.
      */
-    static void motionShots(ClientGameTestContext context) {
+    static void motionShots(ClientGameTestContext context, net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext world) {
         var saved = new java.util.concurrent.atomic.AtomicReference<com.xiaoming.hunterwildcard.network.HunterWildcardPackets.SyncConfigPayload>();
+        // A reach-location goal 120 blocks east, so the rail shows the goal marker; restored at the end.
+        var savedGoal = new java.util.concurrent.atomic.AtomicReference<com.xiaoming.hunterwildcard.config.ModConfig>();
+        world.getServer().runOnServer(server -> {
+            var config = com.xiaoming.hunterwildcard.game.GameManager.getInstance().getConfig();
+            var copy = new com.xiaoming.hunterwildcard.config.ModConfig();
+            copy.copyFrom(config);
+            savedGoal.set(copy);
+            var player = server.getPlayerList().getPlayers().getFirst();
+            config.runnerVictoryType = "REACH_LOCATION";
+            config.targetDimension = player.level().dimension().identifier().toString();
+            config.targetX = (int) player.getX() + 120;
+            config.targetY = (int) player.getY();
+            config.targetZ = (int) player.getZ();
+            com.xiaoming.hunterwildcard.network.HunterWildcardPackets.syncAll(server);
+        });
+        context.waitTicks(5);
         context.runOnClient(client -> {
             saved.set(com.xiaoming.hunterwildcard.client.ClientGameStatus.latest());
             client.setScreen(null);
@@ -89,7 +105,10 @@ final class DrawOverlayAssertions {
             running(saved.get(), 8);
         });
         context.waitTicks(6);
-        context.runOnClient(client -> running(saved.get(), 8));
+        context.runOnClient(client -> {
+            running(saved.get(), 8);
+            com.xiaoming.hunterwildcard.client.hud.EffectPanels.setWeaponOverheat(2, 4, true);
+        });
         context.waitTicks(4);
         context.takeScreenshot("hud-alert-chip");
         context.runOnClient(client -> com.xiaoming.hunterwildcard.client.hud.SwapCross.start());
@@ -104,6 +123,10 @@ final class DrawOverlayAssertions {
             client.setScreen(null);
             com.xiaoming.hunterwildcard.client.ClientGameStatus.update(saved.get());
             GameHud.reset();
+        });
+        world.getServer().runOnServer(server -> {
+            com.xiaoming.hunterwildcard.game.GameManager.getInstance().getConfig().copyFrom(savedGoal.get());
+            com.xiaoming.hunterwildcard.network.HunterWildcardPackets.syncAll(server);
         });
         context.waitTicks(5);
     }
