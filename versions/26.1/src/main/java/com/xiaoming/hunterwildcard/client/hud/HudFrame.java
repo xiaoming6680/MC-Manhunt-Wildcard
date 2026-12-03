@@ -54,6 +54,12 @@ final class HudFrame {
     int topRight;
     /** Bottom of the current wildcard card on the left (0 while it is not shown). */
     int leftBottom;
+    /**
+     * Right edge and bottom of the wildcard reveal in the centre, with its description (0 while it is not shown); the
+     * kill feed and the points toasts keep clear of it.
+     */
+    int revealRight;
+    int revealBottom;
     /** The main panels drawn this frame as {x, y, w, h}, for the layout checks of the client tests. */
     final Map<String, int[]> boxes = new LinkedHashMap<>();
 

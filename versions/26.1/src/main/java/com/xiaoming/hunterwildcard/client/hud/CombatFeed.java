@@ -32,6 +32,8 @@ public final class CombatFeed {
     private static final int SHOWN = 4;
     private static final int KEPT = 16;
     private static final int CARD_H = 23;
+    /** Narrowest the feed gets beside the wildcard reveal before it moves below it instead. */
+    private static final int MIN_BESIDE_REVEAL = 100;
     private static final int TOAST_H = 22;
     private static final long TOAST_MS = 2700L;
     private static final long TOAST_OUT_MS = 2500L;
@@ -172,6 +174,16 @@ public final class CombatFeed {
         int y = f.gw - HudLayout.inset() - widest >= f.topRight + 4
                 ? f.rightTop
                 : Math.max(f.rightTop, f.topBottom + 4);
+        // While a wildcard is revealed in the centre: narrower on its right when there is room, otherwise below it.
+        if (y < f.revealBottom && f.gw - HudLayout.inset() - widest < f.revealRight + 4) {
+            int room = f.gw - HudLayout.inset() - f.revealRight - 4;
+            if (room >= MIN_BESIDE_REVEAL) {
+                maxW = room;
+                widest = Math.min(widest, room);
+            } else {
+                y = f.revealBottom + 4;
+            }
+        }
         int top = y;
         int fit = Math.max(0, Math.min(recent.size(), (f.rightLimit - y + 3) / (CARD_H + 3)));
         for (Entry e : recent.subList(recent.size() - fit, recent.size())) {
@@ -252,6 +264,9 @@ public final class CombatFeed {
         int y = f.gw - HudLayout.inset() - widest >= f.topRight + 4
                 ? f.feedBottom + 4
                 : Math.max(f.feedBottom + 4, f.topBottom + 4);
+        if (y < f.revealBottom && f.gw - HudLayout.inset() - widest < f.revealRight + 4) {
+            y = f.revealBottom + 4;
+        }
         for (Toast t : TOASTS) {
             if (y + TOAST_H > f.rightLimit) {
                 break;

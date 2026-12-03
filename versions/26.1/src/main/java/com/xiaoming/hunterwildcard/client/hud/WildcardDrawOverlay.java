@@ -316,6 +316,14 @@ public final class WildcardDrawOverlay {
             }
             y = Math.round(baseY - (1 - sy) * 30);
         }
+        // The settled card and its description, so the right-hand column can keep clear of them.
+        List<String> lines = descriptionLines(f, I18n.get(HunterWildcardText.wildcardDescriptionKey(revealId)));
+        int half = Math.max(cw, descriptionWidth(font, lines)) / 2 + 3;
+        int bottom = baseY + CARD_H + (lines.isEmpty() ? 0 : 3 + descriptionHeight(lines));
+        int center = Math.round(f.gw / 2.0F);
+        f.revealRight = center + half;
+        f.revealBottom = bottom;
+        f.box("reveal", center - half, baseY, 2 * half, bottom - baseY);
         if (Ui.first(rt, 4)) {
             Ui.frame(g, Math.round(f.gw / 2.0F - cw / 2.0F) - 3, y - 4, cw, CARD_H, Ui.MAG);
         }
@@ -333,7 +341,7 @@ public final class WildcardDrawOverlay {
         }
         g.pose().popMatrix();
         if (face && rt <= duration) {
-            description(f, I18n.get(HunterWildcardText.wildcardDescriptionKey(revealId)), y + CARD_H + 3);
+            description(f, lines, y + CARD_H + 3);
         }
     }
 
@@ -356,17 +364,30 @@ public final class WildcardDrawOverlay {
         Ui.big(g, font, name, Math.round(cw / 2.0F - font.width(name)), 17, 2, Ui.INK, false);
     }
 
-    private static void description(HudFrame f, String text, int top) {
-        List<String> lines = Ui.wrap(f.font, text, Math.min(f.gw - 40, 220), 2);
+    /** The description under the reveal, at most two lines. */
+    private static List<String> descriptionLines(HudFrame f, String text) {
+        return Ui.wrap(f.font, text, Math.min(f.gw - 40, 220), 2);
+    }
+
+    /** Width of the description's plate (0 without a description). */
+    private static int descriptionWidth(Font font, List<String> lines) {
+        int dw = 0;
+        for (String line : lines) {
+            dw = Math.max(dw, font.width(line));
+        }
+        return lines.isEmpty() ? 0 : dw + 10;
+    }
+
+    private static int descriptionHeight(List<String> lines) {
+        return 2 + lines.size() * 10;
+    }
+
+    private static void description(HudFrame f, List<String> lines, int top) {
         if (lines.isEmpty()) {
             return;
         }
-        int dw = 0;
-        for (String line : lines) {
-            dw = Math.max(dw, f.font.width(line));
-        }
-        dw += 10;
-        Ui.plate(f.g, Math.round(f.gw / 2.0F - dw / 2.0F), top, dw, 2 + lines.size() * 10, Ui.alpha(Ui.INK, 0.82F), 2);
+        int dw = descriptionWidth(f.font, lines);
+        Ui.plate(f.g, Math.round(f.gw / 2.0F - dw / 2.0F), top, dw, descriptionHeight(lines), Ui.alpha(Ui.INK, 0.82F), 2);
         for (int i = 0; i < lines.size(); i++) {
             Ui.textCentered(f.g, f.font, lines.get(i), f.gw / 2, top + 2 + i * 10, Ui.PAPER, true);
         }
