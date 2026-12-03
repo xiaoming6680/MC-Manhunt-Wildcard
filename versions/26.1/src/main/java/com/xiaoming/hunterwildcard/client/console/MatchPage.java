@@ -39,6 +39,9 @@ final class MatchPage {
 
     private final ConsoleScreen c;
     private long fxBase = -1;
+    // The clock second last drawn and when it turned, for the one-frame mark under the last digit.
+    private long rulerSecond = -1;
+    private long rulerSecondAt = -100_000L;
     private final int[][] youRow = new int[2][];
     private int[] bench;
 
@@ -149,6 +152,14 @@ final class MatchPage {
                 };
                 Ui.big(g, font, seg[0], bx, y + 9, 2, color, true);
                 bx += font.width(seg[0]) * 2;
+            }
+            if (phase == GameState.PREPARING || phase == GameState.RUNNING) {
+                long clock = phase == GameState.PREPARING ? Math.max(0, secs)
+                        : sync.roundSeconds() + c.since(ClientGameStatus.receivedAt) / 1000;
+                float frac = phase == GameState.PREPARING
+                        ? 1.0F - clock / (float) Math.max(1, cfg == null ? 1 : cfg.preparingSeconds)
+                        : (clock % 60) / 60.0F;
+                ruler(g, font, x, y, bx, x0 + Math.round(cw * 0.42F) + e1.dx(), clock, frac);
             }
             int rx = Math.max(bx + 14, x0 + Math.round(cw * 0.42F) + e1.dx());
             int room = x0 + cw + e1.dx() - rx;
@@ -315,9 +326,18 @@ final class MatchPage {
             if (m.out()) {
                 Ui.text(g, font, ConsoleScreen.tr("console.member.out"), 23, 12, Ui.MAG, false);
             } else if (m.respawning()) {
-                long left = m.respawnSeconds() - c.since(ClientGameStatus.receivedAt) / 1000;
-                String s = ConsoleScreen.tr("console.member.respawning", Ui.mmss(Math.max(0, left)));
+                long leftMs = m.respawnSeconds() * 1000L - c.since(ClientGameStatus.receivedAt);
+                String s = ConsoleScreen.tr("console.member.respawning", Ui.mmss(Math.max(0, leftMs / 1000)));
                 Ui.text(g, font, s, 23, 12, Ui.LIME, false);
+                // A lime line that shrinks with the time left to the respawn.
+                int total = cfg == null ? 0 : "runner".equals(team) ? cfg.runnerRespawnSeconds : cfg.hunterRespawnSeconds;
+                int bx0 = 23 + font.width(s) + 5;
+                int bx1 = w - 6;
+                if (total > 0 && bx1 - bx0 >= 12) {
+                    Ui.fill(g, bx0, 15, bx1, 16, Ui.alpha(Ui.LIME, 0.2F));
+                    float left = Math.clamp(leftMs / (total * 1000.0F), 0.0F, 1.0F);
+                    Ui.fill(g, bx0, 15, bx0 + Math.round((bx1 - bx0) * left), 16, Ui.LIME);
+                }
             } else if (m.hidden()) {
                 Ui.text(g, font, ConsoleScreen.tr("console.member.hidden"), 23, 12, Ui.DIM, false);
             } else if ("runner".equals(team) && m.lives() >= 0 && runnerLives > 0) {
@@ -334,6 +354,27 @@ final class MatchPage {
         String label = mine ? ConsoleScreen.tr("console.match.leave") : ConsoleScreen.tr("console.match.join_" + team);
         boolean locked = ConsoleScreen.phase() != GameState.WAITING;
         c.btn(g, "join:" + team, x, y + h - 14, w, 14, label, false, locked, false, mine ? 0 : color, () -> join(team));
+    }
+
+    /**
+     * Under the clock: a ruler of 60 ticks, every fifth taller, lit up to {@code frac} (the preparation used up, or
+     * the seconds of the running minute); and one lime frame under the last digit as each second turns.
+     */
+    private void ruler(GuiGraphicsExtractor g, Font font, int x, int y, int clockRight, int limit, long clock, float frac) {
+        if (clock != rulerSecond) {
+            rulerSecond = clock;
+            rulerSecondAt = Ui.now();
+        }
+        String last = String.valueOf(Math.floorMod(clock, 10));
+        if (Ui.first(Ui.now() - rulerSecondAt)) {
+            Ui.fill(g, clockRight - font.width(last) * 2, y + 26, clockRight - 2, y + 27, c.acc(Ui.LIME));
+        }
+        int per = limit - x - 6 >= 120 ? 2 : 1;
+        int lit = Math.round(Math.clamp(frac, 0.0F, 1.0F) * 60);
+        for (int i = 0; i < 60; i++) {
+            int tx = x + i * per;
+            Ui.fill(g, tx, y + 28, tx + 1, y + 28 + (i % 5 == 0 ? 4 : 2), i < lit ? c.acc(Ui.LIME) : Ui.alpha(Ui.PAPER, 0.16F));
+        }
     }
 
     /** Hearts for up to five lives; one heart and "n / max" above that. */

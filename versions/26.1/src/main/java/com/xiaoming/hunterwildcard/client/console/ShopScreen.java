@@ -138,6 +138,8 @@ public final class ShopScreen extends Screen {
         int cw = Math.min(width - 32, 400);
         int x0 = (width - cw) / 2;
         Ui.spaced(g, font, "SHOP", x0, 12, Ui.DIM, 1);
+        // Moving magenta hatching beside the title: the one element of the shop that moves while nobody acts.
+        Ui.stripes(g, x0 - 14, 23, 10, 16, Ui.alpha(Ui.MAG, 0.8F), Ui.reduce() ? 0 : (int) (Ui.now() / 120L));
         String title = tr("console.shop.title");
         if (Ui.first(t, 3)) {
             Ui.big(g, font, title, x0 - 3, 23, 2, Ui.LIME, false);

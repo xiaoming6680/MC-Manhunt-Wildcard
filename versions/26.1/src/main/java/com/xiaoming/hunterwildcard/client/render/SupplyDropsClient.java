@@ -2,6 +2,7 @@ package com.xiaoming.hunterwildcard.client.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.xiaoming.hunterwildcard.HunterWildcardMod;
+import com.xiaoming.hunterwildcard.client.console.Ui;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
 import java.util.List;
@@ -39,6 +40,9 @@ public final class SupplyDropsClient {
     private static final String[] ARROWS = {"↑", "↗", "→", "↘", "↓", "↙", "←", "↖"};
     private static String dimension = "";
     private static List<HunterWildcardPackets.SupplyDrop> drops = List.of();
+    /** The drop the card shows and when it took the card, for the entrance. */
+    private static BlockPos cardPos;
+    private static long cardAt;
 
     private SupplyDropsClient() {
     }
@@ -124,8 +128,16 @@ public final class SupplyDropsClient {
         int y = cardTop(g.guiHeight());
         int items = nearest.highlights().size();
         int h = 34 + (items > 0 ? 20 : 10) + (drops.size() > 1 ? 10 : 0);
-        g.fill(x, y, x + w, y + h, INK);
-        g.fill(x, y, x + 2, y + h, GOLD);
+        // Same panel and entrance as the other HUD cards: slides in from the right fast-then-slow, inverted for its
+        // first frame, whenever another drop becomes the nearest.
+        if (!nearest.pos().equals(cardPos)) {
+            cardPos = nearest.pos();
+            cardAt = Ui.now();
+        }
+        long dt = Ui.now() - cardAt;
+        x += Math.round(40 * (1 - Ui.remain(dt)));
+        Ui.plate(g, x, y, w, h, Ui.first(dt) ? Ui.PAPER : INK, 3);
+        Ui.fill(g, x, y + 3, x + 2, y + h - 3, GOLD);
 
         String title = I18n.get(HunterWildcardText.key("hud.supply_drop.title"));
         g.text(font, title, x + 7, y + 5, GOLD, true);

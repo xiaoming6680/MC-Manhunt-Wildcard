@@ -258,7 +258,9 @@ final class TopRail {
                     new Part(HudLayout.tr(f.sync.playerInTeam() ? "hud2.chip.wait_open" : "hud2.chip.wait_join", menuKey), Ui.MUTED));
         }
         if (f.state == GameState.PREPARING && !Banners.versusShown()) {
-            cy += chip(f, "prep", cy, new Part(HudLayout.tr("console.phase.preparing"), Ui.MUTED),
+            // Hunters held inside the boundary read it as a warning.
+            boolean held = "hunter".equals(f.team) && f.sync.config().hunterPrepareBoundaryEnabled();
+            cy += chip(f, "prep", cy, held, new Part(HudLayout.tr("console.phase.preparing"), Ui.MUTED),
                     new Part(HudLayout.clock(GameHud.PHASE.left(f.now)), Ui.LIME), new Part(prepHint(f), Ui.MUTED));
         }
         if (!f.running()) {
@@ -277,7 +279,7 @@ final class TopRail {
         }
         long rem = GameHud.NEXT_CARD.left(f.now);
         if (paceOn(f.sync.config()) && rem > 5000 && rem <= 30_000 && !WildcardDrawOverlay.revealing(f.now)) {
-            cy += chip(f, "wild", cy, new Part(HudLayout.tr("hud2.chip.next_wildcard"), Ui.MUTED),
+            cy += chip(f, "wild", cy, rem <= 10_000, new Part(HudLayout.tr("hud2.chip.next_wildcard"), Ui.MUTED),
                     new Part(HudLayout.clock(rem), rem <= 10_000 ? Ui.LIME : Ui.PAPER));
         }
         return cy;
@@ -294,12 +296,20 @@ final class TopRail {
                 : HudLayout.tr("hud2.chip.prep_runner");
     }
 
-    /** One chip centred under the rail; returns the height it takes. */
     private static int chip(HudFrame f, String key, int y, Part... parts) {
+        return chip(f, key, y, false, parts);
+    }
+
+    /**
+     * One chip centred under the rail; returns the height it takes. An alert chip is darker, with magenta hatching
+     * moving at its left end and a magenta bar at its right end.
+     */
+    private static int chip(HudFrame f, String key, int y, boolean alert, Part... parts) {
         DRAWN.add(key);
         long dt = f.now - CHIP_SEEN.computeIfAbsent(key, k -> f.now);
         String[] texts = new String[parts.length];
-        int w = 8 - 5;
+        int lead = alert ? 8 : 0;
+        int w = 8 - 5 + lead + (alert ? 3 : 0);
         for (int i = 0; i < parts.length; i++) {
             texts[i] = parts[i].text();
             w += f.font.width(texts[i]) + 5;
@@ -316,8 +326,12 @@ final class TopRail {
         f.topRight = Math.max(f.topRight, x + w);
         int yy = y - Math.round(Ui.steps(dt, 1, 4.0F, 2.0F, 0.0F));
         boolean inv = Ui.first(dt);
-        Ui.plate(f.g, x, yy, w, 11, inv ? Ui.PAPER : Ui.alpha(Ui.INK, 0.78F), 2);
-        int cx = x + 4;
+        Ui.plate(f.g, x, yy, w, 11, inv ? Ui.PAPER : Ui.alpha(Ui.INK, alert ? 0.86F : 0.78F), 2);
+        if (alert && !inv) {
+            Ui.stripes(f.g, x + 1, yy + 1, 6, 9, Ui.MAG, Ui.reduce() ? 0 : (int) (f.now / 100L));
+            Ui.fill(f.g, x + w - 3, yy + 2, x + w - 1, yy + 9, Ui.MAG);
+        }
+        int cx = x + 4 + lead;
         for (int i = 0; i < parts.length; i++) {
             Ui.text(f.g, f.font, texts[i], cx, yy + 2, inv ? Ui.INK : parts[i].color(), !inv);
             cx += f.font.width(texts[i]) + 5;
@@ -340,8 +354,9 @@ final class TopRail {
         int w = Math.max(f.font.width(title) * 2, f.font.width(sub)) + 30;
         int baseY = f.slotY;
         int y = Math.round(baseY - 22 * (1 - Ui.remain(at)));
+        // Threat colour against the lime frame: the flash band and the hatching are magenta.
         if (Ui.first(at)) {
-            Ui.fill(g, 0, baseY - 6, f.gw, baseY + ALERT_H + 6, Ui.alpha(Ui.LIME, 0.2F));
+            Ui.fill(g, 0, baseY - 6, f.gw, baseY + ALERT_H + 6, Ui.alpha(Ui.MAG, 0.2F));
         }
         float k = at > ALERT_OUT_MS ? Ui.steps(at - ALERT_OUT_MS, 1, 0.6F, 0.25F, 0.05F) : 1.0F;
         g.pose().pushMatrix();
@@ -352,7 +367,7 @@ final class TopRail {
             Ui.frame(g, -3, -3, w, ALERT_H, Ui.LIME);
         }
         Ui.plate(g, 0, 0, w, ALERT_H, Ui.alpha(Ui.INK, 0.9F), 4);
-        Ui.stripes(g, 2, 2, 12, ALERT_H - 4, Ui.LIME, Ui.reduce() ? 0 : (int) (f.now / 100L));
+        Ui.stripes(g, 2, 2, 12, ALERT_H - 4, Ui.MAG, Ui.reduce() ? 0 : (int) (f.now / 100L));
         Ui.big(g, f.font, title, 20, 5, 2, Ui.PAPER, true);
         Ui.text(g, f.font, sub, 20, 23, Ui.MUTED, false);
         g.pose().popMatrix();

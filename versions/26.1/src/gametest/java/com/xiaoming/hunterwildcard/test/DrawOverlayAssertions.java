@@ -75,6 +75,45 @@ final class DrawOverlayAssertions {
         context.getInput().resizeWindow(1920, 1080);
     }
 
+    /**
+     * Screenshots of the motion pieces that only show in a running round: the alert chip (next wildcard within ten
+     * seconds), the swap transition mid-way, and the console clock with its ruler. A made-up running sync is put in
+     * after the console's own sync request has been answered, and the real one is restored afterwards.
+     */
+    static void motionShots(ClientGameTestContext context) {
+        var saved = new java.util.concurrent.atomic.AtomicReference<com.xiaoming.hunterwildcard.network.HunterWildcardPackets.SyncConfigPayload>();
+        context.runOnClient(client -> {
+            saved.set(com.xiaoming.hunterwildcard.client.ClientGameStatus.latest());
+            client.setScreen(null);
+            GameHud.reset();
+            running(saved.get(), 8);
+        });
+        context.waitTicks(6);
+        context.runOnClient(client -> running(saved.get(), 8));
+        context.waitTicks(4);
+        context.takeScreenshot("hud-alert-chip");
+        context.runOnClient(client -> com.xiaoming.hunterwildcard.client.hud.SwapCross.start());
+        waitMillis(context, 110);
+        context.takeScreenshot("hud-swap-cross");
+        context.runOnClient(client -> client.setScreen(com.xiaoming.hunterwildcard.client.console.ConsoleScreen.open()));
+        context.waitTicks(10);
+        context.runOnClient(client -> running(saved.get(), 60));
+        context.waitTicks(30);
+        context.takeScreenshot("console-match-running");
+        context.runOnClient(client -> {
+            client.setScreen(null);
+            com.xiaoming.hunterwildcard.client.ClientGameStatus.update(saved.get());
+            GameHud.reset();
+        });
+        context.waitTicks(5);
+    }
+
+    private static void running(com.xiaoming.hunterwildcard.network.HunterWildcardPackets.SyncConfigPayload real, int nextWildcard) {
+        com.xiaoming.hunterwildcard.client.ClientGameStatus.update(new com.xiaoming.hunterwildcard.network.HunterWildcardPackets.SyncConfigPayload(
+                com.xiaoming.hunterwildcard.game.GameState.RUNNING, 1, 1, "", "hunterwildcard.role.hunter", true, false,
+                0, -1, nextWildcard, true, false, real.config(), 95));
+    }
+
     private static void check(boolean ok, String message) {
         if (!ok) {
             throw new AssertionError(message);
