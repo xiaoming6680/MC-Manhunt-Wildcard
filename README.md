@@ -4,217 +4,203 @@ English · [简体中文](README.zh-CN.md) · [Modrinth](https://modrinth.com/mo
 
 **Hunt, escape, and adapt to random rules that change the chase.**
 
-Minecraft `1.21.1–26.2` · Fabric · 28 wildcards · English / Chinese
+Minecraft `26.1–26.2` (2.0) · `1.21.1–1.21.11` (1.4.6) · Fabric · 22 wildcards · Points shop · English / Chinese
 
 ![Manhunt Wildcard](Manhunt-Wildcard.jpg)
 
-[Getting started](#getting-started) · [Interface guide](#interface-guide) · [Presets](#presets) · [Wildcards](#wildcards) · [Commands and configuration](#commands-and-configuration)
+Hunters chase, runners run, and every few minutes a wildcard rewrites the rules mid-round: Speed X for everyone, gravity turned sideways, the whole server dropped into the Backrooms, or two random players pulled into an arena for a one-on-one.
+
+[Getting started](#getting-started) · [Console](#console) · [In-game HUD](#in-game-hud) · [Points shop](#points-shop) · [Duel](#duel) · [Wildcards](#wildcards) · [Installation](#installation) · [Keys and commands](#keys-and-commands)
+
+![In-game HUD](screenshot/2.0/en/hud.webp)
 
 ## Getting started
 
-Install the matching mod build on the client and server, together with Fabric API for that Minecraft version. Use Fabric Loader `0.19.3` or newer.
+1. Join a world and press **M** to open the console, then join the red hunters or the blue runners.
+2. An operator picks a preset on the Rules page, adjusts it if needed and clicks **Apply**.
+3. Once both sides have players, click **Start round**. Hunters track runners with a compass; runners win by completing the round's goal.
 
-| Minecraft | Java | Release file |
-| --- | --- | --- |
-| 1.21.1 | 21+ | `MC-Manhunt-Wildcard-1.4.6-mc1.21.1.jar` |
-| 1.21.2 | 21+ | `MC-Manhunt-Wildcard-1.4.6-mc1.21.2.jar` |
-| 1.21.3 | 21+ | `MC-Manhunt-Wildcard-1.4.6-mc1.21.3.jar` |
-| 1.21.4 | 21+ | `MC-Manhunt-Wildcard-1.4.6-mc1.21.4.jar` |
-| 1.21.5 | 21+ | `MC-Manhunt-Wildcard-1.4.6-mc1.21.5.jar` |
-| 1.21.6 | 21+ | `MC-Manhunt-Wildcard-1.4.6-mc1.21.6.jar` |
-| 1.21.7 | 21+ | `MC-Manhunt-Wildcard-1.4.6-mc1.21.7.jar` |
-| 1.21.8 | 21+ | `MC-Manhunt-Wildcard-1.4.6-mc1.21.8.jar` |
-| 1.21.9 | 21+ | `MC-Manhunt-Wildcard-1.4.6-mc1.21.9.jar` |
-| 1.21.10 | 21+ | `MC-Manhunt-Wildcard-1.4.6-mc1.21.10.jar` |
-| 1.21.11 | 21+ | `MC-Manhunt-Wildcard-1.4.6-mc1.21.11.jar` |
-| 26.1 | 25+ | `MC-Manhunt-Wildcard-1.4.6-mc26.1.jar` |
-| 26.1.1 | 25+ | `MC-Manhunt-Wildcard-1.4.6-mc26.1.1.jar` |
-| 26.1.2 | 25+ | `MC-Manhunt-Wildcard-1.4.6-mc26.1.2.jar` |
-| 26.2 | 25+ | `MC-Manhunt-Wildcard-1.4.6-mc26.2.jar` |
+Players without a side spectate. While waiting to respawn you watch a living teammate; press **Z / X** to switch.
 
-Each file supports its listed stable version. Download from [Modrinth](https://modrinth.com/mod/manhunt-wildcard/versions) or [GitHub Releases](https://github.com/xiaoming6680/MC-Manhunt-Wildcard/releases). See [Building](docs/BUILDING.md) for source builds.
+## Console
 
-All 15 downloads contain the same wildcard lineup. Before Minecraft 1.21.6 there is no vanilla locator bar, so its setting is hidden. Before 1.21.11, supply drops use a trident instead of the diamond spear; copper armor applies only on versions that include it. Each client and server must run the same Minecraft version.
-
-The current mod version is `1.4.6`. Install this same JAR on both sides and remove old copies. New settings use protocol v3 and cannot be mixed with builds using older protocols. Incompatible peers receive an explicit update message.
-
-1. Place the matching `MC-Manhunt-Wildcard-1.4.6-mc<game-version>.jar` in the instance's `mods/` folder.
-2. Enter a world, press **M**, and join the red Hunters or blue Runners.
-3. An operator chooses a preset or adjusts rules, clicks **Apply**, then starts the round once both sides have players.
-
-Hunters track runners with a compass; runners complete the victory objective. Right-click the compass to choose a target, or sneak and right-click to cycle. Unassigned players spectate.
-
-While waiting to respawn, automatically watch a living teammate. Press **Z / X** for the previous / next teammate (rebindable in Controls), or fly freely when no teammates remain. Eliminated players start in free spectator mode: **Z / X** visits any other online player's position, including opponents, while retaining free flight. Respawn timers, remaining lives, and respawn locations still follow the existing rules.
-
-Nether and End deaths return to the Overworld: keep a valid Overworld respawn point, or fall back to world spawn. For deaths in other dimensions, random respawn searches around that Overworld destination. Watching teammates never changes the destination.
-
-Every successful round start resets advancement progress for all online players, including spectators and partially completed advancements. Team death-drop rules also apply during preparation.
-
-## Interface guide
-
-Screenshots use Chinese; the interface also follows Minecraft's English language setting.
+Press **M**. The left navigation switches between five pages and **Tab** moves to the next one; everyone can look, operators can change things.
 
 ### Match
 
-Team cards show members and status, followed by each side's objective. Join actions use team colors; leaving a team is red.
+A face-off board: hunters on the left, runners on the right, one row per member with their state and lives. The large clock shows the current phase, with a ruler under it that fills as time passes.
 
-![Match and teams](screenshot/UI_lobby.png)
+![Match page](screenshot/2.0/en/console-match.webp)
 
 ### Rules
 
-The overview groups the current rules. Use the sidebar or a small **Adjust** link to edit a category. Inactive parameters and repeated explanations stay hidden. Time inputs accept `minutes:seconds` or seconds.
+Each side's column first states in large type how that side wins, then lists lives, respawns and death drops; the wildcard pace can be Relaxed, Standard, Intense, Off or Custom. Changes stay a draft until **Apply**, and operators editing at the same time do not overwrite each other.
 
-![Rules overview at GUI scale 4](screenshot/UI_rules_scale4.png)
+![Rules page](screenshot/2.0/en/console-rules.webp)
 
-Changes stay in a draft until **Apply**; **Undo changes** discards them. Everyone can read the rules; operators can edit them. During a round, only supported live settings are editable. Conflicts or failed saves preserve the draft and show an error.
+| Preset | Runners' goal | Lives and wildcards |
+| --- | --- | --- |
+| Classic | Defeat the Ender Dragon | Runners 1 life, hunters respawn without limit; no wildcards, no shop |
+| Dragon Run | Defeat the Ender Dragon | Runners 3 lives; Standard pace |
+| Survival | Survive 15 minutes | Runners 3 lives; world border radius 500 blocks |
+| Collection | Collect 16 diamonds | Runners 3 lives |
 
 ### Wildcards
 
-Four categories retain the matrix layout. Search names, effects, or IDs. Hover the small **i** for an explanation; **Settings** edits parameters only. Enable or disable wildcards in the matrix; resetting parameter defaults preserves their switches. Timing inputs sit directly above the matrix.
+A deck: click a card to flip it on or off. The lean bar above shows how the deck leans (hunter, neutral, runner), cards can be filtered by category or lean, and hovering a card opens an enlarged copy right beside it with the full description.
 
-![Wildcard matrix](screenshot/UI_matrix.png)
+![Wildcards page](screenshot/2.0/en/console-wild.webp)
 
-Global **Enable all / Disable all** affects every wildcard. Category actions affect only their category. Search does not narrow the scope of bulk changes.
+### Display and result
+
+The Display page only affects your own client: HUD scale, background opacity, screen margin, kill feedback time, and switches for interface motion, flash effects and the status card, with a live preview. After a round the Result page plays back a timeline of wildcards, kills and eliminations, with the round's best player on the left.
+
+| Display | Result |
+| --- | --- |
+| ![Display page](screenshot/2.0/en/console-display.webp) | ![Result page](screenshot/2.0/en/console-result.webp) |
+
+## In-game HUD
+
+| | |
+| --- | --- |
+| ![Wildcard reveal](screenshot/2.0/en/reveal.webp) | **Wildcard reveal**: the card drops in and flips over to show its name, lean and effect, then shrinks to the top left with the time left. |
+| ![Rail and chips](screenshot/2.0/en/rail.webp) | **Compass rail**: marks supply drops, the tracked runner and the reach-location goal. In the last 10 seconds before a wildcard, or while hunters are held during preparation, the hint chip turns into an alert. |
+| ![Space Shift](screenshot/2.0/en/swap.webp) | **Swap**: the moment Space Shift swaps everyone, a lightning-like white flash hides the cut; the new spot then shows through, pulled toward the centre with streaks and colour fringes, while two rings sweep out to the corners and the view shakes. It is over in about half a second, and the HUD stays sharp throughout. |
+| ![Spectating a teammate](screenshot/2.0/spectate.webp) | **Waiting to respawn**: the band opens from a magenta line, shows the countdown and lives left, and a fuse along its bottom burns in from both ends; the camera follows a living teammate, or flies free when nobody is left. |
+| ![Respawn](screenshot/2.0/en/revive.webp) | **Respawn**: a lime slab opens from the middle with "Respawned", chevrons rise at both sides, then the band folds away. When the last life is gone, "ELIMINATED" is stamped in. |
+
+The kill feed and point tickets appear at the top right (the attacker's name on a team-colored slab, the victim's struck through); the status card on the left states both sides' goals (**H** shows or hides it). Killing an opponent strikes the killer's view like lightning: it flashes white twice and leaves a lime afterglow, while the view pushes in, shakes and darkens at the edges; the HUD is not affected. With "Flash effects" turned off on the Display page, the white and the lime are left out.
+
+## Points shop
+
+Press **B**. Points are earned during a round and reset with it; click an item, then click it again within 3 seconds to buy. Each item has a per-round limit.
+
+![Points shop](screenshot/2.0/en/shop.webp)
+
+| Earn points | Points |
+| --- | --- |
+| Kill a runner / Kill a hunter | 5 / 3 |
+| Complete an advancement | 1 |
+| Open a supply drop | 5 |
+| Win a duel / Lose a duel | 5 / 2 |
+| Runners, every 5 minutes alive | 2 |
 
 <details>
-<summary>Item picker, hover explanations, and display preferences</summary>
+<summary>Items</summary>
 
-Search item names for collection objectives, or enter an item ID.
-
-![Item picker](screenshot/UI_items.png)
-
-Hover explanations show only the effect and wrap automatically.
-
-![Wildcard explanation](screenshot/UI_wildcard_tooltip.png)
-
-Local preferences control HUD scale, opacity, margins, animation, flashes, and feedback duration. **H** toggles the status HUD.
-
-![Display preferences](screenshot/UI_display.png)
+| Item | Price | Per round |
+| --- | --- | --- |
+| Diamond sword | 25 | 1 |
+| Bow | 18 | 1 |
+| Arrows ×16 | 6 | 2 |
+| Ender pearl | 8 | 3 |
+| Golden apples ×2 | 10 | 8 |
+| Cooked beef ×16 | 5 | 4 |
+| Bread ×16 | 3 | 4 |
+| Diamond helmet / chestplate / leggings / boots | 28 / 42 / 38 / 26 | 1 each |
+| Diamonds ×4 | 20 | 4 |
+| Totem of Undying (runners only) | 50 | 1 |
 
 </details>
 
-## Presets
+## Duel
 
-Hover to preview, click to create an editable draft, then apply.
+The Duel! wildcard picks a random hunter and a random runner and takes them to a floating arena:
 
-| Preset | Runner objective | Respawns and wildcards |
-| --- | --- | --- |
-| Classic Manhunt | Defeat the Ender Dragon | One runner life, unlimited hunter respawns; all wildcards off |
-| Dragon Hunt | Defeat the Ender Dragon | Three runner lives; current wildcard switches retained |
-| Timed Survival | Survive 15 minutes | Three runner lives; current wildcard switches retained |
-| Collection Race | Collect 16 diamonds | Three runner lives; current wildcard switches retained |
+- A 5-second countdown with each fighter on their own start pad, then up to 90 seconds of fighting; time running out is a draw.
+- The arena floor collapses ring by ring, and falling off loses the duel.
+- The loser loses one life but keeps their items and respawns where they stood before the duel; the winner returns to their spot.
+- Everyone else can press **V** to watch from the stands and press it again to go back.
 
-Classic follows the dragon-hunt format of [Dream's Manhunt](https://www.youtube.com/watch?v=qqOxkuO3ip0): vanilla drops and respawn locations, 1× damage and speed, and no extra piglin trade boost. This mod retains a one-second preparation and hunter respawn transition. With multiple runners, any runner's elimination ends the round; these rules remain adjustable.
+| Countdown | Fight |
+| --- | --- |
+| ![Duel countdown](screenshot/2.0/duel-countdown.webp) | ![Duel fight](screenshot/2.0/duel-fight.webp) |
 
 ## Wildcards
 
-Wildcards trigger at the configured interval. The top-left introduction stays visible until the wildcard ends; its i in the M menu also explains the effect. Combat and match feedback appear at the top right.
+2.0 has 22 wildcards in four categories: combat, mobility, vision, and world & items. World Tilt, Backrooms! and Duel! are big events: they are drawn less often, at most once per round, and never while someone is in the End.
 
-| Key Scramble | Backrooms |
+| World Tilt | Backrooms! |
 | --- | --- |
-| ![Key Scramble](screenshot/WILDCARD_key_scramble.png) | ![Backrooms](screenshot/WILDCARD_backrooms.png) |
+| ![World Tilt](screenshot/2.0/world-tilt.webp) | ![Backrooms](screenshot/2.0/backrooms.webp) |
+| **Supply Drop** | **Portals** |
+| ![Supply Drop](screenshot/2.0/supply-drop.webp) | ![Rift gate](screenshot/2.0/rift-gate.webp) |
+| **Tiny Players** | **Stay Away!** |
+| ![Tiny Players](screenshot/2.0/tiny-players.webp) | ![Stay Away](screenshot/2.0/stay-away.webp) |
 
 <details>
-<summary>All 28 wildcards and effects</summary>
+<summary>All 22 wildcards</summary>
 
-| Category | Wildcard | Effect |
+| Category | Wildcard | Lean | Effect |
+| --- | --- | --- | --- |
+| Combat | Last Stand | Neutral | Below 3 hearts from an enemy player, your melee hits kill players in one blow and you glow; a lethal mark shows under the crosshair |
+| Combat | Weapon Overheat | Neutral | Attacking in a row builds heat; at full heat you must cool down. Heat shows under the crosshair |
+| Combat | Stay Away! | Runner | Runners get a Sharpness 255 golden sword good for 3 one-blow kills on hunters, then a plain sword; holding it makes you glow, and it cannot be dropped or picked up by hunters. The kills left show under the crosshair |
+| Combat | Duel! | Neutral | A random hunter and runner fight one-on-one in the arena (big event) |
+| Mobility | Flash | Runner | Everyone gets Speed X |
+| Mobility | Shadow Step | Runner | Dodges a hit and blinks to a safe spot 2–8 blocks away; 3 dodges each, one back every 20 seconds. Dodges left and the time to the next one show under the crosshair |
+| Mobility | Space Shift | Neutral | At intervals, everyone in a dimension swaps to another player's position, always onto safe ground |
+| Mobility | Portals | Neutral | Players are paired; a single-use rift gate near each leads to the other |
+| Mobility | Pearl Frenzy | Runner | Temporary Ender Pearls at intervals, with possible side effects; taken back at the end |
+| Mobility | Wind Charge Brawl | Neutral | Wind Charges at intervals, with stronger blasts |
+| Mobility | Hunger Chase | Runner | Eating any food grants Speed VI for 10 seconds |
+| Vision | Still Glow | Hunter | Standing still for over 1 second makes you glow until 5 seconds after you move |
+| Vision | Sneak Freeze | Runner | Sneaking makes you invisible and invulnerable but unable to move; up to 5 seconds, then a 15-second cooldown. The freeze and the cooldown show under the crosshair |
+| Vision | Hunter Radar | Hunter | Runners glow and are warned when a hunter comes close |
+| Vision | Who Are You? | Runner | Everyone shows the default skin, no name tag, and the name "Player" |
+| Vision | Tiny Players | Neutral | Everyone shrinks to about one block tall |
+| Vision | World Tilt | Neutral | After 30 seconds gravity turns sideways; view and controls turn with it (big event) |
+| World & items | Supply Drop | Neutral | A chest lands between the sides, glows gold through walls, and the HUD lists its best items |
+| World & items | Drop Bomb | Neutral | Items you throw explode after 2 seconds, hurting players and mobs but no blocks |
+| World & items | Chain Mining | Runner | Mining also breaks the harvestable 3×3×3 ahead, each block wearing the tool |
+| World & items | Block Decay | Hunter | Newly placed blocks vanish after a delay |
+| World & items | Backrooms! | Neutral | Everyone drops into a yellow maze; a false floor takes you back to the Overworld (big event) |
+
+</details>
+
+## Installation
+
+Install the same mod file and the matching [Fabric API](https://modrinth.com/mod/fabric-api) on both client and server. Fabric Loader `0.19.3` or newer is recommended.
+
+| Minecraft | Java | Mod version |
 | --- | --- | --- |
-| Combat | Backstab | PvP hits only land from behind, at double damage; frontal hits do nothing, not even knockback |
-| Combat | Vampire | Damage dealt to any living thing heals you |
-| Combat | Last Stand | At three hearts or less every hit you land is lethal |
-| Combat | Weapon Overheat | Rapid attacks build heat; a HUD bar under the crosshair shows it |
-| Combat | Stay Away! | Runners get an unbreakable Sharpness 255 golden sword that cannot be dropped or picked up by hunters |
-| Combat | Fragile | Everyone's max health drops to three hearts |
-| Combat | Explosive Death | Deaths or kills trigger explosions |
-| Combat | Key Scramble | Every hit shuffles movement keys; a top-right HUD shows the current layout |
-| Mobility | Flash | Everyone gets Speed X |
-| Mobility | Shadow Step | Players you hit blink 1-4 blocks away |
-| Mobility | Hurt Teleport | Taking damage teleports you 1-15 blocks away; lava is fair game |
-| Mobility | Space Shift | Every 60 s (configurable) everyone in the same dimension is dealt a random position (possibly their own), with a running countdown |
-| Mobility | Portals | Random pairs each get a one-shot portal (end gateway blocks) that leads to the partner's portal; an odd player joins a random pair |
-| Mobility | Pearl Frenzy | Temporary ender pearls with possible side effects; unused grants expire at the end, preserving your own pearls |
-| Mobility | Wind Charge Brawl | Periodic wind charges |
-| Mobility | Light Load | Light armor speeds up, heavy armor slows down |
-| Mobility | Hunger Chase | Eating anything grants 10 s of Speed VI |
-| Vision | Still Glow | Stand still for 1 s and you glow (red hunters, blue runners); moving stops it |
-| Vision | Sneak Freeze | Sneaking makes you invisible and invulnerable, but you cannot move, jump or attack |
-| Vision | Hunter Radar | Runners glow all along; they get a warning when a hunter comes within the configured range |
-| Vision | Who Are You? | Everyone becomes Steve, name tags hide, tab list and chat show "Player" |
-| Vision | Tiny Players | Everyone shrinks to about one block tall |
-| Vision | World Tilt | After a 30 s countdown, gravity turns sideways together with the camera, body collision and controls. Walk and jump on walls; sideways falls cause damage. Normal gravity returns when the wildcard ends |
-| World & Items | Supply Drop | Chests land at the midpoint between the sides (one per runner); a beacon marks the spot 20 s ahead |
-| World & Items | Drop Bomb | Anything thrown from the inventory explodes after 2 s without breaking blocks or destroying drops |
-| World & Items | Chain Mining | Breaking a block also clears the 3x3x3 ahead along your look direction, only what your tool can harvest |
-| World & Items | Block Decay | Newly placed blocks vanish after a delay |
-| World & Items | Backrooms! | Everyone drops into a yellow maze dimension; every 20 s both sides glow for 5 s (hunters red, runners blue); fall through a false floor to get home; once a whole side is out everyone returns |
+| 26.1 / 26.1.1 / 26.1.2 / 26.2 | 25+ | 2.0 (coming soon; current release is 1.4.6) |
+| 1.21.1–1.21.11 | 21+ | 1.4.6 (previous interface and 28 wildcards) |
 
-</details>
+Download the file for your game version from [Modrinth](https://modrinth.com/mod/manhunt-wildcard/versions) or [GitHub Releases](https://github.com/xiaoming6680/MC-Manhunt-Wildcard/releases); client and server must use the same version. See the [build guide](docs/BUILDING.md) to build from source.
 
-<details>
-<summary>HUD, kill feedback, and results (test scenarios)</summary>
+## Keys and commands
 
-![Match HUD](screenshot/UI_wildcard_intro.png)
-
-![Kill feedback](screenshot/UI_combat.png)
-
-![Results](screenshot/UI_result.png)
-
-</details>
-
-## Commands and configuration
-
-Server rules: `config/hunterwildcard.json`. Local display preferences: `config/hunterwildcard-ui.json`; these do not change server rules.
-
-New installations default to wildcard dragon hunts: runners have 3 total lives, hunters respawn indefinitely, and hunters win once all runners are out. All 28 wildcards are enabled. Both sides drop their inventory on death and use 1× damage and movement speed.
-
-| Default option | Setting |
+| Key | Action |
 | --- | --- |
-| Preparation / results display | 60 seconds / 10 seconds |
-| Compass refresh | Every 3 seconds |
-| Ordinary wildcards | Fixed 180-second gap and 120-second duration; the gap starts after the previous event ends, with another 5 seconds for the draw |
-| Initial ranges when random timing is selected | Gaps of 120–240 seconds, durations of 90–150 seconds; fixed timing is the default |
-| Backrooms time limit | Separate 180-second timer; escape conditions can end it early |
-| Respawn wait | 10 seconds for both sides; each previous hunter death adds 3 seconds, capped at 60 extra seconds |
-| Random respawn | Enabled; runners use a 150–300 block search and hunters 64–128 blocks; hunters try to stay at least 96 blocks from runners. Deaths in other dimensions use the Overworld destination as their search origin |
-| Piglin pearl trade chance | Boost enabled, 20% |
-| Blaze rod drop chance | Override disabled by default; enable in Rules → Balance to set 0–100%, initially 50% |
-| Wind charge explosion multiplier | 150% |
-| Initial objective when survive-time mode is selected | 15 minutes, with a 500-block border radius; the default victory objective remains the dragon |
+| **M** | Console |
+| **B** | Points shop |
+| **V** | Watch a duel / go back |
+| **H** | Show or hide the status card |
+| **Z / X** | Switch the teammate you watch while waiting to respawn |
 
-Upgrading preserves existing configuration values; missing fields use the new defaults. For settings exposed in the M menu, use **Reset page** in the relevant category or wildcard settings page, review the draft, and click **Apply**; only editable fields on the current page are restored. Settings absent from the menu, such as compass refresh and results duration, require editing the JSON and running `/hw config reload`. The Classic Manhunt preset still uses one life and no wildcards.
+All keys can be changed in Controls. Server rules live in `config/hunterwildcard.json`; your own display preferences live in `config/hunterwildcard-ui.json`.
 
 <details>
-<summary>Player and operator commands</summary>
+<summary>Commands</summary>
 
 | Command | Description |
 | --- | --- |
-| `/hw join hunter` | Join hunters |
-| `/hw join runner` | Join runners |
-| `/hw leave` | Leave your team |
-| `/hw status` | Show the current game status |
-| `/hw wildcard list` | List wildcard enable states |
-
-## Operator Commands
-
-These commands require OP:
-
-| Command | Description |
-| --- | --- |
-| `/hw start` | Start the game |
-| `/hw stop` | Stop the game |
-| `/hw wildcard roll` | Roll a wildcard now |
-| `/hw wildcard stop` | Stop the current wildcard |
-| `/hw wildcard test <id>` | Test a specific wildcard |
-| `/hw config reload` | Reload config |
-| `/hw config save` | Save config |
-| `/hw debug true` | Enable the debug page |
-| `/hw debug false` | Disable the debug page |
+| `/hw join hunter` / `/hw join runner` | Join the hunters / runners |
+| `/hw leave` | Leave your side |
+| `/hw status` | Show the round status |
+| `/hw wildcard list` | List enabled wildcards |
+| `/hw start` / `/hw stop` | Start / stop the round (operators) |
+| `/hw wildcard roll` / `/hw wildcard stop` | Draw a wildcard now / stop the current one (operators) |
+| `/hw wildcard test <id>` | Test a wildcard (operators) |
+| `/hw config reload` / `/hw config save` | Reload / save the configuration (operators) |
+| `/hw debug true` / `/hw debug false` | Show / hide the debug page (operators) |
 
 </details>
 
 ## Inspiration and license
 
-Inspired by Minecraft Manhunt and the temporary rule changes in APEX Legends wildcard events.
+Inspired by Minecraft Manhunt and the temporary rule changes of the APEX Legends wildcard events.
 
 [MIT License](LICENSE)
 
@@ -226,209 +212,197 @@ Inspired by Minecraft Manhunt and the temporary rule changes in APEX Legends wil
 
 **追击、逃亡，以及随时改变战局的随机外卡。**
 
-Minecraft `1.21.1–26.2` · Fabric · 28 张外卡 · 中英双语
+Minecraft `26.1–26.2`（2.0）· `1.21.1–1.21.11`（1.4.6）· Fabric · 22 张外卡 · 积分商城 · 中英双语
 
 ![Manhunt Wildcard](Manhunt-Wildcard.jpg)
 
-[安装与开局](#安装与开局) · [界面指南](#界面指南) · [玩法预设](#玩法预设) · [外卡](#外卡) · [命令与配置](#命令与配置)
+猎人追，逃亡者跑；每隔几分钟抽一张外卡，规则在对局中途突然改变：全员速度 X、重力转向侧面、所有人掉进后室，或者随机两人被拉进擂台单挑。
 
-## 安装与开局
+[三步开局](#三步开局) · [控制台](#控制台) · [游戏内-hud](#游戏内-hud) · [积分商城](#积分商城) · [决斗](#决斗) · [外卡](#外卡) · [安装](#安装) · [按键与命令](#按键与命令)
 
-客户端与服务端安装对应游戏版本的同一份模组，以及对应版本的 Fabric API。建议使用 Fabric Loader `0.19.3` 或更新版本。
+![游戏内 HUD](screenshot/2.0/zh/hud.webp)
 
-| Minecraft | Java | 发布文件 |
-| --- | --- | --- |
-| 1.21.1 | 21+ | `MC-Manhunt-Wildcard-1.4.6-mc1.21.1.jar` |
-| 1.21.2 | 21+ | `MC-Manhunt-Wildcard-1.4.6-mc1.21.2.jar` |
-| 1.21.3 | 21+ | `MC-Manhunt-Wildcard-1.4.6-mc1.21.3.jar` |
-| 1.21.4 | 21+ | `MC-Manhunt-Wildcard-1.4.6-mc1.21.4.jar` |
-| 1.21.5 | 21+ | `MC-Manhunt-Wildcard-1.4.6-mc1.21.5.jar` |
-| 1.21.6 | 21+ | `MC-Manhunt-Wildcard-1.4.6-mc1.21.6.jar` |
-| 1.21.7 | 21+ | `MC-Manhunt-Wildcard-1.4.6-mc1.21.7.jar` |
-| 1.21.8 | 21+ | `MC-Manhunt-Wildcard-1.4.6-mc1.21.8.jar` |
-| 1.21.9 | 21+ | `MC-Manhunt-Wildcard-1.4.6-mc1.21.9.jar` |
-| 1.21.10 | 21+ | `MC-Manhunt-Wildcard-1.4.6-mc1.21.10.jar` |
-| 1.21.11 | 21+ | `MC-Manhunt-Wildcard-1.4.6-mc1.21.11.jar` |
-| 26.1 | 25+ | `MC-Manhunt-Wildcard-1.4.6-mc26.1.jar` |
-| 26.1.1 | 25+ | `MC-Manhunt-Wildcard-1.4.6-mc26.1.1.jar` |
-| 26.1.2 | 25+ | `MC-Manhunt-Wildcard-1.4.6-mc26.1.2.jar` |
-| 26.2 | 25+ | `MC-Manhunt-Wildcard-1.4.6-mc26.2.jar` |
+## 三步开局
 
-每个文件仅对应表中列出的正式版本。从 [Modrinth](https://modrinth.com/mod/manhunt-wildcard/versions) 或 [GitHub Releases](https://github.com/xiaoming6680/MC-Manhunt-Wildcard/releases) 下载。源码构建见[构建文档](docs/BUILDING.md)。
+1. 进入世界按 **M** 打开控制台，加入红色猎人或蓝色逃亡者。
+2. 管理员在「规则」页选一种赛制，按需调整后点 **应用**。
+3. 双方都有人后点 **开始对局**。猎人用指南针追踪逃亡者，逃亡者完成本局目标即获胜。
 
-十五个下载包保留相同的外卡阵容。1.21.6 之前没有原版定位栏，因此隐藏对应设置；1.21.11 之前补给中的钻石矛改用三叉戟，仅在原版包含铜装备的版本计算铜装备。客户端与服务器仍需使用相同的 Minecraft 版本。
+没有加入阵营的玩家自动旁观。死亡后等待复活期间自动观察存活队友，按 **Z / X** 切换。
 
-当前模组版本为 `1.4.6`。两端都要替换为本次同一份 JAR，并移除旧包；本次新增配置采用 v3 协议，不能与旧协议构建混用。协议不兼容时会明确提示更新。
+## 控制台
 
-1. 将 对应的 `MC-Manhunt-Wildcard-1.4.6-mc<游戏版本>.jar` 放入对应实例的 `mods/`。
-2. 进入世界按 **M**，加入红色猎人或蓝色逃亡者阵营。
-3. 管理员选择预设或调整规则，点击 **应用**，双方有人后开始游戏。
-
-猎人用指南针追踪逃亡者；逃亡者完成胜利目标。指南针右键选择目标，潜行右键循环目标。未加入阵营的玩家旁观。
-
-等待复活时自动观察存活队友，按 **Z / X** 切换上一位 / 下一位队友（可在控制设置中改键）；没有存活队友时可自由飞行观察。已出局玩家默认自由观察，**Z / X** 可前往全场其他在线玩家的位置，包括对方阵营，跳转后仍可自由飞行。复活倒计时、剩余生命与复活位置仍按原规则处理。
-
-地狱或末地死亡后回主世界复活：沿用可用的主世界出生点，否则回世界出生点；开启随机复活时在该主世界位置周围寻找落点。观察队友不会改变复活目的地。
-
-每次成功开局进入准备阶段，重置所有在线玩家的成就进度（含旁观者及部分完成的条件）。死亡掉落规则在准备阶段也生效。
-
-## 界面指南
+按 **M** 打开。左侧导航切换五个页面，**Tab** 切到下一页；普通玩家可以查看，管理员可以修改。
 
 ### 对局
 
-阵营卡片展示成员与状态，下方分阵营显示本局目标。加入按钮使用阵营颜色，离队操作标红。
+对阵台：猎人在左、逃亡者在右，每一行是一名成员的状态与剩余生命。上方大字是当前阶段的计时，下面的刻度尺随时间推进。
 
-![对局与阵营](screenshot/UI_lobby.png)
+![对局页](screenshot/2.0/zh/console-match.webp)
 
 ### 规则
 
-主页按分类展示本局规则。左侧子导航或分类旁的 **调整** 进入编辑；无效参数与重复说明收起。输入时间支持 `分:秒` 或秒数。
+赛制编排台：每一栏先用大字写出这一方怎样获胜，下面才是生命、复活、死亡掉落等调整项；外卡节奏可选舒缓、标准、密集、关闭或自定义。修改先存为草稿，点 **应用** 才生效；多名管理员同时修改时不会互相覆盖。
 
-![规则总览（GUI 缩放 4）](screenshot/UI_rules_scale4.png)
+![规则页](screenshot/2.0/zh/console-rules.webp)
 
-修改保留为草稿，点击 **应用** 后生效；**撤销修改** 放弃草稿。普通玩家可查看规则，管理员可编辑。对局中只开放可热更新的项目，冲突或保存失败会保留草稿并提示。
+| 赛制 | 逃亡者目标 | 生命与外卡 |
+| --- | --- | --- |
+| 经典玩法 | 击败末影龙 | 逃亡者 1 条命，猎人无限复活；不抽外卡、关闭商城 |
+| 经典追龙 | 击败末影龙 | 逃亡者 3 条命；外卡节奏为标准 |
+| 限时生存 | 存活 15 分钟 | 逃亡者 3 条命；世界边界半径 500 格 |
+| 收集竞赛 | 收集 16 颗钻石 | 逃亡者 3 条命 |
 
 ### 外卡
 
-保留四类矩阵。按名称、效果或 ID 搜索；小 **i** 悬停查看说明，**设置** 仅调整专属参数。外卡开关统一在矩阵操作，设置页的 **本页默认** 只重置参数。时间在顶部编辑。
+卡组：点卡牌翻面即开关。上方倾向条按「利猎人 / 中立 / 利逃亡者」显示整副牌的偏向，可按分类或倾向筛选；鼠标悬停时，放大的牌面贴在该卡旁边，写明完整说明。
 
-![外卡矩阵](screenshot/UI_matrix.png)
+![外卡页](screenshot/2.0/zh/console-wild.webp)
 
-顶部 **全部开启 / 全部关闭** 操作全部外卡，分类旁入口只操作该分类；搜索不会改变批量操作范围。
+### 显示与结算
+
+「显示」页只影响本机：HUD 缩放、透明度、边距、反馈停留时间，以及动效、闪光与状态卡开关，右侧实时预览。对局结束后进入「结算」页：时间轴逐个弹出外卡、击杀与出局，左侧是本局最佳玩家。
+
+| 显示 | 结算 |
+| --- | --- |
+| ![显示页](screenshot/2.0/zh/console-display.webp) | ![结算页](screenshot/2.0/zh/console-result.webp) |
+
+## 游戏内 HUD
+
+| | |
+| --- | --- |
+| ![外卡揭晓](screenshot/2.0/zh/reveal.webp) | **外卡揭晓**：卡牌落下、翻面，写明名称、倾向与效果；生效后缩到左上角，显示剩余时间。 |
+| ![罗盘条与提示条](screenshot/2.0/zh/rail.webp) | **罗盘条**：标出补给空投、追踪目标与「到达指定地点」的目标点。下一张外卡最后 10 秒、猎人准备阶段被限制时，提示条变为警示样式。 |
+| ![空间波动](screenshot/2.0/zh/swap.webp) | **换位**：「空间波动」交换位置的瞬间，画面像被闪电劈中一样闪白，遮住传送的切换；随后新位置显现，画面向中心收拢并带着残影与色边，两圈波纹从中心扫向四角，同时震动，约半秒后恢复。HUD 始终保持清晰。 |
+| ![观察队友](screenshot/2.0/spectate.webp) | **复活等待**：横幅从一条品红线展开，中间显示倒计时与剩余生命，底边引线从两端烧向中间；镜头跟随存活队友，没有队友时自由观察。 |
+| ![复活](screenshot/2.0/zh/revive.webp) | **复活**：青柠色斜块从中间展开写出「已复活」，两侧箭头上升，随后横幅折起。生命用尽时「已出局」盖章落下。 |
+
+右上角是击杀播报（攻击者名放在阵营色斜块上，被击败者名被划去）与积分票根；左侧状态卡写明双方目标（按 **H** 显示或隐藏）。击败对手时，击杀者的世界画面像闪电劈下一样连闪两次白光并留下青柠色余光，同时推近、震动、四周压暗，HUD 不受影响；在「显示」页关闭「闪光效果」后不再闪白与变色。
+
+## 积分商城
+
+按 **B** 打开。积分在对局中获得、随对局清零；同一件商品单击后 3 秒内再次单击即购买，每局有购买上限。
+
+![积分商城](screenshot/2.0/zh/shop.webp)
+
+| 获得积分 | 积分 |
+| --- | --- |
+| 击杀逃亡者 / 击杀猎人 | 5 / 3 |
+| 完成进度 | 1 |
+| 开启补给空投 | 5 |
+| 决斗获胜 / 决斗落败 | 5 / 2 |
+| 逃亡者每存活 5 分钟 | 2 |
 
 <details>
-<summary>物品选择、悬停说明与本地显示设置</summary>
+<summary>商品列表</summary>
 
-收集目标支持物品名称搜索，也可输入物品 ID。
-
-![物品选择](screenshot/UI_items.png)
-
-悬停只显示效果说明，长文案自动换行。
-
-![外卡说明](screenshot/UI_wildcard_tooltip.png)
-
-本地设置可调整 HUD 缩放、透明度、边距、动画、闪光与击杀反馈停留时间。**H** 切换状态 HUD。
-
-![显示设置](screenshot/UI_display.png)
+| 商品 | 价格 | 每局上限 |
+| --- | --- | --- |
+| 钻石剑 | 25 | 1 |
+| 弓 | 18 | 1 |
+| 箭 ×16 | 6 | 2 |
+| 末影珍珠 | 8 | 3 |
+| 金苹果 ×2 | 10 | 8 |
+| 熟牛肉 ×16 | 5 | 4 |
+| 面包 ×16 | 3 | 4 |
+| 钻石头盔 / 胸甲 / 护腿 / 靴子 | 28 / 42 / 38 / 26 | 各 1 |
+| 钻石 ×4 | 20 | 4 |
+| 不死图腾（仅逃亡者） | 50 | 1 |
 
 </details>
 
-## 玩法预设
+## 决斗
 
-悬停查看介绍，点击生成可继续调整的草稿，应用后生效。
+外卡「决斗！」随机选出一名猎人和一名逃亡者，送进悬浮擂台单挑：
 
-| 预设 | 逃亡者目标 | 复活与外卡 |
-| --- | --- | --- |
-| 经典玩法 | 击败末影龙 | 逃亡者一命，猎人无限复活；关闭全部外卡 |
-| 经典追龙 | 击败末影龙 | 逃亡者 3 命；保留当前外卡开关 |
-| 限时生存 | 存活 15 分钟 | 逃亡者 3 命；保留当前外卡开关 |
-| 收集竞赛 | 收集 16 颗钻石 | 逃亡者 3 命；保留当前外卡开关 |
+- 5 秒倒计时，两人各站一侧出生台；随后最多交战 90 秒，超时为平局。
+- 擂台地面逐圈塌落，掉下去即判负。
+- 败者失去 1 条命但保留背包，从决斗前站的位置复活；胜者回到原处。
+- 其他玩家按 **V** 进看台观战，再按一次返回。
 
-经典玩法参考 [Dream 的 Manhunt](https://www.youtube.com/watch?v=qqOxkuO3ip0)：使用原版掉落和复活位置，伤害与移速 1×，关闭额外交易加成。本模组保留 1 秒开局与猎人复活过渡；多逃亡者时，任意一人出局即判阵营失败，可在规则中调整。
+| 倒计时 | 交战 |
+| --- | --- |
+| ![决斗倒计时](screenshot/2.0/duel-countdown.webp) | ![决斗交战](screenshot/2.0/duel-fight.webp) |
 
 ## 外卡
 
-外卡按配置间隔随机触发。左上角持续显示当前外卡介绍，直到外卡结束；M 菜单的小 i 也可查看效果。右上角显示击杀与对局反馈。
+2.0 共 22 张外卡，分战斗、机动、视野、环境与道具四类。「地动山摇」「后室！」「决斗！」为大事件：抽中概率较低，每局最多一次，有人在末地时不会抽出。
 
-| 受伤乱键 | 后室 |
+| 地动山摇 | 后室！ |
 | --- | --- |
-| ![受伤乱键](screenshot/WILDCARD_key_scramble.png) | ![后室](screenshot/WILDCARD_backrooms.png) |
+| ![地动山摇](screenshot/2.0/world-tilt.webp) | ![后室](screenshot/2.0/backrooms.webp) |
+| **补给空投** | **传送门** |
+| ![补给空投](screenshot/2.0/supply-drop.webp) | ![裂隙门](screenshot/2.0/rift-gate.webp) |
+| **全体变小** | **别过来！** |
+| ![全体变小](screenshot/2.0/tiny-players.webp) | ![别过来](screenshot/2.0/stay-away.webp) |
 
 <details>
-<summary>查看全部 28 张外卡及效果</summary>
+<summary>全部 22 张外卡</summary>
 
-| 分类 | 外卡 | 效果 |
+| 分类 | 外卡 | 倾向 | 效果 |
+| --- | --- | --- | --- |
+| 战斗 | 背水一战 | 中立 | 被敌方玩家打到 3 颗心以下后，近战攻击玩家一击必杀，同时持续发光；准星下方显示「一击必杀」标记 |
+| 战斗 | 武器过热 | 中立 | 连续攻击积累热量，满后须冷却；准星下方显示热度 |
+| 战斗 | 别过来！ | 利逃亡者 | 逃亡者获得锋利 255 的金剑，可一击必杀猎人 3 次，用尽后变为普通金剑；手持时发光，不可丢弃，猎人无法拾取；准星下方显示剩余次数 |
+| 战斗 | 决斗！ | 中立 | 随机一名猎人与一名逃亡者进擂台单挑（大事件） |
+| 机动 | 闪电侠 | 利逃亡者 | 全体玩家速度 X |
+| 机动 | 移形换影 | 利逃亡者 | 受到伤害时闪避该次伤害，并传送到 2～8 格外的安全位置；每人 3 次，每 20 秒恢复 1 次；准星下方显示剩余次数与恢复倒计时 |
+| 机动 | 空间波动 | 中立 | 定期随机交换同一维度内所有玩家的位置，只落在安全地点 |
+| 机动 | 传送门 | 中立 | 玩家两两分组，各自附近出现一次性裂隙门，通往同组另一人 |
+| 机动 | 珍珠狂潮 | 利逃亡者 | 定期发放临时末影珍珠，投掷可能有副作用；结束时收回 |
+| 机动 | 风弹乱斗 | 中立 | 定期发放风弹，爆炸更强 |
+| 机动 | 饥饿追逐 | 利逃亡者 | 吃任意食物获得 10 秒速度 VI |
+| 视野 | 静止发光 | 利猎人 | 原地不动超过 1 秒就发光，重新移动后仍持续 5 秒 |
+| 视野 | 潜行冻结 | 利逃亡者 | 潜行时隐身且无敌但不能移动，每次最多 5 秒，之后冷却 15 秒；准星下方显示冻结与冷却时间 |
+| 视野 | 猎人雷达 | 利猎人 | 逃亡者持续发光；猎人靠近时逃亡者收到提示 |
+| 视野 | 你是谁？ | 利逃亡者 | 全员默认皮肤、隐藏名牌，名字统一显示为「玩家」 |
+| 视野 | 全体变小 | 中立 | 所有玩家缩小到约一格高 |
+| 视野 | 地动山摇 | 中立 | 30 秒后重力转向随机水平方向，视角与操作随之翻转（大事件） |
+| 环境与道具 | 补给空投 | 中立 | 补给箱落在双方之间，金色发光、隔墙可见，HUD 显示箱内高价值物资 |
+| 环境与道具 | 掉落物炸弹 | 中立 | 主动丢出的物品 2 秒后爆炸，只伤及玩家与生物，不破坏方块 |
+| 环境与道具 | 连锁挖矿 | 利逃亡者 | 挖方块时前方 3×3×3 内可采集的方块一并破坏，每块消耗耐久 |
+| 环境与道具 | 方块腐化 | 利猎人 | 新放置的方块延迟后消失 |
+| 环境与道具 | 后室！ | 中立 | 全员掉进黄色迷宫，踩中假地板回到主世界（大事件） |
+
+</details>
+
+## 安装
+
+客户端和服务端安装同一份模组与对应版本的 [Fabric API](https://modrinth.com/mod/fabric-api)，建议 Fabric Loader `0.19.3` 或更新版本。
+
+| Minecraft | Java | 模组版本 |
 | --- | --- | --- |
-| 战斗 | 回头杀 | 玩家之间只有背后攻击有效且双倍，正面攻击无伤害无击退 |
-| 战斗 | 吸血鬼 | 攻击任意生物按伤害回血 |
-| 战斗 | 背水一战 | 血量不到 3 颗心时每次攻击一击必杀 |
-| 战斗 | 武器过热 | 连续攻击积累热量，准星下方 HUD 热量条 |
-| 战斗 | 别过来！ | 逃亡者获得锋利 255 的无限耐久金剑，无法丢弃，猎人无法拾取 |
-| 战斗 | 小心翼翼 | 所有玩家生命上限变为 3 颗心 |
-| 战斗 | 死亡爆炸 | 死亡或击杀触发爆炸 |
-| 战斗 | 受伤乱键 | 受伤即随机打乱移动键位，右上角 HUD 显示当前键位 |
-| 机动 | 闪电侠 | 全员速度 X |
-| 机动 | 移形换影 | 打中另一名玩家时，对方瞬移到 1～4 格外 |
-| 机动 | 受伤瞬移 | 受伤就被随机传送到 1～15 格外，落点可能是岩浆 |
-| 机动 | 空间波动 | 每 60 秒（可配）同维度所有玩家随机重新分配位置（可能抽到原地），全程倒计时 |
-| 机动 | 传送门 | 随机两两一组，各自附近生成一次性传送门（折跃门方块），进入就传到同组另一人门口；落单者并入随机一组 |
-| 机动 | 珍珠狂潮 | 定期补给临时珍珠，使用可能有副作用；结束时回收剩余赠送珍珠，保留自有珍珠 |
-| 机动 | 风弹乱斗 | 定期补给风弹 |
-| 机动 | 轻装上阵 | 轻甲加速，重甲减速 |
-| 机动 | 饥饿追逐 | 吃任何食物获得 10 秒速度 VI |
-| 视野 | 静止发光 | 原地不动超过 1 秒就发光（猎人红、逃亡者蓝），一动就消失 |
-| 视野 | 潜行冻结 | 潜行时隐身且无敌，但不能移动、跳跃和攻击 |
-| 视野 | 猎人雷达 | 逃亡者全程发光，猎人进入警告距离（可配）内时逃亡者收到提示 |
-| 视野 | 你是谁？ | 全员史蒂夫皮肤，隐藏名牌，TAB 和聊天中名字都显示为"玩家" |
-| 视野 | 全体变小 | 所有玩家缩小到约一格高 |
-| 视野 | 地动山摇 | 倒计时 30 秒后重力转向随机水平方向，视角、身体碰撞与操作同步翻转；可在墙面走跳，侧向跌落有伤害，结束后恢复 |
-| 环境与道具 | 补给空投 | 每隔一段时间在猎人与逃亡者中点投下补给箱（每名逃亡者一只），宣布时竖起信标柱，20 秒后落地 |
-| 环境与道具 | 掉落物炸弹 | 扔出的任何物品 2 秒后爆炸，不破坏方块也不炸掉落物 |
-| 环境与道具 | 连锁挖矿 | 挖方块时朝向前方的 3×3×3 一并破坏并掉落，只算当前工具能采集的方块 |
-| 环境与道具 | 方块腐化 | 新放置方块延迟消失 |
-| 环境与道具 | 后室！ | 全员掉入黄色迷宫维度，每 20 秒双方同时发光 5 秒（猎人红、逃亡者蓝），踩到假地板掉出去回主世界，任一方全员离开则全体返回 |
+| 26.1 / 26.1.1 / 26.1.2 / 26.2 | 25+ | 2.0（即将发布；当前发布版为 1.4.6） |
+| 1.21.1–1.21.11 | 21+ | 1.4.6（旧版界面与 28 张外卡） |
 
-</details>
+从 [Modrinth](https://modrinth.com/mod/manhunt-wildcard/versions) 或 [GitHub Releases](https://github.com/xiaoming6680/MC-Manhunt-Wildcard/releases) 下载与游戏版本对应的文件，两端须为同一版本。源码构建见[构建文档](docs/BUILDING.md)。
 
-<details>
-<summary>对局 HUD、击杀反馈与结算示例（测试场景）</summary>
+## 按键与命令
 
-![对局 HUD](screenshot/UI_wildcard_intro.png)
-
-![击杀反馈](screenshot/UI_combat.png)
-
-![对局结算](screenshot/UI_result.png)
-
-</details>
-
-## 命令与配置
-
-服务器规则：`config/hunterwildcard.json`。本地显示偏好：`config/hunterwildcard-ui.json`，不影响服务器规则。
-
-首次运行默认采用外卡追龙：逃亡者共 3 条命，猎人无限复活，所有逃亡者出局才判负，28 张外卡全部开启。双方死亡正常掉落，伤害与移速为 1×。
-
-| 默认项目 | 设置 |
+| 按键 | 作用 |
 | --- | --- |
-| 开局准备 / 结算展示 | 60 秒 / 10 秒 |
-| 指南针刷新 | 每 3 秒 |
-| 普通外卡 | 固定间歇 180 秒、持续 120 秒；间歇从上一张结束后计算，抽卡另需 5 秒 |
-| 切换随机时序后的初始范围 | 间歇 120～240 秒，持续 90～150 秒；默认仍为固定时序 |
-| 后室时限 | 独立计时 180 秒，满足离开条件可提前结束 |
-| 复活等待 | 双方基础 10 秒；猎人每次先前死亡额外增加 3 秒，上限额外 60 秒 |
-| 随机复活 | 开启；逃亡者距死亡点 150～300 格，猎人 64～128 格；猎人尽量避开逃亡者 96 格 |
-| 猪灵珍珠交易概率 | 加成开启，20% |
-| 烈焰棒掉落概率 | 自定义默认关闭；在规则的平衡页启用后可设 0–100%，预设值 50% |
-| 风弹爆炸倍率 | 150% |
-| 切换限时生存后的初始目标 | 15 分钟，边界半径 500 格；默认胜利目标仍为末影龙 |
+| **M** | 控制台 |
+| **B** | 积分商城 |
+| **V** | 观战决斗 / 返回 |
+| **H** | 显示或隐藏状态卡 |
+| **Z / X** | 等待复活时切换观察的队友 |
 
-升级不会覆盖已有配置值；缺失项使用新默认值。菜单内的参数可在 M 菜单对应分类／外卡设置页点击 **本页默认**，检查草稿后点击 **应用**；只恢复当前页可编辑的项目。指南针刷新、结算时长等未在菜单展示的参数需修改 JSON，再执行 `/hw config reload`。“经典玩法”预设仍是一命、无外卡的原版追逃。
+按键均可在「控制」设置中修改。服务器规则保存在 `config/hunterwildcard.json`，本机显示偏好保存在 `config/hunterwildcard-ui.json`。
 
 <details>
-<summary>玩家与管理员命令</summary>
+<summary>命令</summary>
 
 | 命令 | 说明 |
 | --- | --- |
-| `/hw join hunter` | 加入猎人 |
-| `/hw join runner` | 加入逃亡者 |
-| `/hw leave` | 离开队伍 |
-| `/hw status` | 查看当前对局状态 |
+| `/hw join hunter` / `/hw join runner` | 加入猎人 / 逃亡者 |
+| `/hw leave` | 离开阵营 |
+| `/hw status` | 查看对局状态 |
 | `/hw wildcard list` | 查看外卡启用状态 |
-
-## 管理员命令
-
-以下命令需要 OP 权限：
-
-| 命令 | 说明 |
-| --- | --- |
-| `/hw start` | 开始对局 |
-| `/hw stop` | 停止对局 |
-| `/hw wildcard roll` | 立即抽取外卡 |
-| `/hw wildcard stop` | 停止当前外卡 |
-| `/hw wildcard test <id>` | 测试指定外卡 |
-| `/hw config reload` | 重新加载配置 |
-| `/hw config save` | 保存配置 |
-| `/hw debug true` | 开启调试界面 |
-| `/hw debug false` | 关闭调试界面 |
+| `/hw start` / `/hw stop` | 开始 / 停止对局（管理员） |
+| `/hw wildcard roll` / `/hw wildcard stop` | 立即抽卡 / 停止当前外卡（管理员） |
+| `/hw wildcard test <id>` | 测试指定外卡（管理员） |
+| `/hw config reload` / `/hw config save` | 重新加载 / 保存配置（管理员） |
+| `/hw debug true` / `/hw debug false` | 开启 / 关闭调试页（管理员） |
 
 </details>
 

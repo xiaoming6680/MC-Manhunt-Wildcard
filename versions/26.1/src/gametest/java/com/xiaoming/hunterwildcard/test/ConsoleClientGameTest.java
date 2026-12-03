@@ -7,6 +7,7 @@ import com.xiaoming.hunterwildcard.client.screen.CompassTargetScreen;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.game.GameManager;
 import com.xiaoming.hunterwildcard.team.PlayerRole;
+import com.xiaoming.hunterwildcard.wildcard.WildcardCatalog;
 import java.util.List;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -36,36 +37,78 @@ public final class ConsoleClientGameTest implements FabricClientGameTest {
                 })
                 .create()) {
             world.getClientLevel().waitForChunksRender();
-            // The console is written for Chinese first; screenshot it in Chinese, then switch back for the other suites.
-            setLanguage(c, "zh_cn");
             world.getServer().runCommand("time set 6000");
             world.getServer().runCommand("gamerule advance_time false");
             world.getServer().runOnServer(server -> GameManager.getInstance().join(server.getPlayerList().getPlayers().getFirst(), PlayerRole.HUNTER));
-            c.waitTicks(20);
-            c.runOnClient(client -> client.setScreen(ConsoleScreen.open()));
-            c.waitTicks(3);
-            c.takeScreenshot("console-match-entering");
-            c.waitTicks(40);
-            c.takeScreenshot("console-match");
-            for (String page : List.of("rules", "wild", "display")) {
-                c.getInput().pressKey(GLFW.GLFW_KEY_TAB);
+            // The console is written for Chinese first and screenshotted in Chinese. HW_README_SHOTS=1 also takes the
+            // README pictures: every screen in Chinese and English, plus the HUD in a made-up running round.
+            boolean readme = "1".equals(System.getenv("HW_README_SHOTS"));
+            for (String lang : readme ? List.of("zh_cn", "en_us") : List.of("zh_cn")) {
+                String p = readme ? "readme-" + lang.substring(0, 2) + "-" : "";
+                setLanguage(c, lang);
+                c.waitTicks(20);
+                c.runOnClient(client -> client.setScreen(ConsoleScreen.open()));
+                c.waitTicks(3);
+                c.takeScreenshot(p + "console-match-entering");
                 c.waitTicks(40);
-                c.takeScreenshot("console-" + page);
+                c.takeScreenshot(p + "console-match");
+                for (String page : List.of("rules", "wild", "display")) {
+                    c.getInput().pressKey(GLFW.GLFW_KEY_TAB);
+                    c.waitTicks(40);
+                    c.takeScreenshot(p + "console-" + page);
+                    if (page.equals("wild")) {
+                        hoverCard(c, false, p + "console-wild-hover");
+                        hoverCard(c, true, p + "console-wild-hover-right");
+                        c.getInput().setCursorPos(0, 0);
+                        c.waitTicks(2);
+                    }
+                }
+                c.runOnClient(client -> client.setScreen(null));
+                c.waitTicks(5);
+                otherScreens(c, p);
+                if (readme) {
+                    ReadmeShots.hud(c, world, p);
+                }
             }
-            c.runOnClient(client -> client.setScreen(null));
-            c.waitTicks(5);
-            otherScreens(c);
             world.getServer().runOnServer(server -> GameManager.getInstance().leave(server.getPlayerList().getPlayers().getFirst()));
             c.waitTicks(5);
             setLanguage(c, "en_us");
         }
     }
 
+    /**
+     * Puts the mouse on a card of the wildcard page (the top row's first one, or the rightmost one, whose enlarged card
+     * has to go on its left) and takes a screenshot of the enlarged card beside it.
+     */
+    private static void hoverCard(ClientGameTestContext c, boolean rightmost, String shot) {
+        double[] at = c.computeOnClient(client -> {
+            if (!(client.screen instanceof ConsoleScreen screen)) {
+                throw new AssertionError("Console is open on the wildcard page");
+            }
+            int[] best = null;
+            for (WildcardCatalog.Card card : WildcardCatalog.CARDS) {
+                int[] r = screen.hitRect("card:" + card.id());
+                if (r != null && (best == null || (rightmost ? r[0] > best[0] || r[0] == best[0] && r[1] < best[1]
+                        : r[1] < best[1] || r[1] == best[1] && r[0] < best[0]))) {
+                    best = r;
+                }
+            }
+            if (best == null) {
+                throw new AssertionError("Wildcard page shows cards");
+            }
+            double k = client.getWindow().getGuiScale();
+            return new double[]{(best[0] + best[2]) / 2.0 * k, (best[1] + best[3]) / 2.0 * k};
+        });
+        c.getInput().setCursorPos(at[0], at[1]);
+        c.waitTicks(12);
+        c.takeScreenshot(shot);
+    }
+
     /** Shop, tracking radar and the result page (with a made-up finished round). */
-    private static void otherScreens(ClientGameTestContext c) {
+    private static void otherScreens(ClientGameTestContext c, String p) {
         c.runOnClient(client -> client.setScreen(new ShopScreen()));
         c.waitTicks(40);
-        c.takeScreenshot("shop");
+        c.takeScreenshot(p + "shop");
         c.runOnClient(client -> {
             List<HunterWildcardPackets.CompassTargetEntry> entries = List.of(
                     new HunterWildcardPackets.CompassTargetEntry(UUID.randomUUID(), "Alex", 412, true, true, 240, -330, "minecraft:overworld"),
@@ -74,7 +117,7 @@ public final class ConsoleClientGameTest implements FabricClientGameTest {
             CompassTargetScreen.open(new HunterWildcardPackets.CompassMenuPayload(entries, false));
         });
         c.waitTicks(40);
-        c.takeScreenshot("target");
+        c.takeScreenshot(p + "target");
         c.runOnClient(client -> client.setScreen(null));
         var saved = new java.util.concurrent.atomic.AtomicReference<HunterWildcardPackets.RoundDetailsPayload>();
         // Opening the console asks the server for a fresh sync; let it arrive before putting the made-up round in.
@@ -105,7 +148,7 @@ public final class ConsoleClientGameTest implements FabricClientGameTest {
             }
         });
         c.waitTicks(60);
-        c.takeScreenshot("console-result");
+        c.takeScreenshot(p + "console-result");
         c.runOnClient(client -> {
             client.setScreen(null);
             ClientGameStatus.details = saved.get();
