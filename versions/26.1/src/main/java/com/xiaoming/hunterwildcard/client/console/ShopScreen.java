@@ -21,14 +21,17 @@ import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * The B-key points shop, kept as the PlayerSwap shop the user approved: an earn panel, then a grid of offer cards
- * (icon, name, category or side restriction, price, purchase pips). Clicking a card arms it for three seconds and a
- * second click buys it; the armed card shows a draining bar. A finished purchase inverts the card for one frame.
+ * The B-key points shop: an earn panel, then a grid of offer cards (icon, name, category or side restriction, price,
+ * purchase pips). Clicking a card arms it for three seconds and a second click buys it; the armed card shows a
+ * draining bar. A finished purchase inverts the card for one frame. Prices and the offers on sale come from the
+ * server (the config file can change both); before the server has sent them, the catalog defaults are shown.
  */
 public final class ShopScreen extends Screen {
     private static final long CONFIRM_MS = 3000L;
     private static final long STATUS_MS = 2600L;
     private static Map<String, Integer> bought = Map.of();
+    /** Offer id -> price of every offer on sale, in catalog order; null until the server has sent them. */
+    private static Map<String, Integer> prices;
 
     private record Hit(int x1, int y1, int x2, int y2, Runnable click) {
     }
@@ -59,6 +62,7 @@ public final class ShopScreen extends Screen {
                 context.client().execute(() -> {
                     ClientPoints.set(payload.points(), payload.reason());
                     bought = Map.copyOf(payload.bought());
+                    prices = payload.prices();
                     if (Minecraft.getInstance().screen instanceof ShopScreen shop && payload.delta() < 0) {
                         shop.purchased();
                     }
@@ -67,6 +71,34 @@ public final class ShopScreen extends Screen {
 
     public static void reset() {
         bought = Map.of();
+        prices = null;
+    }
+
+    /** The offers on sale, in catalog order. */
+    public static List<ShopCatalog.Offer> offers() {
+        Map<String, Integer> sale = prices;
+        if (sale == null) {
+            return ShopCatalog.OFFERS;
+        }
+        List<ShopCatalog.Offer> list = new ArrayList<>();
+        for (ShopCatalog.Offer offer : ShopCatalog.OFFERS) {
+            if (sale.containsKey(offer.id())) {
+                list.add(offer);
+            }
+        }
+        return list;
+    }
+
+    /** Current price of an offer on sale. */
+    public static int price(ShopCatalog.Offer offer) {
+        Map<String, Integer> sale = prices;
+        return sale == null ? offer.cost() : sale.getOrDefault(offer.id(), offer.cost());
+    }
+
+    /** Display name of an offer, with its count when it comes in a stack. */
+    static String name(ShopCatalog.Offer offer) {
+        int count = offer.count();
+        return Component.translatable(offer.nameKey()).getString() + (count > 1 ? " ×" + count : "");
     }
 
     /** Server answers to purchases. */
@@ -195,7 +227,8 @@ public final class ShopScreen extends Screen {
             }
             cx += iw + 10;
         }
-        int fh = 18 + lines * 11;
+        String rules = tr("console.shop.earn_rules", ShopCatalog.KILL_RUNNER_MIN, ShopCatalog.CATCH_UP_MULTIPLIER);
+        int fh = 29 + lines * 11;
         int e1 = enter(1);
         if (e1 != Integer.MIN_VALUE) {
             int x = x0 + e1;
@@ -219,6 +252,7 @@ public final class ShopScreen extends Screen {
                 Ui.text(g, font, e[1], lx + font.width(e[0]), ly, acc(Ui.LIME), false);
                 lx += iw + 10;
             }
+            Ui.textFit(g, font, rules, x + 8, ly + 11, cw - 16, Ui.DIM, false);
         }
         grid(g, x0, cw, fy + fh + 6, gy1);
     }
@@ -230,7 +264,12 @@ public final class ShopScreen extends Screen {
         int ch = 46;
         int cols = Math.max(1, (cw + gap) / (minW + gap));
         int cwid = (cw - gap * (cols - 1)) / cols;
-        List<ShopCatalog.Offer> offers = ShopCatalog.OFFERS;
+        List<ShopCatalog.Offer> offers = offers();
+        if (offers.isEmpty()) {
+            Ui.textFit(g, font, tr("console.shop.empty"), x0, gy0 + 4, cw, Ui.DIM, false);
+            maxScroll = 0;
+            return;
+        }
         int rows = (offers.size() + cols - 1) / cols;
         int contentH = rows * (ch + gap) - gap;
         maxScroll = Math.max(0, contentH - (gy1 - gy0));
@@ -256,7 +295,8 @@ public final class ShopScreen extends Screen {
             }
             int owned = bought.getOrDefault(it.id(), 0);
             boolean full = owned >= it.limit();
-            boolean afford = points >= it.cost();
+            int price = price(it);
+            boolean afford = points >= price;
             String only = it.only() == null ? null : it.only() == PlayerRole.HUNTER ? "hunter" : "runner";
             boolean barred = "none".equals(r) || (only != null && !only.equals(r));
             boolean hover = mouseX >= x && mouseX < x + cwid && mouseY >= Math.max(y, gy0) && mouseY < Math.min(y + ch, gy1);
@@ -269,11 +309,11 @@ public final class ShopScreen extends Screen {
             Ui.fade = full || barred ? 0.4F : 1.0F;
             Ui.fill(g, x + 5, y + 5, x + 21, y + 21, 0xFF24242C);
             Icons.draw(g, it.icon(), x + 5, y + 5, 2);
-            String name = it.stack().getHoverName().getString() + (it.count() > 1 ? " ×" + it.count() : "");
+            String name = name(it);
             Ui.text(g, font, Ui.fit(font, name, cwid - 30), x + 25, y + 5, flash ? Ui.INK : Ui.PAPER, !flash);
             String sub = only != null ? tr("console.shop.only", tr("console.team." + only)) : tr("console.shop.cat." + it.category());
             Ui.text(g, font, Ui.fit(font, sub, cwid - 30), x + 25, y + 15, only != null ? ConsoleScreen.teamColor(only) : Ui.DIM, false);
-            String cost = String.valueOf(it.cost());
+            String cost = String.valueOf(price);
             Ui.big(g, font, cost, x + 5, y + 26, 2, afford ? acc(Ui.LIME) : Ui.MAG, true);
             Ui.text(g, font, tr("console.shop.unit"), x + 7 + font.width(cost) * 2, y + 33, Ui.MUTED, false);
             if (it.limit() <= 6) {
@@ -291,7 +331,7 @@ public final class ShopScreen extends Screen {
             } else if (barred && hover) {
                 note = tr("none".equals(r) ? "console.shop.no_team_short" : "console.shop.wrong_side");
             } else if (!afford && hover) {
-                note = tr("console.shop.short", it.cost() - points);
+                note = tr("console.shop.short", price - points);
             }
             if (note != null) {
                 Ui.textRight(g, font, note, x + cwid - 6, y + 26, noteColor, false);
@@ -322,7 +362,8 @@ public final class ShopScreen extends Screen {
 
     private void buy(ShopCatalog.Offer it, String only) {
         String r = role();
-        String name = it.stack().getHoverName().getString();
+        String name = Component.translatable(it.nameKey()).getString();
+        int price = price(it);
         var sync = ClientGameStatus.latest();
         if (sync == null || !sync.config().shopEnabled()) {
             say(tr("console.shop.disabled"), Ui.MAG);
@@ -334,8 +375,8 @@ public final class ShopScreen extends Screen {
             say(tr("console.shop.side_only", name, tr("console.team." + only)), Ui.MAG);
         } else if (bought.getOrDefault(it.id(), 0) >= it.limit()) {
             say(tr("console.shop.limit", name), Ui.MAG);
-        } else if (ClientPoints.points() < it.cost()) {
-            say(tr("console.shop.need_points", it.cost() - ClientPoints.points()), Ui.MAG);
+        } else if (ClientPoints.points() < price) {
+            say(tr("console.shop.need_points", price - ClientPoints.points()), Ui.MAG);
         } else if (it.id().equals(confirmId) && Ui.now() - confirmAt <= CONFIRM_MS) {
             if (ClientPlayNetworking.canSend(HunterWildcardPackets.C2S_SHOP_BUY)) {
                 ClientPlayNetworking.send(new HunterWildcardPackets.ShopBuyPayload(it.id()));

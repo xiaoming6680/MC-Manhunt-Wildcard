@@ -24,11 +24,16 @@ import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import com.xiaoming.hunterwildcard.wildcard.rules.SneakFreezeRule;
+import com.xiaoming.hunterwildcard.wildcard.rules.SupplyDropRule;
+import com.xiaoming.hunterwildcard.shop.PointsManager;
+import com.xiaoming.hunterwildcard.shop.ShopEffects;
+import com.xiaoming.hunterwildcard.shop.ShopItems;
 import com.xiaoming.hunterwildcard.wildcard.CardItems;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -83,7 +88,8 @@ public class GameManager {
     private final RoleModifierManager roleModifierManager = new RoleModifierManager();
     private final WildcardManager wildcardManager = new WildcardManager(bossBarManager, messageManager);
     private final RoundLog roundLog = new RoundLog();
-    private final com.xiaoming.hunterwildcard.shop.PointsManager pointsManager = new com.xiaoming.hunterwildcard.shop.PointsManager();
+    private final PointsManager pointsManager = new PointsManager();
+    private final ShopEffects shopEffects = new ShopEffects();
     private final Random random = new Random();
     private final Set<UUID> debugMenuPlayers = new HashSet<>();
     private final Map<UUID, List<ItemStack>> preservedDeathInventories = new HashMap<>();
@@ -104,6 +110,8 @@ public class GameManager {
     private int ruleEnforceTicks;
 
     private GameManager() {
+        pointsManager.setConfig(config);
+        compassTracker.setShopEffects(shopEffects);
         wildcardManager.onRuleStarted(id -> {
             if (state == GameState.RUNNING) {
                 roundLog.event(runningTicks / 20, "wildcard", "", HunterWildcardText.spec("console.event.wildcard", HunterWildcardText.wildcardNameKey(id)));
@@ -124,7 +132,7 @@ public class GameManager {
             list.add(new HunterWildcardPackets.MemberEntry(PlayerUtil.displayNameSpec(p), role.getTranslationKey(), HunterWildcardText.key(status),
                     reveal ? respawnManager.livesFor(p) : -2, reveal ? respawnManager.waitSeconds(p) : 0,
                     reveal ? roundLog.kills(p.getUUID()) : 0, reveal ? roundLog.deaths(p.getUUID()) : 0,
-                    reveal ? pointsManager.points(p.getUUID()) : 0));
+                    reveal ? pointsManager.points(p.getUUID()) : 0, reveal ? pointsManager.bought(p.getUUID()) : Map.of()));
         }
         return List.copyOf(list);
     }
@@ -218,7 +226,12 @@ public class GameManager {
         lastWinner = lastReason = ""; lastMembers = List.of();
         roundLog.clear();
         pointsManager.reset();
-        server.getPlayerList().getPlayers().forEach(pointsManager::send);
+        shopEffects.reset();
+        SupplyDropRule.clearCalledDrops();
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            ShopItems.sweep(player, shopItemRound());
+            pointsManager.send(player);
+        }
         state = GameState.PREPARING;
         resetAdvancements(server);
         preparingTicks = config.getPreparingTicks();
@@ -330,6 +343,18 @@ public class GameManager {
         return wildcardManager;
     }
 
+    public PointsManager getPointsManager() {
+        return pointsManager;
+    }
+
+    public ShopEffects getShopEffects() {
+        return shopEffects;
+    }
+
+    public CompassTracker getCompassTracker() {
+        return compassTracker;
+    }
+
     public int getPhaseRemainingTicks() {
         return switch (state) {
             case PREPARING -> Math.max(0, preparingTicks);
@@ -385,18 +410,25 @@ public class GameManager {
         return config.save();
     }
 
-    public boolean reloadConfig() {
+    /** Reloads the config file in the lobby; the players of {@code target} get the new shop prices at once. */
+    public boolean reloadConfig(MinecraftServer target) {
         if (state != GameState.WAITING) {
             return false;
         }
 
-        config.copyFrom(ModConfig.load());
+        ModConfig loaded = ModConfig.load();
+        config.copyFrom(loaded);
+        // Prices and shop categories are only set in the file, so only a reload brings them in.
+        config.copyShopFrom(loaded);
         notifyConfigChanged();
+        if (target != null) {
+            target.getPlayerList().getPlayers().forEach(pointsManager::send);
+        }
         return true;
     }
 
     public void reloadConfig(CommandSourceStack source) {
-        if (reloadConfig()) {
+        if (reloadConfig(source.getServer())) {
             source.sendSuccess(() -> HunterWildcardText.translatable("command.config.reload.success"), true);
         } else {
             source.sendFailure(HunterWildcardText.translatable("msg.config.cannot_reload_started"));
@@ -492,6 +524,7 @@ public class GameManager {
             // Items a card gave out are deleted once the card is over, wherever they ended up on a player.
             for (ServerPlayer player : tickServer.getPlayerList().getPlayers()) {
                 CardItems.sweep(player);
+                ShopItems.sweep(player, shopItemRound());
             }
         }
         if (state == GameState.WAITING && wildcardManager.hasRuleInProgress()) {
@@ -585,7 +618,7 @@ public class GameManager {
         runningTicks++;
         if (runningTicks % ShopCatalog.SURVIVE_INTERVAL_TICKS == 0) {
             for (ServerPlayer runner : context.getActiveRunners()) {
-                pointsManager.award(runner, ShopCatalog.SURVIVE);
+                pointsManager.award(teamManager, runner, ShopCatalog.SURVIVE);
             }
         }
         actionBarTicks--;
@@ -660,9 +693,9 @@ public class GameManager {
             roundLog.kill(killer.getUUID());
             boolean killerHunter = teamManager.isHunter(killer);
             if (!duel && killerHunter && role == PlayerRole.RUNNER) {
-                pointsManager.award(killer, ShopCatalog.KILL_RUNNER);
+                pointsManager.award(teamManager, killer, ShopCatalog.KILL_RUNNER);
             } else if (!duel && !killerHunter && role == PlayerRole.HUNTER) {
-                pointsManager.award(killer, ShopCatalog.KILL_HUNTER);
+                pointsManager.award(teamManager, killer, ShopCatalog.KILL_HUNTER);
             }
             roundLog.event(second, "kill", teamManager.isHunter(killer) ? "hunter" : "runner",
                     HunterWildcardText.spec("console.event.kill", PlayerUtil.displayNameSpec(killer), PlayerUtil.displayNameSpec(player)));
@@ -909,6 +942,7 @@ public class GameManager {
 
     private void handleJoin(ServerPlayer player, MinecraftServer joinedServer) {
         CardItems.sweep(player);
+        ShopItems.sweep(player, shopItemRound());
         teamManager.syncScoreboardTeams(joinedServer);
         if (state != GameState.WAITING && teamManager.getRole(player) == null) {
             forceSpectator(player);
@@ -926,22 +960,59 @@ public class GameManager {
     /** Duel points: paid while the round runs even to a fighter who just died (unlike {@link #awardPoints}). */
     public void awardDuelPoints(ServerPlayer player, ShopCatalog.Earn earn) {
         if (player != null && state == GameState.RUNNING && teamManager.getRole(player) != null) {
-            pointsManager.award(player, earn);
+            pointsManager.award(teamManager, player, earn);
         }
     }
 
     /** A shop purchase; only while a round is running. */
-    public com.xiaoming.hunterwildcard.shop.PointsManager.Purchase buy(ServerPlayer player, String offerId) {
+    public PointsManager.Purchase buy(ServerPlayer player, String offerId) {
         if (state != GameState.RUNNING) {
-            return new com.xiaoming.hunterwildcard.shop.PointsManager.Purchase(false, HunterWildcardText.spec("shop.error.not_running"));
+            return new PointsManager.Purchase(false, HunterWildcardText.spec("shop.error.not_running"));
         }
         return pointsManager.buy(context(), player, offerId);
+    }
+
+    /**
+     * Right-click with one of the shop's own items: runs its effect for a player of the right side in the field of
+     * the round the item was bought in. Returns true when the effect took place (the item is then used up);
+     * otherwise the player is told why on the action bar and keeps the item. An item of an earlier round is deleted.
+     */
+    public boolean useShopItem(ServerPlayer player, ItemStack stack) {
+        String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
+        ShopCatalog.Offer offer = ShopCatalog.get(id);
+        PlayerRole role = teamManager.getRole(player);
+        String error;
+        if (state != GameState.RUNNING || server == null) {
+            error = HunterWildcardText.spec("shop.error.not_running");
+        } else if (ShopItems.roundOf(stack) != pointsManager.round()) {
+            stack.setCount(0);
+            error = HunterWildcardText.spec("shop.error.expired");
+        } else if (role == null) {
+            error = HunterWildcardText.spec("shop.error.no_team");
+        } else if (!GameContext.isInField(player)) {
+            error = HunterWildcardText.spec("shop.error.not_in_field");
+        } else if (offer != null && offer.only() != null && offer.only() != role) {
+            error = HunterWildcardText.spec("shop.error.side", offer.nameKey(), offer.only().getTranslationKey());
+        } else {
+            ShopEffects.Use use = shopEffects.use(context(), player, id, wildcardManager, compassTracker);
+            if (use.done()) {
+                return true;
+            }
+            error = use.error();
+        }
+        player.sendSystemMessage(HunterWildcardText.fromSpec(error).copy().withStyle(ChatFormatting.RED), true);
+        return false;
+    }
+
+    /** Shop items of this round id are kept; outside a round every bought item is deleted (0 is never a round id). */
+    private long shopItemRound() {
+        return state == GameState.WAITING ? 0L : pointsManager.round();
     }
 
     /** Points for an event that only counts for a participant in the field of a running round. */
     public void awardPoints(ServerPlayer player, ShopCatalog.Earn earn) {
         if (state == GameState.RUNNING && teamManager.getRole(player) != null && GameContext.isInField(player)) {
-            pointsManager.award(player, earn);
+            pointsManager.award(teamManager, player, earn);
         }
     }
 
@@ -1201,6 +1272,8 @@ public class GameManager {
         wildcardTestPlayerUuid = null;
         wildcardManager.reset();
         compassTracker.reset();
+        shopEffects.reset();
+        SupplyDropRule.clearCalledDrops();
         respawnManager.clear();
         hunterBoundaryManager.clear();
         winConditionManager.clear();

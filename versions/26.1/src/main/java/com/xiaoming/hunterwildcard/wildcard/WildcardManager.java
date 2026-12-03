@@ -39,6 +39,10 @@ public class WildcardManager {
     private int pendingRuleDrawTicks;
     private int ticksUntilNextWildcard = -1;
     private boolean stopRequested;
+    /** The card a Wildcard Foresight showed; it is the next one drawn while it can still be drawn. */
+    private WildcardRule foreseenRule;
+    /** Cards rerolled this round; each card can be rerolled once per round across the whole server. */
+    private final java.util.Set<String> rerolledCards = new java.util.HashSet<>();
     /** Told the id of every card that starts (after its draw animation), for the round log. */
     private java.util.function.Consumer<String> startListener = id -> {
     };
@@ -62,6 +66,8 @@ public class WildcardManager {
         pendingRuleDrawTicks = 0;
         ticksUntilNextWildcard = -1;
         stopRequested = false;
+        foreseenRule = null;
+        rerolledCards.clear();
     }
 
     /**
@@ -303,12 +309,88 @@ public class WildcardManager {
         return statuses;
     }
 
-    private boolean startRandomRule(GameContext context) {
+    /** Outcome of a reroll; {@code from} and {@code to} are card ids (empty when unknown). */
+    public record Reroll(RerollOutcome outcome, String from, String to) {
+    }
+
+    public enum RerollOutcome { DONE, NOT_REVEALING, ALREADY_REROLLED, NO_OTHER_CARD }
+
+    /**
+     * Wildcard Foresight: the id of the card that will be drawn next (picked now if it was not yet), or null when no
+     * card can be drawn. The card is kept until it is drawn; if it can no longer be drawn by then, a random one comes.
+     */
+    public String foresee(GameContext context) {
+        if (foreseenRule == null || !canDraw(context, foreseenRule)) {
+            List<WildcardRule> candidates = drawCandidates(context);
+            foreseenRule = candidates.isEmpty() ? null : pickWeighted(candidates, context.getRandom());
+        }
+        return foreseenRule == null ? null : foreseenRule.getName();
+    }
+
+    /**
+     * Reroll: only while a card is being revealed. The card is replaced by another one (never the same, never the
+     * foreseen next card) and the reveal starts over for the new card.
+     */
+    public Reroll reroll(GameContext context) {
+        if (pendingRule == null) {
+            return new Reroll(RerollOutcome.NOT_REVEALING, "", "");
+        }
+        WildcardRule old = pendingRule;
+        if (rerolledCards.contains(old.getName())) {
+            return new Reroll(RerollOutcome.ALREADY_REROLLED, old.getName(), "");
+        }
+        List<WildcardRule> candidates = getEnabledRules(context.getConfig());
+        candidates.removeIf(rule -> rule.getClass() == old.getClass() || rule == foreseenRule || !drawable(context, rule));
+        if (candidates.isEmpty()) {
+            return new Reroll(RerollOutcome.NO_OTHER_CARD, old.getName(), "");
+        }
+        rerolledCards.add(old.getName());
+        // The replaced card was never played, so it does not count as drawn.
+        drawCounts.computeIfPresent(old.getClass(), (k, n) -> n > 1 ? n - 1 : null);
+        WildcardRule next = pickWeighted(candidates, context.getRandom());
+        startRule(context, next);
+        return new Reroll(RerollOutcome.DONE, old.getName(), next.getName());
+    }
+
+    /** Hasten: the next card comes on the next tick; false while a card is being revealed or is active. */
+    public boolean hasten() {
+        if (activeRule != null || pendingRule != null) {
+            return false;
+        }
+        ticksUntilNextWildcard = 1;
+        return true;
+    }
+
+    /** The card Wildcard Foresight picked for the next draw; null when none was picked. */
+    public String getForeseenRuleName() {
+        return foreseenRule == null ? null : foreseenRule.getName();
+    }
+
+    public boolean wasRerolled(String cardId) {
+        return rerolledCards.contains(cardId);
+    }
+
+    private boolean canDraw(GameContext context, WildcardRule rule) {
+        return context.getConfig().isWildcardEnabled(rule.getName()) && drawable(context, rule);
+    }
+
+    /** Enabled, drawable cards, without the card drawn last when there is another choice. */
+    private List<WildcardRule> drawCandidates(GameContext context) {
         List<WildcardRule> candidates = getEnabledRules(context.getConfig());
         candidates.removeIf(rule -> !drawable(context, rule));
         if (lastDrawnRuleClass != null && candidates.size() > 1) {
             candidates.removeIf(rule -> rule.getClass() == lastDrawnRuleClass);
         }
+        return candidates;
+    }
+
+    private boolean startRandomRule(GameContext context) {
+        WildcardRule foreseen = foreseenRule;
+        foreseenRule = null;
+        if (foreseen != null && canDraw(context, foreseen)) {
+            return startRule(context, foreseen);
+        }
+        List<WildcardRule> candidates = drawCandidates(context);
 
         if (candidates.isEmpty()) {
             ticksUntilNextWildcard = rollInterval(context);

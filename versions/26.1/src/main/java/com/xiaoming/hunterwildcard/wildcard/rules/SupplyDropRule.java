@@ -54,6 +54,8 @@ import org.joml.Vector3f;
  * Supply drops between the two sides.
  *
  * <ul>
+ *   <li>The shop's Supply Flare calls one chest near its user through the same path ({@link #callDrop}); those drops
+ *       are ticked by the server tick rather than by a running card.</li>
  *   <li>The loot of every chest is rolled when the drop is announced, so the HUD shows its high-value items twenty
  *       seconds ahead (see SupplyDropsClient).</li>
  *   <li>Announced and unopened drops are marked by a gold beam the client draws; nothing is placed in the world.
@@ -87,6 +89,8 @@ public class SupplyDropRule implements WildcardRule {
     private static final int MAX_HIGHLIGHTS = 4;
     private static final List<ActiveDrop> ACTIVE_DROPS = new ArrayList<>();
     private static final List<Announced> ANNOUNCED = new ArrayList<>();
+    /** Drops called with a Supply Flare from the shop: they do not belong to a running card, so they tick here. */
+    private static final List<CalledDrop> CALLED = new ArrayList<>();
     private static final Set<UUID> GLOW_DISPLAYS = new HashSet<>();
     private static final Set<ResourceKey<Level>> SHOWN_DIMENSIONS = new HashSet<>();
     private static final Map<ResourceKey<Level>, List<HunterWildcardPackets.SupplyDrop>> LAST_SENT = new HashMap<>();
@@ -163,6 +167,7 @@ public class SupplyDropRule implements WildcardRule {
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             ACTIVE_DROPS.clear();
             ANNOUNCED.clear();
+            CALLED.clear();
             GLOW_DISPLAYS.clear();
             SHOWN_DIMENSIONS.clear();
             LAST_SENT.clear();
@@ -170,6 +175,7 @@ public class SupplyDropRule implements WildcardRule {
     }
 
     public static void tickTrackedDrops(MinecraftServer server) {
+        tickCalledDrops(server);
         Iterator<ActiveDrop> iterator = ACTIVE_DROPS.iterator();
         while (iterator.hasNext()) {
             ActiveDrop drop = iterator.next();
@@ -302,7 +308,77 @@ public class SupplyDropRule implements WildcardRule {
         }
     }
 
+    /**
+     * Supply Flare: one chest lands near the caller, announced to everyone twenty seconds ahead like a card's drop.
+     * Returns the landing spot, or null when there is no open ground with a clear fall around the caller.
+     */
+    public static BlockPos callDrop(GameContext context, ServerPlayer caller) {
+        if (!(caller.level() instanceof ServerLevel world)) {
+            return null;
+        }
+        List<DropPoint> points = findDropPositions(world, caller.blockPosition(), 1, context.getRandom());
+        if (points.isEmpty()) {
+            return null;
+        }
+        int releaseAt = context.getServer().getTickCount() + ANNOUNCE_LEAD_TICKS;
+        ScheduledDrop drop = new ScheduledDrop(world.dimension(), points, releaseAt);
+        CALLED.add(new CalledDrop(drop, releaseAt));
+        DropPoint point = points.get(0);
+        ANNOUNCED.add(new Announced(drop, world.dimension(), point, releaseAt));
+        BlockPos pos = point.landingPos();
+        Component message = HunterWildcardText.prefixed(HunterWildcardText.translatable(
+                "msg.wildcard.supply_drop.incoming", ANNOUNCE_LEAD_TICKS / 20, pos.getX(), pos.getY(), pos.getZ(), 1
+        ).withStyle(ChatFormatting.GOLD));
+        for (ServerPlayer player : context.getParticipants()) {
+            player.sendSystemMessage(message, false);
+            player.playSound(SoundEvents.BELL_BLOCK, 1.0F, 1.2F);
+        }
+        playDropStartEffects(world, pos);
+        return pos;
+    }
+
+    /** Number of flare drops still waiting to be released; for the client tests. */
+    public static int calledDropCount() {
+        return CALLED.size();
+    }
+
+    /** A new round drops the flares nobody has seen land yet. */
+    public static void clearCalledDrops() {
+        for (CalledDrop called : CALLED) {
+            ANNOUNCED.removeIf(a -> a.owner() == called.drop());
+        }
+        CALLED.clear();
+    }
+
+    private static void tickCalledDrops(MinecraftServer server) {
+        if (CALLED.isEmpty()) {
+            return;
+        }
+        int tick = server.getTickCount();
+        Iterator<CalledDrop> iterator = CALLED.iterator();
+        while (iterator.hasNext()) {
+            CalledDrop called = iterator.next();
+            ServerLevel world = server.getLevel(called.drop().worldKey());
+            if (world == null || tick >= called.releaseTick()) {
+                iterator.remove();
+                ANNOUNCED.removeIf(a -> a.owner() == called.drop());
+                if (world != null) {
+                    releaseDrop(world, called.drop(), server.getPlayerList().getPlayers());
+                }
+            } else if (tick % 10 == 0) {
+                for (DropPoint point : called.drop().points()) {
+                    spawnGroundMarker(world, point.landingPos());
+                }
+            }
+        }
+    }
+
     private void spawnScheduledDrop(GameContext context, ServerLevel world, ScheduledDrop drop) {
+        releaseDrop(world, drop, context.getParticipants());
+    }
+
+    /** Releases the chests of a drop from the sky and tells {@code recipients}. */
+    private static void releaseDrop(ServerLevel world, ScheduledDrop drop, List<ServerPlayer> recipients) {
         int spawned = 0;
         BlockPos first = null;
         for (DropPoint point : drop.points()) {
@@ -331,7 +407,7 @@ public class SupplyDropRule implements WildcardRule {
         Component message = HunterWildcardText.prefixed(HunterWildcardText.translatable(
                 "msg.wildcard.supply_drop.dropping", first.getX(), first.getY(), first.getZ(), spawned
         ).withStyle(ChatFormatting.GOLD));
-        for (ServerPlayer player : context.getParticipants()) {
+        for (ServerPlayer player : recipients) {
             player.sendSystemMessage(message, false);
         }
     }
@@ -728,6 +804,9 @@ public class SupplyDropRule implements WildcardRule {
     }
 
     private record DropPoint(BlockPos landingPos, BlockPos spawnPos, List<ItemStack> loot) {
+    }
+
+    private record CalledDrop(ScheduledDrop drop, int releaseTick) {
     }
 
     private record ScheduledDrop(ResourceKey<Level> worldKey, List<DropPoint> points, int spawnTick) {

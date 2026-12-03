@@ -23,6 +23,7 @@ public class HunterWildcardMod implements ModInitializer {
         BackroomsBlocks.register();
         com.xiaoming.hunterwildcard.block.RiftGate.register();
         com.xiaoming.hunterwildcard.duel.Arena.register();
+        com.xiaoming.hunterwildcard.shop.ShopItems.register();
         BackroomsDimension.register();
         BackroomsSession.initialize();
         HunterWildcardPackets.registerPayloadTypes();

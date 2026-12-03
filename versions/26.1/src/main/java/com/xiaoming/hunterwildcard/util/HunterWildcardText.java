@@ -87,9 +87,13 @@ public final class HunterWildcardText {
         return Component.translatable(wildcardNameKey(wildcardId));
     }
 
-    /** Mod keys and vanilla item/block name keys are translated on the receiving client; anything else is literal. */
+    /**
+     * Mod keys, the names of the mod's own items and vanilla item/block name keys are translated on the receiving
+     * client; anything else is literal.
+     */
     private static Object argumentFromSpec(String value) {
-        boolean key = value != null && (value.startsWith(KEY_PREFIX) || value.startsWith("item.minecraft.") || value.startsWith("block.minecraft."));
+        boolean key = value != null && (value.startsWith(KEY_PREFIX) || value.startsWith("item." + KEY_PREFIX)
+                || value.startsWith("item.minecraft.") || value.startsWith("block.minecraft."));
         return key ? Component.translatable(value) : value;
     }
 }

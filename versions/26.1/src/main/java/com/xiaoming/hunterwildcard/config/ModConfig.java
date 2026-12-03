@@ -121,6 +121,13 @@ public class ModConfig {
     public int hunterRunnerKillTarget = 10;
     /** Points shop (B key); points are earned during a round and reset with it. */
     public boolean shopEnabled = true;
+    /**
+     * Shop price per offer id (for example {@code "bread": 3}); offers not listed keep their default price. Set in
+     * the config file only: the console does not edit or send it.
+     */
+    public Map<String, Integer> shopPrices = new LinkedHashMap<>();
+    /** Shop category -> on sale (food, weapon, armor, consumable, potion, gadget, wildcard, rare); missing ones are on. */
+    public Map<String, Boolean> shopCategories = new LinkedHashMap<>();
 
     /** Wildcard id (snake_case) -> enabled. Missing ids count as enabled. */
     public Map<String, Boolean> enabledWildcards = new LinkedHashMap<>();
@@ -129,6 +136,7 @@ public class ModConfig {
         Path path = getConfigPath();
         if (!Files.exists(path)) {
             ModConfig config = new ModConfig();
+            config.fillShopDefaults();
             config.save();
             return config;
         }
@@ -166,6 +174,9 @@ public class ModConfig {
             }
             if (json != null) {
                 migrateLegacyWildcardToggles(json, config);
+            }
+            if (json == null || !json.has("shopPrices") || !json.has("shopCategories")) {
+                config.fillShopDefaults();
             }
             config.validate();
             config.save();
@@ -225,6 +236,14 @@ public class ModConfig {
     }
 
     public void validate() {
+        if (shopPrices == null) {
+            shopPrices = new LinkedHashMap<>();
+        }
+        shopPrices.entrySet().removeIf(e -> e.getKey() == null || e.getValue() == null || e.getValue() < 0 || e.getValue() > 999);
+        if (shopCategories == null) {
+            shopCategories = new LinkedHashMap<>();
+        }
+        shopCategories.entrySet().removeIf(e -> e.getKey() == null || e.getValue() == null);
         preparingSeconds = clampSeconds(preparingSeconds);
         endingSeconds = clampSeconds(endingSeconds);
         compassUpdateSeconds = clampSeconds(compassUpdateSeconds);
@@ -362,6 +381,31 @@ public class ModConfig {
         reachDistance = other.reachDistance;
         shopEnabled = other.shopEnabled;
         validate();
+    }
+
+    /**
+     * Writes every shop price and category into the maps (keeping values already there), so the config file lists
+     * what a server owner can change.
+     */
+    private void fillShopDefaults() {
+        if (shopPrices == null) {
+            shopPrices = new LinkedHashMap<>();
+        }
+        if (shopCategories == null) {
+            shopCategories = new LinkedHashMap<>();
+        }
+        for (com.xiaoming.hunterwildcard.shop.ShopCatalog.Offer offer : com.xiaoming.hunterwildcard.shop.ShopCatalog.OFFERS) {
+            shopPrices.putIfAbsent(offer.id(), offer.cost());
+        }
+        for (String category : com.xiaoming.hunterwildcard.shop.ShopCatalog.CATEGORIES) {
+            shopCategories.putIfAbsent(category, true);
+        }
+    }
+
+    /** The shop's prices and categories, which only the config file sets (reloading it applies them). */
+    public void copyShopFrom(ModConfig other) {
+        shopPrices = new LinkedHashMap<>(other.shopPrices == null ? Map.of() : other.shopPrices);
+        shopCategories = new LinkedHashMap<>(other.shopCategories == null ? Map.of() : other.shopCategories);
     }
 
     /** Copies only the settings that are safe to change while a round is running. */

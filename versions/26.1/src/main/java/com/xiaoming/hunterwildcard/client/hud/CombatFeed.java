@@ -132,7 +132,7 @@ public final class CombatFeed {
         return switch (style) {
             case "runner", "coordinate", "time", "item" -> Ui.RUN;
             case "hunter", "kill" -> Ui.HUNT;
-            case "respawn" -> Ui.LIME;
+            case "respawn", "shop" -> Ui.LIME;
             default -> Ui.MUTED;
         };
     }

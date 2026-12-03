@@ -6,10 +6,12 @@ import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.MemberEntry;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.RoundDetailsPayload;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.RoundEvent;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.SyncConfigPayload;
+import com.xiaoming.hunterwildcard.shop.ShopCatalog;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -30,7 +32,8 @@ final class ResultPage {
     private static final int LEGEND_GAP = 9;
     private static final Set<String> MARKERS = Set.of("wildcard", "kill", "out");
 
-    private record Player(String name, String team, boolean out, boolean you, int kills, int deaths, int points) {
+    private record Player(String name, String team, boolean out, boolean you, int kills, int deaths, int points,
+                          Map<String, Integer> bought) {
     }
 
     private final ConsoleScreen c;
@@ -225,7 +228,7 @@ final class ResultPage {
         for (MemberEntry e : details.resultMembers()) {
             String team = e.role().endsWith("role.hunter") ? "hunter" : e.role().endsWith("role.runner") ? "runner" : "none";
             list.add(new Player(ConsoleScreen.text(e.name()), team, e.state().endsWith("ui.member.out"), e.name().equals(self),
-                    e.kills(), e.deaths(), e.points()));
+                    e.kills(), e.deaths(), e.points(), e.bought()));
         }
         Comparator<Player> byKills = Comparator.comparingInt(Player::kills).reversed();
         Comparator<Player> order = points ? Comparator.comparingInt(Player::points).reversed().thenComparing(byKills) : byKills;
@@ -307,21 +310,33 @@ final class ResultPage {
         Ui.textRight(g, font, value, right, y, color, false);
     }
 
-    /** One row per player, one every two frames; kill bars grow fast then slow. */
+    /**
+     * One row per player, one every two frames; kill bars grow fast then slow. While the shop is on, a column shows
+     * the icons of each player's purchases of the round; hovering it lists them by name.
+     */
     private void table(GuiGraphicsExtractor g, List<Player> sorted, boolean points, int rx, int y, int rw, int y1, long base) {
         Font font = c.font();
         int n = sorted.size();
         int maxK = Math.max(1, sorted.stream().mapToInt(Player::kills).max().orElse(0));
         int rowH = Math.clamp((y1 - y - 12) / n, 10, 13);
-        int kx0 = Math.round(rw * 0.62F);
+        String killsLabel = ConsoleScreen.tr("console.result.col.kills");
+        String deathsLabel = ConsoleScreen.tr("console.result.col.deaths");
         int deathsX = Math.round(rw * (points ? 0.84F : 1.0F));
+        // Further left when the headings are wide (English), so the kills and deaths headings keep a gap.
+        int kx0 = Math.min(Math.round(rw * 0.62F), deathsX - font.width(deathsLabel) - font.width(killsLabel) - 8);
         int bwMax = Math.clamp(deathsX - kx0 - font.width("00") - font.width(String.valueOf(maxK)) - 6, 6,
                 Math.max(6, Math.round(rw * 0.16F)));
         int cap = Math.floorDiv(y1 - y - 22, rowH) + 1;
         int shown = cap >= n ? n : Math.max(0, cap - 1);
+        int nameW = Math.round(rw * (points ? 0.34F : 0.6F)) - 8;
+        int buyX0 = Math.round(rw * 0.36F);
+        int buyW = kx0 - buyX0 - 6;
         Ui.text(g, font, ConsoleScreen.tr("console.result.col.player"), rx, y, Ui.DIM, false);
-        Ui.text(g, font, ConsoleScreen.tr("console.result.col.kills"), rx + kx0, y, Ui.DIM, false);
-        Ui.textRight(g, font, ConsoleScreen.tr("console.result.col.deaths"), rx + deathsX, y, Ui.DIM, false);
+        if (points) {
+            Ui.text(g, font, Ui.fit(font, ConsoleScreen.tr("console.result.col.bought"), buyW), rx + buyX0, y, Ui.DIM, false);
+        }
+        Ui.text(g, font, killsLabel, rx + kx0, y, Ui.DIM, false);
+        Ui.textRight(g, font, deathsLabel, rx + deathsX, y, Ui.DIM, false);
         if (points) {
             Ui.textRight(g, font, ConsoleScreen.tr("console.result.col.points"), rx + rw, y, Ui.DIM, false);
         }
@@ -337,7 +352,10 @@ final class ResultPage {
                 Ui.fill(g, rx - 2, ry - 1, rx + rw, ry + 10, Ui.alpha(Ui.PAPER, 0.05F));
             }
             Ui.fill(g, rx, ry + 1, rx + 2, ry + 8, color);
-            Ui.text(g, font, Ui.fit(font, m.name(), Math.round(rw * 0.6F) - 8), rx + 5, ry, m.out() ? Ui.MUTED : Ui.PAPER, false);
+            Ui.text(g, font, Ui.fit(font, m.name(), nameW), rx + 5, ry, m.out() ? Ui.MUTED : Ui.PAPER, false);
+            if (points) {
+                purchases(g, font, m, rx + buyX0, ry, buyW);
+            }
             int bx = rx + kx0;
             float grow = Ui.reduce() ? 1 : Ui.remain(c.t() - at, 0.7);
             int bw = Math.max(1, Math.round(bwMax * m.kills() / (float) maxK * grow));
@@ -350,6 +368,37 @@ final class ResultPage {
         }
         if (shown < n) {
             Ui.text(g, font, ConsoleScreen.tr("console.match.more", n - shown), rx + 5, y + 12 + shown * rowH, Ui.DIM, false);
+        }
+    }
+
+    /** Purchase icons in catalog order, as many as fit, then "+n"; a dash when the player bought nothing. */
+    private void purchases(GuiGraphicsExtractor g, Font font, Player m, int x, int y, int w) {
+        if (m.bought().isEmpty()) {
+            Ui.text(g, font, "-", x, y, Ui.DIM, false);
+            return;
+        }
+        List<String> lines = new ArrayList<>();
+        lines.add(ConsoleScreen.tr("console.result.bought_tip", m.name()));
+        int ix = x;
+        int hidden = 0;
+        for (Map.Entry<String, Integer> e : m.bought().entrySet()) {
+            ShopCatalog.Offer offer = ShopCatalog.get(e.getKey());
+            if (offer == null) {
+                continue;
+            }
+            lines.add(ConsoleScreen.tr("console.result.bought_line", ShopScreen.name(offer), e.getValue()));
+            if (ix + 8 <= x + w - font.width("+00")) {
+                Icons.draw(g, offer.icon(), ix, y, 1);
+                ix += 9;
+            } else {
+                hidden++;
+            }
+        }
+        if (hidden > 0) {
+            Ui.text(g, font, "+" + hidden, ix + 1, y, Ui.MUTED, false);
+        }
+        if (c.mouseIn(x, y - 1, x + w, y + 9)) {
+            c.tipAtMouse(lines.toArray(String[]::new));
         }
     }
 }
