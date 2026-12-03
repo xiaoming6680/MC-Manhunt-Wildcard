@@ -1,0 +1,100 @@
+package com.xiaoming.hunterwildcard.test;
+
+import com.xiaoming.hunterwildcard.client.hud.CardMeters;
+import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
+import com.xiaoming.hunterwildcard.team.PlayerRole;
+import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * The wildcard meters under the crosshair as the server drives them, with the test player as a runner and a bot
+ * hunter landing the hits: Shadow Step's dodges (a hit costs one and the runner blinks away), Sneak Freeze's freeze and
+ * cooldown (holding and letting go of sneak), and Last Stand's band (at three hearts, gone after healing). Each meter
+ * folds when its wildcard ends. Stay Away! is covered with the sword in {@link WildcardHudClientGameTest}.
+ */
+final class CardMeterAssertions {
+    private CardMeterAssertions() {
+    }
+
+    static void run(ClientGameTestContext c, TestSingleplayerContext world) {
+        UUID playerId = world.getServer().computeOnServer(server -> server.getPlayerList().getPlayers().getFirst().getUUID());
+        AtomicReference<ServerPlayer> hunter = new AtomicReference<>();
+        world.getServer().runOnServer(server -> {
+            ServerPlayer bot = TestBots.add(server, "Striker", PlayerRole.HUNTER, player(server, playerId).position().add(2.0, 0.0, 0.0));
+            TestBots.loaded(bot);
+            hunter.set(bot);
+        });
+
+        // Shadow Step: three dodges; a hit from the hunter costs one. A blink needs a safe spot in a random direction,
+        // so a hit that finds none lands as usual and the next one tries again.
+        WildcardHudClientGameTest.testWildcard(world, WildcardIds.SHADOW_STEP);
+        c.waitFor(client -> CardMeters.shown(WildcardIds.SHADOW_STEP) == 3, 80);
+        AtomicReference<Vec3> before = new AtomicReference<>();
+        for (int attempt = 0; attempt < 5 && c.computeOnClient(client -> CardMeters.shown(WildcardIds.SHADOW_STEP)) == 3; attempt++) {
+            world.getServer().runOnServer(server -> {
+                ServerPlayer player = player(server, playerId);
+                player.setHealth(player.getMaxHealth());
+                before.set(player.position());
+                player.hurtServer((ServerLevel) player.level(), player.damageSources().playerAttack(hunter.get()), 1.0F);
+            });
+            // The same player cannot blink twice within half a second.
+            c.waitTicks(12);
+        }
+        c.runOnClient(client -> check(CardMeters.shown(WildcardIds.SHADOW_STEP) == 2, "A dodge was spent: " + CardMeters.shown(WildcardIds.SHADOW_STEP)));
+        world.getServer().runOnServer(server -> check(player(server, playerId).position().distanceTo(before.get()) >= 1.5,
+                "The runner blinked away from " + before.get()));
+        WildcardHudClientGameTest.clearChat(c);
+        c.takeScreenshot("wildcard-shadow-step");
+        WildcardHudClientGameTest.stopWildcard(world);
+        c.waitFor(client -> CardMeters.shown(WildcardIds.SHADOW_STEP) == -1, 40);
+
+        // Sneak Freeze: no meter while ready; holding sneak freezes, letting go after more than half a second starts the
+        // cooldown.
+        WildcardHudClientGameTest.testWildcard(world, WildcardIds.SNEAK_FREEZE);
+        c.waitTicks(25);
+        c.runOnClient(client -> check(CardMeters.shown(WildcardIds.SNEAK_FREEZE) == -1, "No freeze meter while the freeze is ready"));
+        c.getInput().holdKey(options -> options.keyShift);
+        c.waitFor(client -> CardMeters.shown(WildcardIds.SNEAK_FREEZE) == HunterWildcardPackets.FREEZE_FROZEN, 60);
+        c.waitTicks(15);
+        WildcardHudClientGameTest.clearChat(c);
+        c.takeScreenshot("wildcard-sneak-freeze");
+        c.getInput().releaseKey(options -> options.keyShift);
+        c.waitFor(client -> CardMeters.shown(WildcardIds.SNEAK_FREEZE) == HunterWildcardPackets.FREEZE_COOLING, 60);
+        WildcardHudClientGameTest.stopWildcard(world);
+        c.waitFor(client -> CardMeters.shown(WildcardIds.SNEAK_FREEZE) == -1, 40);
+
+        // Last Stand: the band shows at three hearts or less and folds after healing.
+        WildcardHudClientGameTest.testWildcard(world, WildcardIds.BLOOD_RAGE);
+        c.waitTicks(5);
+        c.runOnClient(client -> check(CardMeters.shown(WildcardIds.BLOOD_RAGE) == -1, "No Last Stand band at full health"));
+        world.getServer().runOnServer(server -> player(server, playerId).setHealth(5.0F));
+        c.waitFor(client -> CardMeters.shown(WildcardIds.BLOOD_RAGE) == 1, 60);
+        // Past the band's inverted first frame and its opening steps.
+        c.waitTicks(4);
+        WildcardHudClientGameTest.clearChat(c);
+        c.takeScreenshot("wildcard-blood-rage");
+        world.getServer().runOnServer(server -> player(server, playerId).setHealth(20.0F));
+        c.waitFor(client -> CardMeters.shown(WildcardIds.BLOOD_RAGE) == -1, 60);
+        WildcardHudClientGameTest.stopWildcard(world);
+
+        world.getServer().runOnServer(server -> TestBots.remove(server, hunter.get()));
+        c.waitTicks(5);
+    }
+
+    private static ServerPlayer player(MinecraftServer server, UUID id) {
+        return server.getPlayerList().getPlayer(id);
+    }
+
+    private static void check(boolean ok, String message) {
+        if (!ok) {
+            throw new AssertionError(message);
+        }
+    }
+}

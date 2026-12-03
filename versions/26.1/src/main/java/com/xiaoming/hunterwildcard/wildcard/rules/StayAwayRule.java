@@ -1,9 +1,11 @@
 package com.xiaoming.hunterwildcard.wildcard.rules;
 
 import com.xiaoming.hunterwildcard.game.GameContext;
+import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
 import com.xiaoming.hunterwildcard.wildcard.CardItems;
 import com.xiaoming.hunterwildcard.wildcard.RuleEffects;
+import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
 import com.xiaoming.hunterwildcard.wildcard.WildcardRule;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -35,7 +37,8 @@ import net.minecraft.world.item.enchantment.Enchantments;
  * "Stay away!": every runner in the field holds exactly one Sharpness 255 golden sword, good for
  * {@link #STRIKES} melee hits on hunters. After the last one it turns into a plain golden sword. While a runner holds a
  * sharp one in the main hand they glow, so hunters can tell who to avoid. An unlimited sword kept every hunter away for
- * the whole card; now the runner has to choose when to strike.
+ * the whole card; now the runner has to choose when to strike. Each runner sees the strikes left under the crosshair
+ * (a card meter), sent when they change and once a second; a client without it is told in the action bar.
  *
  * <ul>
  *   <li>It is a card item (see {@link CardItems}): it cannot go into containers or bundles, and any copy left
@@ -72,6 +75,7 @@ public class StayAwayRule implements WildcardRule {
         strikesLeft.clear();
         for (ServerPlayer runner : context.getActiveRunners()) {
             ensureOneSword(context.getServer(), runner);
+            sync(runner);
         }
     }
 
@@ -84,6 +88,11 @@ public class StayAwayRule implements WildcardRule {
             ensureOneSword(context.getServer(), runner);
             if (isSharp(runner) && isStayAwaySword(runner.getMainHandItem())) {
                 RuleEffects.refresh(runner, MobEffects.GLOWING, 0, GLOW_TICKS, false);
+            }
+        }
+        for (ServerPlayer player : context.getParticipants()) {
+            if (context.getTeamManager().isRunner(player)) {
+                sync(player);
             }
         }
     }
@@ -99,13 +108,21 @@ public class StayAwayRule implements WildcardRule {
         }
         int left = strikesLeft.getOrDefault(runner.getUUID(), STRIKES) - 1;
         strikesLeft.put(runner.getUUID(), left);
-        if (left > 0) {
-            runner.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.stay_away.strike", left), true);
-        } else {
+        if (left <= 0) {
             runner.setItemInHand(InteractionHand.MAIN_HAND, createSword(context.getServer(), false));
-            runner.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.stay_away.spent"), true);
+        }
+        if (!sync(runner)) {
+            runner.sendSystemMessage(left > 0
+                    ? HunterWildcardText.translatable("msg.wildcard.stay_away.strike", left)
+                    : HunterWildcardText.translatable("msg.wildcard.stay_away.spent"), true);
         }
         return amount;
+    }
+
+    /** Sends the runner's strikes left; false when their client cannot show them. */
+    private boolean sync(ServerPlayer runner) {
+        return HunterWildcardPackets.sendCardMeter(runner, WildcardIds.STAY_AWAY,
+                strikesLeft.getOrDefault(runner.getUUID(), STRIKES), STRIKES, 0, 1, GameContext.isInField(runner));
     }
 
     private boolean isSharp(ServerPlayer runner) {
@@ -129,6 +146,7 @@ public class StayAwayRule implements WildcardRule {
         active = false;
         strikesLeft.clear();
         MinecraftServer server = context.getServer();
+        HunterWildcardPackets.clearCardMeter(server, WildcardIds.STAY_AWAY);
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             CardItems.removeAll(player, CARD_ID);
         }

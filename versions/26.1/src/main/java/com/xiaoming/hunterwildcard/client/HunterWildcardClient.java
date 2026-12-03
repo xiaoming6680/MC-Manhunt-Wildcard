@@ -110,6 +110,15 @@ public class HunterWildcardClient implements ClientModInitializer {
                         payload.maxHeat(),
                         payload.visible()
                 )));
+        ClientPlayNetworking.registerGlobalReceiver(HunterWildcardPackets.S2C_CARD_METER, (payload, context) ->
+                context.client().execute(() -> com.xiaoming.hunterwildcard.client.hud.CardMeters.set(
+                        payload.card(),
+                        payload.value(),
+                        payload.max(),
+                        payload.timerTicks(),
+                        payload.timerTotalTicks(),
+                        payload.visible()
+                )));
         ClientPlayNetworking.registerGlobalReceiver(HunterWildcardPackets.S2C_DUEL, (payload, context) ->
                 context.client().execute(() -> com.xiaoming.hunterwildcard.client.hud.DuelHud.receive(payload)));
         ClientPlayNetworking.registerGlobalReceiver(HunterWildcardPackets.S2C_WORLD_TILT, (payload, context) ->

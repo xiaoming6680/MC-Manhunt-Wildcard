@@ -70,6 +70,8 @@ public class HunterWildcardPackets {
             new CustomPacketPayload.Type<>(protocolId("objective_notice"));
     public static final CustomPacketPayload.Type<WeaponOverheatStatusPayload> S2C_WEAPON_OVERHEAT_STATUS =
             new CustomPacketPayload.Type<>(protocolId("weapon_overheat_status"));
+    public static final CustomPacketPayload.Type<CardMeterPayload> S2C_CARD_METER =
+            new CustomPacketPayload.Type<>(protocolId("card_meter"));
     public static final CustomPacketPayload.Type<WorldTiltPayload> S2C_WORLD_TILT =
             new CustomPacketPayload.Type<>(protocolId("world_tilt"));
     public static final CustomPacketPayload.Type<SupplyDropsPayload> S2C_SUPPLY_DROPS =
@@ -147,6 +149,7 @@ public class HunterWildcardPackets {
         PayloadTypeRegistry.clientboundPlay().register(S2C_OBJECTIVE_NOTICE, ObjectiveNoticePayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(S2C_WEAPON_OVERHEAT_STATUS, WeaponOverheatStatusPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(S2C_BACKROOMS_PHASE, BackroomsPhasePayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(S2C_CARD_METER, CardMeterPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(C2S_UPDATE_CONFIG, UpdateConfigPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(C2S_RELOAD_CONFIG, ReloadConfigPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(C2S_DEBUG_ACTION, DebugActionPayload.CODEC);
@@ -423,6 +426,33 @@ public class HunterWildcardPackets {
     public static void clearWeaponOverheatStatus(ServerPlayer player) {
         if (ServerPlayNetworking.canSend(player, S2C_WEAPON_OVERHEAT_STATUS)) {
             ServerPlayNetworking.send(player, new WeaponOverheatStatusPayload(0, 1, false));
+        }
+    }
+
+    /** Sneak Freeze states in the {@code value} of its card meter. */
+    public static final int FREEZE_READY = 0;
+    public static final int FREEZE_FROZEN = 1;
+    public static final int FREEZE_COOLING = 2;
+
+    /**
+     * A wildcard's meter under the player's crosshair, keyed by the wildcard id: a count out of a maximum and a timer
+     * of {@code timerTicks} left out of {@code timerTotalTicks}. Returns false when the player's client cannot show it,
+     * so the rule can say the same in the action bar instead.
+     */
+    public static boolean sendCardMeter(ServerPlayer player, String card, int value, int max, int timerTicks,
+            int timerTotalTicks, boolean visible) {
+        if (!ServerPlayNetworking.canSend(player, S2C_CARD_METER)) {
+            return false;
+        }
+        ServerPlayNetworking.send(player, new CardMeterPayload(card, Math.max(0, value), Math.max(1, max),
+                Math.max(0, timerTicks), Math.max(1, timerTotalTicks), visible));
+        return true;
+    }
+
+    /** Folds a wildcard's meter away on every client, for when the card ends. */
+    public static void clearCardMeter(MinecraftServer server, String card) {
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            sendCardMeter(player, card, 0, 1, 0, 1, false);
         }
     }
 
@@ -1395,6 +1425,31 @@ public class HunterWildcardPackets {
         @Override
         public Type<? extends CustomPacketPayload> type() {
             return S2C_WEAPON_OVERHEAT_STATUS;
+        }
+    }
+
+    public record CardMeterPayload(String card, int value, int max, int timerTicks, int timerTotalTicks, boolean visible)
+            implements CustomPacketPayload {
+        public static final StreamCodec<RegistryFriendlyByteBuf, CardMeterPayload> CODEC =
+                StreamCodec.ofMember(CardMeterPayload::write, CardMeterPayload::read);
+
+        private void write(RegistryFriendlyByteBuf buf) {
+            buf.writeUtf(card, 64);
+            buf.writeVarInt(value);
+            buf.writeVarInt(max);
+            buf.writeVarInt(timerTicks);
+            buf.writeVarInt(timerTotalTicks);
+            buf.writeBoolean(visible);
+        }
+
+        private static CardMeterPayload read(RegistryFriendlyByteBuf buf) {
+            return new CardMeterPayload(buf.readUtf(64), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
+                    buf.readVarInt(), buf.readBoolean());
+        }
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return S2C_CARD_METER;
         }
     }
 

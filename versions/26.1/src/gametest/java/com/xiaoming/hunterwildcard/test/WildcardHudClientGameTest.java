@@ -2,6 +2,7 @@ package com.xiaoming.hunterwildcard.test;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.xiaoming.hunterwildcard.client.ClientGameStatus;
+import com.xiaoming.hunterwildcard.client.hud.CardMeters;
 import com.xiaoming.hunterwildcard.client.console.ConsoleScreen;
 import com.xiaoming.hunterwildcard.config.ModConfig;
 import com.xiaoming.hunterwildcard.game.GameManager;
@@ -11,6 +12,7 @@ import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.ConfigSnapshot;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.SyncConfigPayload;
 import com.xiaoming.hunterwildcard.team.PlayerRole;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
+import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
 import com.xiaoming.hunterwildcard.wildcard.rules.StayAwayRule;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -21,6 +23,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Inventory;
@@ -145,11 +148,28 @@ public final class WildcardHudClientGameTest implements FabricClientGameTest {
                 check(swordSlot(player) >= 0, "Sword cannot be dropped");
             });
             c.waitTicks(5);
+            // The strikes left show under the crosshair; a strike on a hunter takes one off.
+            c.waitFor(client -> CardMeters.shown(WildcardIds.STAY_AWAY) == 3, 40);
+            AtomicReference<ServerPlayer> target = new AtomicReference<>();
+            world.getServer().runOnServer(server -> {
+                ServerPlayer player = player(server);
+                int slot = swordSlot(player);
+                check(slot >= 0 && slot < 9, "The sword is on the hotbar: slot " + slot);
+                player.getInventory().setSelectedSlot(slot);
+                ServerPlayer hunter = TestBots.add(server, "Target", PlayerRole.HUNTER, player.position().add(2.0, 0.0, 0.0));
+                TestBots.loaded(hunter);
+                target.set(hunter);
+                hunter.hurtServer((ServerLevel) hunter.level(), hunter.damageSources().playerAttack(player), 1.0F);
+            });
+            c.waitFor(client -> CardMeters.shown(WildcardIds.STAY_AWAY) == 2, 40);
             clearChat(c);
             c.takeScreenshot("wildcard-stay-away");
+            world.getServer().runOnServer(server -> TestBots.remove(server, target.get()));
             stopWildcard(world);
             c.waitTicks(5);
             world.getServer().runOnServer(server -> check(swordSlot(player(server)) < 0, "Sword removed when the wildcard ends"));
+            c.runOnClient(client -> check(CardMeters.shown(WildcardIds.STAY_AWAY) == -1, "The Stay Away meter folds when the wildcard ends"));
+            CardMeterAssertions.run(c, world);
 
             // ---- backrooms ----
             world.getServer().runOnServer(server -> {
@@ -207,7 +227,7 @@ public final class WildcardHudClientGameTest implements FabricClientGameTest {
         }
     }
 
-    private static void clearChat(ClientGameTestContext c) {
+    static void clearChat(ClientGameTestContext c) {
         c.runOnClient(client -> {
             client.gui.getChat().clearMessages(false);
             client.getToastManager().clear();
@@ -215,7 +235,7 @@ public final class WildcardHudClientGameTest implements FabricClientGameTest {
         c.waitTicks(2);
     }
 
-    private static void testWildcard(TestSingleplayerContext world, String id) {
+    static void testWildcard(TestSingleplayerContext world, String id) {
         world.getServer().runOnServer(server -> {
             ServerPlayer player = player(server);
             GameManager.getInstance().testWildcard(player.createCommandSourceStack(), id, player);
@@ -225,7 +245,7 @@ public final class WildcardHudClientGameTest implements FabricClientGameTest {
         });
     }
 
-    private static void stopWildcard(TestSingleplayerContext world) {
+    static void stopWildcard(TestSingleplayerContext world) {
         world.getServer().runOnServer(server -> GameManager.getInstance().debugStopWildcard(player(server).createCommandSourceStack()));
     }
 

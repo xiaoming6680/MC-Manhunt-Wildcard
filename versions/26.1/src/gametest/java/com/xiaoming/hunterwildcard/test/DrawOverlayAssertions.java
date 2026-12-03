@@ -1,9 +1,12 @@
 package com.xiaoming.hunterwildcard.test;
 
+import com.xiaoming.hunterwildcard.client.hud.CardMeters;
 import com.xiaoming.hunterwildcard.client.hud.CombatFeed;
 import com.xiaoming.hunterwildcard.client.hud.GameHud;
 import com.xiaoming.hunterwildcard.client.hud.GameStatusHud;
 import com.xiaoming.hunterwildcard.client.hud.WildcardDrawOverlay;
+import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
+import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 
 final class DrawOverlayAssertions {
@@ -111,6 +114,7 @@ final class DrawOverlayAssertions {
         });
         context.waitTicks(4);
         context.takeScreenshot("hud-alert-chip");
+        meterShots(context, () -> running(saved.get(), 8));
         // The swap and the kill flash are post effects over the world; the HUD on top stays sharp. Each picture is set to
         // a moment of the effect (seek), since a real wait between pictures is far longer than these effects; the
         // picture itself comes a frame or two after that moment.
@@ -152,6 +156,58 @@ final class DrawOverlayAssertions {
             com.xiaoming.hunterwildcard.network.HunterWildcardPackets.syncAll(server);
         });
         context.waitTicks(5);
+    }
+
+    /**
+     * The wildcard meters under the crosshair, all four at once (one wildcard runs at a time, so a round shows one; this
+     * only sets them side by side, without the weapon heat above them): settled, then just after a blink and a strike
+     * were spent, then a freeze about to end and a spent sword.
+     */
+    private static void meterShots(ClientGameTestContext context, Runnable running) {
+        String[] cards = {WildcardIds.BLOOD_RAGE, WildcardIds.STAY_AWAY, WildcardIds.SHADOW_STEP, WildcardIds.SNEAK_FREEZE};
+        context.runOnClient(client -> {
+            running.run();
+            com.xiaoming.hunterwildcard.client.hud.EffectPanels.setWeaponOverheat(0, 4, false);
+            CardMeters.set(WildcardIds.BLOOD_RAGE, 1, 1, 0, 1, true);
+            CardMeters.set(WildcardIds.STAY_AWAY, 3, 3, 0, 1, true);
+            CardMeters.set(WildcardIds.SHADOW_STEP, 3, 3, 0, 400, true);
+            CardMeters.set(WildcardIds.SNEAK_FREEZE, HunterWildcardPackets.FREEZE_COOLING, 1, 180, 300, true);
+            CardMeters.set(WildcardIds.STAY_AWAY, 1, 3, 0, 1, true);
+            CardMeters.set(WildcardIds.SHADOW_STEP, 2, 3, 240, 400, true);
+            for (String card : cards) {
+                CardMeters.seek(card, 10_000L, 10_000L);
+            }
+        });
+        context.waitTicks(2);
+        context.takeScreenshot("hud-meters");
+        context.runOnClient(client -> {
+            check(CardMeters.shown(WildcardIds.SHADOW_STEP) == 2 && CardMeters.shown(WildcardIds.STAY_AWAY) == 1,
+                    "The meters show the counts they were sent");
+            CardMeters.seek(WildcardIds.STAY_AWAY, 10_000L, 50L);
+            CardMeters.seek(WildcardIds.SHADOW_STEP, 10_000L, 50L);
+        });
+        context.takeScreenshot("hud-meters-loss");
+        context.runOnClient(client -> {
+            CardMeters.set(WildcardIds.SNEAK_FREEZE, HunterWildcardPackets.FREEZE_FROZEN, 1, 16, 100, true);
+            CardMeters.set(WildcardIds.STAY_AWAY, 0, 3, 0, 1, true);
+            for (String card : cards) {
+                CardMeters.seek(card, 10_000L, 300L);
+            }
+        });
+        context.waitTicks(2);
+        context.takeScreenshot("hud-meters-frozen");
+        context.runOnClient(client -> {
+            for (String card : cards) {
+                CardMeters.set(card, 0, 1, 0, 1, false);
+            }
+        });
+        context.waitTicks(4);
+        context.runOnClient(client -> {
+            for (String card : cards) {
+                check(CardMeters.shown(card) == -1, "Meter " + card + " folded");
+            }
+            com.xiaoming.hunterwildcard.client.hud.EffectPanels.setWeaponOverheat(2, 4, true);
+        });
     }
 
     private static void running(com.xiaoming.hunterwildcard.network.HunterWildcardPackets.SyncConfigPayload real, int nextWildcard) {

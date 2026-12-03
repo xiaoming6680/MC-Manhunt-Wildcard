@@ -1,10 +1,14 @@
 package com.xiaoming.hunterwildcard.wildcard.rules;
 
 import com.xiaoming.hunterwildcard.game.GameContext;
+import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
 import com.xiaoming.hunterwildcard.wildcard.SafeSpots;
+import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
 import com.xiaoming.hunterwildcard.wildcard.WildcardRule;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
@@ -25,6 +29,9 @@ import net.minecraft.world.phys.Vec3;
  *
  * <p>Each player holds {@link #MAX_CHARGES} blinks and gets one back every {@link #RECHARGE_TICKS}. With only a short
  * cooldown a player could not be hit at all for the whole card; now steady pressure gets through.</p>
+ *
+ * <p>Each player sees their blinks under the crosshair (a card meter), sent when they change and once a second; a
+ * client without it is told in the action bar.</p>
  */
 public class ShadowStepRule implements WildcardRule {
     private static final int STEP_COOLDOWN_TICKS = 10;
@@ -34,6 +41,7 @@ public class ShadowStepRule implements WildcardRule {
     private static final int VERTICAL_SEARCH = 8;
     private static final double MIN_DISTANCE = 2.0;
     private static final double MAX_DISTANCE = 8.0;
+    private static final int SYNC_INTERVAL_TICKS = 20;
 
     private final Map<UUID, Integer> lastStepTick = new HashMap<>();
     private final Map<UUID, Integer> charges = new HashMap<>();
@@ -47,27 +55,35 @@ public class ShadowStepRule implements WildcardRule {
         lastStepTick.clear();
         charges.clear();
         rechargeAt.clear();
+        context.getParticipants().forEach(this::sync);
     }
 
     @Override
     public void onTick(GameContext context, int remainingTicks) {
         ticks++;
+        List<UUID> recharged = new ArrayList<>();
         rechargeAt.entrySet().removeIf(entry -> {
             if (ticks < entry.getValue()) {
                 return false;
             }
             int now = Math.min(MAX_CHARGES, charges.getOrDefault(entry.getKey(), MAX_CHARGES) + 1);
             charges.put(entry.getKey(), now);
-            ServerPlayer player = context.getServer().getPlayerList().getPlayer(entry.getKey());
-            if (player != null) {
-                player.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.shadow_step.recharged", now, MAX_CHARGES), true);
-            }
+            recharged.add(entry.getKey());
             if (now < MAX_CHARGES) {
                 entry.setValue(ticks + RECHARGE_TICKS);
                 return false;
             }
             return true;
         });
+        for (UUID id : recharged) {
+            ServerPlayer player = context.getServer().getPlayerList().getPlayer(id);
+            if (player != null && !sync(player)) {
+                player.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.shadow_step.recharged", charges.get(id), MAX_CHARGES), true);
+            }
+        }
+        if (ticks % SYNC_INTERVAL_TICKS == 0) {
+            context.getParticipants().forEach(this::sync);
+        }
     }
 
     /**
@@ -92,7 +108,9 @@ public class ShadowStepRule implements WildcardRule {
         charges.put(target.getUUID(), left);
         rechargeAt.putIfAbsent(target.getUUID(), ticks + RECHARGE_TICKS);
         lastStepTick.put(target.getUUID(), ticks);
-        target.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.shadow_step.stepped_charges", left, MAX_CHARGES), true);
+        if (!sync(target)) {
+            target.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.shadow_step.stepped_charges", left, MAX_CHARGES), true);
+        }
         attacker.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.shadow_step.missed"), true);
         return 0.0F;
     }
@@ -102,6 +120,15 @@ public class ShadowStepRule implements WildcardRule {
         lastStepTick.clear();
         charges.clear();
         rechargeAt.clear();
+        HunterWildcardPackets.clearCardMeter(context.getServer(), WildcardIds.SHADOW_STEP);
+    }
+
+    /** Sends the player's blinks and the time to the next one; false when their client cannot show them. */
+    private boolean sync(ServerPlayer player) {
+        UUID id = player.getUUID();
+        Integer next = rechargeAt.get(id);
+        return HunterWildcardPackets.sendCardMeter(player, WildcardIds.SHADOW_STEP, charges.getOrDefault(id, MAX_CHARGES),
+                MAX_CHARGES, next == null ? 0 : next - ticks, RECHARGE_TICKS, GameContext.isInField(player));
     }
 
     /** Teleports to a safe spot in a random direction; false when the chosen column has none. */

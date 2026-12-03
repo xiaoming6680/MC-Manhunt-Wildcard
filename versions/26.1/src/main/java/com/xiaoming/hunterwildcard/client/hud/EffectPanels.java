@@ -4,10 +4,10 @@ import com.xiaoming.hunterwildcard.client.console.Ui;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
- * Weapon heat (under the crosshair, while the weapon-overheat card runs), drawn like the friend's mod's channel bar:
- * a plate with the level above one segment per heat level, lime while filling and magenta when full; the segment just
- * filled is paper for one frame, the next one to fill is framed in lime, and reaching full turns every segment paper
- * for two frames.
+ * Weapon heat (under the crosshair, while the weapon-overheat card runs), drawn as a channel bar: a plate with the
+ * level above one segment per heat level, lime while filling and magenta when full; the segment just filled is paper
+ * for one frame, the next one to fill is framed in lime, and reaching full turns every segment paper for two frames.
+ * The other wildcards' meters ({@link CardMeters}) stack below it.
  */
 public final class EffectPanels {
     private static boolean heatVisible;
@@ -32,23 +32,25 @@ public final class EffectPanels {
     static void reset() {
         heatVisible = false;
         heat = 0;
+        CardMeters.reset();
     }
 
     static void render(HudFrame f) {
-        weaponHeat(f);
+        int y = f.gh / 2 + 27;
+        if (heatVisible) {
+            weaponHeat(f, y);
+            y += CardMeters.HEIGHT + CardMeters.GAP;
+        }
+        CardMeters.render(f, y);
     }
 
-    private static void weaponHeat(HudFrame f) {
-        if (!heatVisible) {
-            return;
-        }
+    private static void weaponHeat(HudFrame f, int y) {
         GuiGraphicsExtractor g = f.g;
         int shown = Math.min(heat, maxHeat);
         boolean full = shown >= maxHeat;
         String label = HudLayout.tr(full ? "hud2.overheat.full" : "hud2.overheat.label", shown, maxHeat);
         int w = Math.max(64, f.font.width(label));
         int x = f.gw / 2 - w / 2;
-        int y = f.gh / 2 + 27;
         long dt = f.now - heatChangedAt;
         boolean fresh = Ui.first(dt);
         boolean fullFlash = full && Ui.first(dt, 2);

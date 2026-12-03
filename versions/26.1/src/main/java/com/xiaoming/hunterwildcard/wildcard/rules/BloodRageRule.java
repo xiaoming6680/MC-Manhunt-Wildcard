@@ -1,8 +1,10 @@
 package com.xiaoming.hunterwildcard.wildcard.rules;
 
 import com.xiaoming.hunterwildcard.game.GameContext;
+import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
 import com.xiaoming.hunterwildcard.wildcard.RuleEffects;
+import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
 import com.xiaoming.hunterwildcard.wildcard.WildcardRule;
 import java.util.HashSet;
 import java.util.Set;
@@ -19,6 +21,7 @@ import net.minecraft.world.entity.LivingEntity;
 /**
  * At three hearts or less every hit you land is lethal, and you glow for everyone to see. Runners sit that low far
  * more often than hunters, so without the glow the card leaned their way; now a lethal player is also a marked one.
+ * While lethal a player sees a band under the crosshair (a card meter); a client without it is told in the action bar.
  */
 public class BloodRageRule implements WildcardRule {
     private static final float RAGE_HEALTH = 6.0F;
@@ -26,6 +29,7 @@ public class BloodRageRule implements WildcardRule {
     private static final int CHECK_INTERVAL_TICKS = 5;
     /** Refreshed every check, so the glow ends within half a second of healing above the threshold. */
     private static final int GLOW_TICKS = 10;
+    private static final int SYNC_INTERVAL_TICKS = 20;
 
     private final Set<UUID> raging = new HashSet<>();
 
@@ -43,9 +47,11 @@ public class BloodRageRule implements WildcardRule {
             boolean low = player.isAlive() && player.getHealth() <= RAGE_HEALTH;
             UUID id = player.getUUID();
             if (low && raging.add(id)) {
-                player.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.blood_rage.armed").withStyle(ChatFormatting.DARK_RED), true);
+                if (!sync(player)) {
+                    player.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.blood_rage.armed").withStyle(ChatFormatting.DARK_RED), true);
+                }
                 player.playSound(SoundEvents.WARDEN_HEARTBEAT, 1.0F, 1.2F);
-            } else if (!low && raging.remove(id)) {
+            } else if (!low && raging.remove(id) && !sync(player)) {
                 player.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.blood_rage.calmed").withStyle(ChatFormatting.GRAY), true);
             }
             if (low) {
@@ -53,6 +59,14 @@ public class BloodRageRule implements WildcardRule {
             }
             if (low && player.level() instanceof ServerLevel world) {
                 world.sendParticles(ParticleTypes.ANGRY_VILLAGER, player.getX(), player.getY() + 1.2, player.getZ(), 2, 0.3, 0.4, 0.3, 0.0);
+            }
+        }
+        // Once a second for everyone still lethal, so the band also folds while they are dead or watching.
+        if (remainingTicks % SYNC_INTERVAL_TICKS == 0) {
+            for (ServerPlayer player : context.getParticipants()) {
+                if (raging.contains(player.getUUID())) {
+                    sync(player);
+                }
             }
         }
     }
@@ -78,5 +92,13 @@ public class BloodRageRule implements WildcardRule {
     @Override
     public void onStop(GameContext context) {
         raging.clear();
+        HunterWildcardPackets.clearCardMeter(context.getServer(), WildcardIds.BLOOD_RAGE);
+    }
+
+    /** Sends whether the player is lethal; the band folds while they are out of the field. */
+    private boolean sync(ServerPlayer player) {
+        boolean lethal = raging.contains(player.getUUID());
+        return HunterWildcardPackets.sendCardMeter(player, WildcardIds.BLOOD_RAGE, lethal ? 1 : 0, 1, 0, 1,
+                lethal && GameContext.isInField(player));
     }
 }
