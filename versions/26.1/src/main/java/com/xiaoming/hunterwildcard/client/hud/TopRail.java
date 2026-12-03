@@ -85,10 +85,18 @@ final class TopRail {
         Track track = f.running() && "hunter".equals(f.team) ? track() : null;
         boolean rail = drawRail(f, track);
         DRAWN.clear();
+        if (rail) {
+            int full = HudLayout.railW(f.gw);
+            f.topLeft = Math.round((f.gw - full) / 2.0F);
+            f.topRight = f.topLeft + full;
+        }
         int cy = chips(f, track, HudLayout.RAIL_Y + HudLayout.RAIL_H + 5);
         CHIP_SEEN.keySet().retainAll(DRAWN);
         f.slotY = Math.max(HudLayout.SLOT_MIN, cy + 6);
         f.topBottom = rail || !DRAWN.isEmpty() ? cy : 0;
+        if (f.topBottom > 0) {
+            f.box("top", f.topLeft, HudLayout.RAIL_Y, f.topRight - f.topLeft, f.topBottom - HudLayout.RAIL_Y);
+        }
     }
 
     /** New supply drops of the running round raise the alert once. */
@@ -304,6 +312,8 @@ final class TopRail {
             w += f.font.width(texts[last]);
         }
         int x = Math.round(f.gw / 2.0F - w / 2.0F);
+        f.topLeft = Math.min(f.topLeft, x);
+        f.topRight = Math.max(f.topRight, x + w);
         int yy = y - Math.round(Ui.steps(dt, 1, 4.0F, 2.0F, 0.0F));
         boolean inv = Ui.first(dt);
         Ui.plate(f.g, x, yy, w, 11, inv ? Ui.PAPER : Ui.alpha(Ui.INK, 0.78F), 2);

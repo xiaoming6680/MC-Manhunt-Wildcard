@@ -85,6 +85,12 @@ public final class GameStatusHud {
         int h = 15 + rows.size() * ROW + 3;
         int x = HudLayout.inset();
         int y = Math.round(f.gh / 2.0F - h / 2.0F) - 8;
+        // Below the wildcard card, and below the rail and chips when they reach this far left (short screens).
+        y = Math.max(y, f.leftBottom > 0 ? f.leftBottom + 4 : 0);
+        if (f.topBottom > 0 && x + w > f.topLeft) {
+            y = Math.max(y, f.topBottom + 4);
+        }
+        f.box("status", x, y, w, h);
         Ui.plate(g, x, y, w, h, HudLayout.panel(0.0F), 3);
         Ui.fill(g, x, y + 3, x + 2, y + h - 3, HudLayout.teamColor(f.team));
         String title = HudLayout.tr(lobby ? "hud2.lobby.title" : "hud2.objective.title");

@@ -6,6 +6,7 @@ import com.xiaoming.hunterwildcard.client.ClientGameStatus;
 import com.xiaoming.hunterwildcard.client.console.ConsoleScreen;
 import com.xiaoming.hunterwildcard.game.GameState;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.SyncConfigPayload;
+import java.util.Map;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.DeltaTracker;
@@ -36,6 +37,7 @@ public final class GameHud {
     private static GameState lastState;
     /** GUI pixels the vanilla boss bars move down, from the previous frame's rail and chips. */
     private static int bossBarShift;
+    private static Map<String, int[]> lastBoxes = Map.of();
 
     private GameHud() {
     }
@@ -101,6 +103,12 @@ public final class GameHud {
         Banners.renderResult(f);
         g.pose().popMatrix();
         bossBarShift = f.topBottom > 0 ? Math.round(f.topBottom * scale) : 0;
+        lastBoxes = Map.copyOf(f.boxes);
+    }
+
+    /** The main panels of the last drawn frame as {x, y, w, h} in HUD pixels, for the layout checks of the tests. */
+    public static Map<String, int[]> layoutBoxes() {
+        return lastBoxes;
     }
 
     /** Clocks from the latest sync, round state changes, and the events the parts watch for. */

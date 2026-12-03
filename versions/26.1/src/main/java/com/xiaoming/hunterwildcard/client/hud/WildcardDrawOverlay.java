@@ -26,7 +26,7 @@ import net.minecraft.client.resources.language.I18n;
  * <li>Current card (top left, from the intro packet until the card ends): name, remaining time (magenta in the last
  * ten seconds), up to three description lines and a lime bar of the time left. It slides in from the left
  * fast-then-slow as the reveal leaves, the name lime for two frames, and leaves to the left in four one-frame steps.
- * It stays clear of the rail and moves under it on narrow screens.</li>
+ * It sits left of the rail and chips when there is room, otherwise below them.</li>
  * </ul>
  */
 public final class WildcardDrawOverlay {
@@ -157,15 +157,19 @@ public final class WildcardDrawOverlay {
         GuiGraphicsExtractor g = f.g;
         Font font = f.font;
         int inset = HudLayout.inset();
-        int room = Math.round((f.gw - HudLayout.railW(f.gw)) / 2.0F) - inset - 6;
-        int cw = room >= 108 ? Math.min(150, room) : 140;
-        int y = room >= 108 ? inset : HudLayout.RAIL_Y + HudLayout.RAIL_H + 6;
+        // The chips can be much wider than the rail; measuring against the rail alone let them run under the card.
+        int room = f.topLeft - inset - 6;
+        boolean beside = room >= 108;
+        int cw = Math.min(beside ? Math.min(150, room) : 140, f.gw - 2 * inset);
+        int y = beside ? inset : Math.max(inset, f.topBottom + 4);
         List<String> lines = Ui.wrap(font, HudLayout.spec(introDescription), cw - 12, 3);
         int h = 26 + lines.size() * 10 + 5;
         int x = inset - Math.round((cw + 10) * (1 - Ui.remain(dt, 0.7)));
         if (introHiding) {
             x = inset - Math.round(Ui.steps(hideDt, 1, 0.0F, 20.0F, 60.0F, 200.0F));
         }
+        f.leftBottom = y + h;
+        f.box("card", Math.max(x, inset), y, cw, h);
         Ui.plate(g, x, y, cw, h, HudLayout.panel(0.0F), 3);
         Ui.fill(g, x, y + 3, x + 2, y + h - 3, Ui.LIME);
         Ui.spaced(g, font, HudLayout.tr("hud2.micro.wildcard"), x + 7, y + 4, Ui.DIM, 1);
@@ -237,7 +241,10 @@ public final class WildcardDrawOverlay {
         GuiGraphicsExtractor g = f.g;
         Font font = f.font;
         String name = name(revealId);
-        int cw = Math.max(132, font.width(name) * 2 + 40);
+        String lean = leanLabel(revealId);
+        // Wide enough for the large name and for the micro label and the lean on the top line side by side.
+        int cw = Math.max(Math.max(132, font.width(name) * 2 + 40),
+                Ui.spacedWidth(font, HudLayout.tr("hud2.micro.wildcard"), 1) + font.width(lean) + 18);
         int baseY = f.slotY;
         if (Ui.first(rt)) {
             Ui.fill(g, 0, baseY - 6, f.gw, baseY + CARD_H + 6, Ui.alpha(Ui.LIME, 0.22F));
@@ -262,7 +269,7 @@ public final class WildcardDrawOverlay {
         g.pose().scale(sx, sy);
         g.pose().translate(-cw / 2.0F, 0.0F);
         if (face) {
-            cardFace(g, font, name, leanLabel(revealId), cw);
+            cardFace(g, font, name, lean, cw);
         } else {
             cardBack(g, font, cw);
         }
@@ -282,9 +289,11 @@ public final class WildcardDrawOverlay {
     private static void cardFace(GuiGraphicsExtractor g, Font font, String name, String lean, int cw) {
         int ink = Ui.alpha(Ui.INK, 0.7F);
         Ui.plate(g, 0, 0, cw, CARD_H, Ui.LIME, 5);
-        Ui.spaced(g, font, HudLayout.tr("hud2.micro.wildcard"), 6, 5, ink, 1);
+        String micro = HudLayout.tr("hud2.micro.wildcard");
+        Ui.spaced(g, font, micro, 6, 5, ink, 1);
         if (!lean.isEmpty()) {
-            Ui.text(g, font, lean, cw - 6 - font.width(lean), 5, ink, false);
+            String shown = Ui.fit(font, lean, cw - 18 - Ui.spacedWidth(font, micro, 1));
+            Ui.text(g, font, shown, cw - 6 - font.width(shown), 5, ink, false);
         }
         Ui.big(g, font, name, Math.round(cw / 2.0F - font.width(name)), 17, 2, Ui.INK, false);
     }

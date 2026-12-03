@@ -5,6 +5,8 @@ import com.xiaoming.hunterwildcard.client.console.Ui;
 import com.xiaoming.hunterwildcard.client.render.SupplyDropsClient;
 import com.xiaoming.hunterwildcard.game.GameState;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.SyncConfigPayload;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -44,6 +46,16 @@ final class HudFrame {
     int rightLimit;
     /** Bottom of the kill feed, where the points toasts start. */
     int feedBottom;
+    /**
+     * Left and right edge of the rail and chips ({@code gw} and 0 while nothing is drawn there). The chips can be far
+     * wider than the rail, so the side panels check against these, not against the rail width.
+     */
+    int topLeft;
+    int topRight;
+    /** Bottom of the current wildcard card on the left (0 while it is not shown). */
+    int leftBottom;
+    /** The main panels drawn this frame as {x, y, w, h}, for the layout checks of the client tests. */
+    final Map<String, int[]> boxes = new LinkedHashMap<>();
 
     private HudFrame(GuiGraphicsExtractor g, Minecraft mc, float scale) {
         this.g = g;
@@ -63,6 +75,11 @@ final class HudFrame {
                 ? gh - 40
                 : (int) (SupplyDropsClient.cardTop(g.guiHeight()) / scale) - 3;
         this.feedBottom = rightTop;
+        this.topLeft = gw;
+    }
+
+    void box(String key, int x, int y, int w, int h) {
+        boxes.put(key, new int[]{x, y, w, h});
     }
 
     static HudFrame capture(GuiGraphicsExtractor g, Minecraft mc, float scale) {

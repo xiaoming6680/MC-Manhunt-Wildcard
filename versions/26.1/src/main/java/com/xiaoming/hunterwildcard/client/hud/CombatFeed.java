@@ -164,14 +164,18 @@ public final class CombatFeed {
         for (Entry e : recent) {
             widest = Math.max(widest, width(f.font, e, maxW));
         }
-        int railRight = Math.round((f.gw + HudLayout.railW(f.gw)) / 2.0F);
-        int y = f.gw - HudLayout.inset() - widest >= railRight + 4
+        // Beside the rail and chips when the widest entry clears them, otherwise below them.
+        int y = f.gw - HudLayout.inset() - widest >= f.topRight + 4
                 ? f.rightTop
-                : Math.max(f.rightTop, HudLayout.RAIL_Y + HudLayout.RAIL_H + 6);
+                : Math.max(f.rightTop, f.topBottom + 4);
+        int top = y;
         int fit = Math.max(0, Math.min(recent.size(), (f.rightLimit - y + 3) / (CARD_H + 3)));
         for (Entry e : recent.subList(recent.size() - fit, recent.size())) {
             drawEntry(f, e, y, width(f.font, e, maxW), stay);
             y += CARD_H + 3;
+        }
+        if (fit > 0) {
+            f.box("feed", f.gw - HudLayout.inset() - widest, top, widest, y - 3 - top);
         }
         f.feedBottom = y;
         renderToasts(f);
@@ -217,14 +221,20 @@ public final class CombatFeed {
         TOASTS.removeIf(t -> f.now - t.t0() >= TOAST_MS);
         GuiGraphicsExtractor g = f.g;
         Font font = f.font;
-        int y = Math.max(44, f.feedBottom + 4);
+        int widest = 0;
+        for (Toast t : TOASTS) {
+            widest = Math.max(widest, toastWidth(font, t));
+        }
+        int y = f.gw - HudLayout.inset() - widest >= f.topRight + 4
+                ? f.feedBottom + 4
+                : Math.max(f.feedBottom + 4, f.topBottom + 4);
         for (Toast t : TOASTS) {
             if (y + 30 > f.rightLimit) {
                 break;
             }
             long dt = f.now - t.t0();
             String gain = "+" + t.amount();
-            int w = Math.max(font.width(gain) * 2, font.width(t.reason())) + 16;
+            int w = toastWidth(font, t);
             int x = f.gw - HudLayout.inset() - w + Math.round(40 * (1 - Ui.remain(dt)));
             if (dt > TOAST_OUT_MS) {
                 x += Math.round(Ui.steps(dt - TOAST_OUT_MS, 1, 12.0F, 30.0F, 70.0F));
@@ -235,5 +245,9 @@ public final class CombatFeed {
             Ui.text(g, font, t.reason(), x + 8, y + 20, Ui.PAPER, false);
             y += 34;
         }
+    }
+
+    private static int toastWidth(Font font, Toast t) {
+        return Math.max(font.width("+" + t.amount()) * 2, font.width(t.reason())) + 16;
     }
 }
