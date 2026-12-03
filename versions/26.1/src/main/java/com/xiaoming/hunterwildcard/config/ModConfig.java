@@ -25,6 +25,11 @@ import java.util.Map;
 public class ModConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final String FILE_NAME = "hunterwildcard.json";
+    /**
+     * Bumped whenever a default changes in a way saved files should follow; see {@link #followNewDefaults}. Files
+     * written before this field existed count as revision 1.
+     */
+    public static final int CONFIG_REVISION = 2;
 
     public int preparingSeconds = 60;
     public int endingSeconds = 10;
@@ -46,12 +51,12 @@ public class ModConfig {
      */
     public String wildcardPace = "STANDARD";
     public int actionBarIntervalSeconds = 1;
-    public int hunterRadarWarningDistance = 40;
+    public int hunterRadarWarningDistance = 64;
     public int supplyDropIntervalSeconds = 60;
     public int spaceShiftIntervalSeconds = 60;
-    public int blockDecaySeconds = 10;
-    public int pearlFrenzyMaxPearls = 4;
-    public int pearlFrenzyIntervalSeconds = 45;
+    public int blockDecaySeconds = 5;
+    public int pearlFrenzyMaxPearls = 8;
+    public int pearlFrenzyIntervalSeconds = 20;
     public int windChargeBrawlIntervalSeconds = 5;
     public int windChargeExplosionMultiplierPercent = 150;
     public int backroomsDurationSeconds = 180;
@@ -184,6 +189,7 @@ public class ModConfig {
 
     /** Wildcard id (snake_case) -> enabled. Missing ids count as enabled. */
     public Map<String, Boolean> enabledWildcards = new LinkedHashMap<>();
+    public int configRevision = CONFIG_REVISION;
 
     public static ModConfig load() {
         Path path = getConfigPath();
@@ -226,7 +232,9 @@ public class ModConfig {
             }
             if (json != null) {
                 migrateLegacyWildcardToggles(json, config);
+                followNewDefaults(json, config);
             }
+            config.configRevision = CONFIG_REVISION;
             config.validate();
             config.save();
             return config;
@@ -235,6 +243,36 @@ public class ModConfig {
             ModConfig config = new ModConfig();
             config.save();
             return config;
+        }
+    }
+
+    /**
+     * A file from an older revision keeps every value its owner changed, but a value still at the old default moves to
+     * the new default (a saved file otherwise pins the old balance forever).
+     */
+    public static void followNewDefaults(JsonObject json, ModConfig config) {
+        int revision = 1;
+        if (json.has("configRevision")) {
+            try {
+                revision = json.get("configRevision").getAsInt();
+            } catch (RuntimeException malformed) {
+                HunterWildcardMod.LOGGER.warn("Ignoring malformed configRevision in hunterwildcard config.", malformed);
+            }
+        }
+        if (revision < 2) {
+            // Revision 2: wildcard balance pass (radar warning range, block decay, pearl frenzy).
+            if (config.hunterRadarWarningDistance == 40) {
+                config.hunterRadarWarningDistance = 64;
+            }
+            if (config.blockDecaySeconds == 10) {
+                config.blockDecaySeconds = 5;
+            }
+            if (config.pearlFrenzyMaxPearls == 4) {
+                config.pearlFrenzyMaxPearls = 8;
+            }
+            if (config.pearlFrenzyIntervalSeconds == 45) {
+                config.pearlFrenzyIntervalSeconds = 20;
+            }
         }
     }
 

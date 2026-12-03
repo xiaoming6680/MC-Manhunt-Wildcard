@@ -25,6 +25,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -35,8 +36,11 @@ import net.minecraft.world.phys.Vec3;
  * while the arena floor collapses ring by ring.
  *
  * <ul>
+ * <li>Both fighters fight with the same kit ({@link DuelKit}); what they carried before is kept on the server and
+ * handed back when they leave the arena, also after losing.</li>
  * <li>The loser dies the ordinary way: the round's respawn rules take one life (or count a kill for the hunters in
- * kill-count rounds), the items are kept, and the respawn starts from where the loser stood before the duel.</li>
+ * kill-count rounds), and the respawn starts from where the loser stood before the duel.</li>
+ * <li>A runner who wins (a forfeit included) gains one life, even beyond the lives the round started with.</li>
  * <li>A fighter who leaves the server forfeits; when time runs out the duel is a draw and nobody loses anything.</li>
  * <li>The winner (and both on a draw) goes back to the saved spot, health and hunger after two seconds.</li>
  * <li>Anyone not fighting may press the duel key to watch from the stands in spectator mode, and press it again to
@@ -51,6 +55,8 @@ public class DuelRule implements WildcardRule {
     /** Arena sides by sign ({@link Arena#spawnSpot}): the hunter starts on the west pad, the runner on the east pad. */
     private static final int HUNTER_SIDE = -1;
     private static final int RUNNER_SIDE = 1;
+    /** Lives a runner gains by winning a duel; may go beyond the lives the round started with. */
+    public static final int RUNNER_WIN_LIVES = 1;
 
     /** Where and how a player was before entering the arena. */
     public record Saved(ResourceKey<Level> dimension, Vec3 pos, float yaw, float pitch, GameType mode, float health, int food, float saturation) {
@@ -78,6 +84,8 @@ public class DuelRule implements WildcardRule {
     private String winnerName = "";
     private final Map<UUID, Saved> fighters = new LinkedHashMap<>();
     private final Map<UUID, Saved> watchers = new LinkedHashMap<>();
+    /** What each fighter carried before the duel, until it is handed back. */
+    private final Map<UUID, List<ItemStack>> stashes = new HashMap<>();
 
     @Override
     public String getName() {
@@ -100,6 +108,15 @@ public class DuelRule implements WildcardRule {
     public static boolean isFighter(ServerPlayer player) {
         DuelRule duel = active;
         return duel != null && (duel.phase == Phase.COUNTDOWN || duel.phase == Phase.FIGHT) && duel.fighters.containsKey(player.getUUID());
+    }
+
+    /**
+     * The inventory a fighter carried before the duel, once; null for everyone else. Taken when the fighter dies, so
+     * the pre-duel inventory, not the kit, is what the death keeps.
+     */
+    public static List<ItemStack> takeStash(ServerPlayer player) {
+        DuelRule duel = active;
+        return duel == null ? null : duel.stashes.remove(player.getUUID());
     }
 
     /** The pre-duel spot of a fighter who died in the arena, once; null for everyone else. */
@@ -157,6 +174,7 @@ public class DuelRule implements WildcardRule {
         doneTicks = 0;
         fighters.clear();
         watchers.clear();
+        stashes.clear();
         winnerName = "";
         ServerPlayer hunter = pick(context.getActiveHunters(), context.getRandom());
         ServerPlayer runner = pick(context.getActiveRunners(), context.getRandom());
@@ -185,9 +203,10 @@ public class DuelRule implements WildcardRule {
         return players.isEmpty() ? null : players.get(random.nextInt(players.size()));
     }
 
-    /** Saves the fighter, takes them to their side of the arena and fills health and hunger. */
+    /** Saves the fighter, takes them to their side of the arena, swaps in the kit and fills health and hunger. */
     private void enter(MinecraftServer server, ServerPlayer player, int side) {
         fighters.put(player.getUUID(), Saved.of(player));
+        stashes.put(player.getUUID(), DuelKit.stashAndEquip(player));
         BlockPos center = Arena.center(server);
         Vec3 spot = Arena.spawnSpot(center, side);
         player.stopRiding();
@@ -248,7 +267,7 @@ public class DuelRule implements WildcardRule {
         for (ServerPlayer p : fighterPlayers(server)) {
             if (!Arena.isArenaLevel(p.level())) {
                 // Taken out by something else (another mod, a command): the duel cannot go on fairly.
-                finish(server, null);
+                finish(context, null);
                 return;
             }
             if (Arena.fellOff(center, p.getY())) {
@@ -259,7 +278,7 @@ public class DuelRule implements WildcardRule {
             }
         }
         if (phase == Phase.FIGHT && fought >= FIGHT_TICKS) {
-            finish(server, null);
+            finish(context, null);
         }
     }
 
@@ -283,7 +302,7 @@ public class DuelRule implements WildcardRule {
         ServerPlayer winnerPlayer = context.getServer().getPlayerList().getPlayer(winner);
         GameManager.getInstance().awardDuelPoints(winnerPlayer, ShopCatalog.DUEL_WIN);
         GameManager.getInstance().awardDuelPoints(player, ShopCatalog.DUEL_LOSS);
-        finish(context.getServer(), winner);
+        finish(context, winner);
     }
 
     @Override
@@ -301,7 +320,7 @@ public class DuelRule implements WildcardRule {
         if (phase == Phase.COUNTDOWN || phase == Phase.FIGHT) {
             UUID winner = player.getUUID().equals(hunterId) ? runnerId : hunterId;
             GameManager.getInstance().awardDuelPoints(context.getServer().getPlayerList().getPlayer(winner), ShopCatalog.DUEL_WIN);
-            finish(context.getServer(), winner);
+            finish(context, winner);
         }
     }
 
@@ -322,6 +341,15 @@ public class DuelRule implements WildcardRule {
         }
         fighters.clear();
         watchers.clear();
+        // A fighter who left the field some other way (a death after the duel was decided) still gets the
+        // inventory back once they are around and alive again.
+        for (Map.Entry<UUID, List<ItemStack>> e : stashes.entrySet()) {
+            ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
+            if (p != null && p.isAlive()) {
+                DuelKit.restore(p, e.getValue());
+            }
+        }
+        stashes.clear();
         if (phase != Phase.NONE) {
             Arena.restore(server);
         }
@@ -332,10 +360,11 @@ public class DuelRule implements WildcardRule {
     }
 
     /** Ends the fight: {@code winner} null for a draw. Everyone returns after a short delay. */
-    private void finish(MinecraftServer server, UUID winner) {
+    private void finish(GameContext context, UUID winner) {
         if (phase == Phase.DONE) {
             return;
         }
+        MinecraftServer server = context.getServer();
         phase = Phase.DONE;
         doneTicks = 0;
         winnerName = winner == null ? "" : winner.equals(hunterId) ? hunterName : runnerName;
@@ -346,9 +375,14 @@ public class DuelRule implements WildcardRule {
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             p.sendSystemMessage(HunterWildcardText.prefixed(message));
         }
+        ServerPlayer runner = winner != null && winner.equals(runnerId) ? server.getPlayerList().getPlayer(runnerId) : null;
+        if (runner != null && GameManager.getInstance().getRespawnManager().grantLives(context, runner, RUNNER_WIN_LIVES)) {
+            GameManager.getInstance().getMessageManager().toParticipants(context,
+                    HunterWildcardText.translatable("msg.wildcard.duel.runner_life", HunterWildcardText.fromSpec(runnerName)));
+        }
     }
 
-    /** Back to the saved spot; fighters also get their saved health and hunger back. */
+    /** Back to the saved spot; fighters also get their inventory, saved health and hunger back. */
     private void sendBack(ServerPlayer player, Saved saved, boolean fighter) {
         MinecraftServer server = player.level().getServer();
         ServerLevel level = server.getLevel(saved.dimension());
@@ -361,6 +395,10 @@ public class DuelRule implements WildcardRule {
         player.teleportTo(level, saved.pos().x, saved.pos().y, saved.pos().z, Set.of(), saved.yaw(), saved.pitch(), false);
         player.resetFallDistance();
         if (fighter) {
+            List<ItemStack> stash = stashes.remove(player.getUUID());
+            if (stash != null) {
+                DuelKit.restore(player, stash);
+            }
             player.setHealth(Math.max(1.0F, Math.min(player.getMaxHealth(), saved.health())));
             player.getFoodData().setFoodLevel(saved.food());
             player.getFoodData().setSaturation(saved.saturation());

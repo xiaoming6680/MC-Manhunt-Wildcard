@@ -25,7 +25,7 @@ public final class WildcardCatalog {
             new Card(WildcardIds.FLASH, Category.MOBILITY, Lean.NEUTRAL, false),
             new Card(WildcardIds.SHADOW_STEP, Category.MOBILITY, Lean.RUNNER, false),
             new Card(WildcardIds.SPACE_SHIFT, Category.MOBILITY, Lean.NEUTRAL, false),
-            new Card(WildcardIds.PORTAL, Category.MOBILITY, Lean.NEUTRAL, false),
+            new Card(WildcardIds.PORTAL, Category.MOBILITY, Lean.HUNTER, false),
             new Card(WildcardIds.PEARL_FRENZY, Category.MOBILITY, Lean.RUNNER, false),
             new Card(WildcardIds.WIND_CHARGE_BRAWL, Category.MOBILITY, Lean.NEUTRAL, false),
             new Card(WildcardIds.HUNGER_CHASE, Category.MOBILITY, Lean.NEUTRAL, false),
@@ -51,12 +51,12 @@ public final class WildcardCatalog {
     );
 
     /**
-     * Cards that only matter when the two sides are close enough to fight; the weighted draw leaves them out while
+     * Cards that only matter when the two sides are close enough to meet; the weighted draw leaves them out while
      * the nearest hunter and runner are far apart. The duel is not one of them: it brings the fighters together.
      */
     public static final Set<String> MELEE = Set.of(
             WildcardIds.BLOOD_RAGE, WildcardIds.WEAPON_OVERHEAT, WildcardIds.STAY_AWAY, WildcardIds.SHADOW_STEP,
-            WildcardIds.SNEAK_FREEZE
+            WildcardIds.SNEAK_FREEZE, WildcardIds.DROP_BOMB, WildcardIds.WHO_ARE_YOU
     );
 
     private static final Map<String, Card> BY_ID = new LinkedHashMap<>();

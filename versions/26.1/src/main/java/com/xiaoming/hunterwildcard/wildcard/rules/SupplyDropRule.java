@@ -8,6 +8,7 @@ import com.xiaoming.hunterwildcard.mixin.DisplayInvoker;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.shop.ShopCatalog;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
+import com.xiaoming.hunterwildcard.wildcard.CardItems;
 import com.xiaoming.hunterwildcard.wildcard.SafeSpots;
 import com.xiaoming.hunterwildcard.wildcard.WildcardRule;
 import java.util.ArrayList;
@@ -33,10 +34,12 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.FallingBlockEntity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -65,6 +68,11 @@ import org.joml.Vector3f;
  *       by a crash remove themselves when loaded.</li>
  *   <li>Landing spots are open ground: no tree tops, no water, never the Nether roof; the whole fall must be clear.</li>
  *   <li>Only the chest this drop placed is ever filled or removed, never a chest someone built nearby.</li>
+ *   <li>When a drop is announced, every player in the field in its dimension gets one parachute
+ *       ({@link SupplyParachute}) leading to it. Unused parachutes are taken back once a chest of that drop is
+ *       opened, the drop is gone, or the card ends.</li>
+ *   <li>Every chest holds some of the route to the End (blaze rods, ender pearls, obsidian, flint and steel) and
+ *       more often a piece of diamond gear.</li>
  * </ul>
  */
 public class SupplyDropRule implements WildcardRule {
@@ -80,75 +88,15 @@ public class SupplyDropRule implements WildcardRule {
     private static final int RESEND_INTERVAL_TICKS = 100;
     private static final int GLOW_COLOR = 0xFFC832;
     private static final String GLOW_TAG = "hunterwildcard_supply_glow";
-    private static final int MIN_USEFUL_STACKS = 4;
-    private static final int EXTRA_USEFUL_STACKS = 3;
-    private static final int MIN_JUNK_STACKS = 1;
-    private static final int EXTRA_JUNK_STACKS = 3;
-    private static final int MAX_HIGHLIGHTS = 4;
+    /** Parachutes are taken back this often (and at once when a chest is opened). */
+    private static final int RECLAIM_INTERVAL_TICKS = 10;
+    private static int nextDropId;
     private static final List<ActiveDrop> ACTIVE_DROPS = new ArrayList<>();
     private static final List<Announced> ANNOUNCED = new ArrayList<>();
     private static final Set<UUID> GLOW_DISPLAYS = new HashSet<>();
     private static final Set<ResourceKey<Level>> SHOWN_DIMENSIONS = new HashSet<>();
     private static final Map<ResourceKey<Level>, List<HunterWildcardPackets.SupplyDrop>> LAST_SENT = new HashMap<>();
     private static final Random LOOT_RANDOM = new Random();
-    private static final List<LootEntry> RARE_GEAR_POOL = List.of(
-            new LootEntry(Items.DIAMOND_SWORD, 1, 1),
-            new LootEntry(Items.DIAMOND_AXE, 1, 1),
-            new LootEntry(Items.DIAMOND_PICKAXE, 1, 1),
-            new LootEntry(Items.DIAMOND_SPEAR, 1, 1),
-            new LootEntry(Items.MACE, 1, 1),
-            new LootEntry(Items.DIAMOND_HELMET, 1, 1),
-            new LootEntry(Items.DIAMOND_CHESTPLATE, 1, 1),
-            new LootEntry(Items.DIAMOND_LEGGINGS, 1, 1),
-            new LootEntry(Items.DIAMOND_BOOTS, 1, 1)
-    );
-    private static final List<LootEntry> USEFUL_LOOT_POOL = List.of(
-            new LootEntry(Items.COOKED_BEEF, 5, 10),
-            new LootEntry(Items.COOKED_PORKCHOP, 5, 10),
-            new LootEntry(Items.COOKED_CHICKEN, 5, 10),
-            new LootEntry(Items.GOLDEN_CARROT, 3, 6),
-            new LootEntry(Items.GOLDEN_APPLE, 1, 2),
-            new LootEntry(Items.ENCHANTED_GOLDEN_APPLE, 1, 1),
-            new LootEntry(Items.ARROW, 16, 40),
-            new LootEntry(Items.SPECTRAL_ARROW, 6, 14),
-            new LootEntry(Items.IRON_INGOT, 4, 10),
-            new LootEntry(Items.DIAMOND, 1, 2),
-            new LootEntry(Items.IRON_SWORD, 1, 1),
-            new LootEntry(Items.IRON_AXE, 1, 1),
-            new LootEntry(Items.IRON_CHESTPLATE, 1, 1),
-            new LootEntry(Items.SHIELD, 1, 1),
-            new LootEntry(Items.BOW, 1, 1),
-            new LootEntry(Items.CROSSBOW, 1, 1),
-            new LootEntry(Items.WATER_BUCKET, 1, 1),
-            new LootEntry(Items.LAVA_BUCKET, 1, 1),
-            new LootEntry(Items.MILK_BUCKET, 1, 1),
-            new LootEntry(Items.HONEY_BOTTLE, 2, 5),
-            new LootEntry(Items.TORCH, 12, 32),
-            new LootEntry(Items.OAK_PLANKS, 12, 32),
-            new LootEntry(Items.COBBLESTONE, 12, 32),
-            new LootEntry(Items.WIND_CHARGE, 2, 5),
-            new LootEntry(Items.ENDER_PEARL, 1, 3),
-            new LootEntry(Items.EXPERIENCE_BOTTLE, 4, 10),
-            new LootEntry(Items.FIREWORK_ROCKET, 4, 10)
-    );
-    private static final List<LootEntry> JUNK_LOOT_POOL = List.of(
-            new LootEntry(Items.ROTTEN_FLESH, 3, 8),
-            new LootEntry(Items.POISONOUS_POTATO, 2, 6),
-            new LootEntry(Items.SPIDER_EYE, 2, 5),
-            new LootEntry(Items.STICK, 8, 20),
-            new LootEntry(Items.BOWL, 2, 6),
-            new LootEntry(Items.GRAVEL, 12, 32),
-            new LootEntry(Items.DIRT, 12, 32),
-            new LootEntry(Items.STRING, 4, 10),
-            new LootEntry(Items.BONE, 4, 10),
-            new LootEntry(Items.COBWEB, 2, 5)
-    );
-
-    /** Items worth showing on the HUD. */
-    private static final Set<Item> HIGHLIGHT_ITEMS = Set.of(
-            Items.DIAMOND_SWORD, Items.DIAMOND_AXE, Items.DIAMOND_PICKAXE, Items.DIAMOND_SPEAR, Items.MACE,
-            Items.DIAMOND_HELMET, Items.DIAMOND_CHESTPLATE, Items.DIAMOND_LEGGINGS, Items.DIAMOND_BOOTS,
-            Items.ENCHANTED_GOLDEN_APPLE, Items.GOLDEN_APPLE, Items.DIAMOND, Items.ENDER_PEARL);
 
     private final List<ScheduledDrop> scheduled = new ArrayList<>();
     private int ticks;
@@ -166,10 +114,57 @@ public class SupplyDropRule implements WildcardRule {
             GLOW_DISPLAYS.clear();
             SHOWN_DIMENSIONS.clear();
             LAST_SENT.clear();
+            SupplyParachute.clear();
         });
     }
 
+    /** True while the parachutes of this drop still lead somewhere: announced or landed, and no chest opened yet. */
+    public static boolean parachuteLive(int dropId) {
+        boolean present = false;
+        for (Announced announced : ANNOUNCED) {
+            if (announced.owner().id() == dropId) {
+                present = true;
+                break;
+            }
+        }
+        for (ActiveDrop drop : ACTIVE_DROPS) {
+            if (drop.dropId == dropId) {
+                if (drop.opened) {
+                    return false;
+                }
+                present = true;
+            }
+        }
+        return present;
+    }
+
+    /** The landing spot of this drop nearest to the player in the player's dimension, or null. */
+    private static BlockPos parachuteTarget(int dropId, ServerPlayer player) {
+        ResourceKey<Level> dimension = player.level().dimension();
+        BlockPos best = null;
+        for (Announced announced : ANNOUNCED) {
+            if (announced.owner().id() == dropId && announced.worldKey() == dimension) {
+                best = nearer(player, best, announced.point().landingPos());
+            }
+        }
+        for (ActiveDrop drop : ACTIVE_DROPS) {
+            if (drop.dropId == dropId && drop.worldKey == dimension) {
+                best = nearer(player, best, drop.chestPos != null ? drop.chestPos : drop.landingPos);
+            }
+        }
+        return best;
+    }
+
+    private static BlockPos nearer(ServerPlayer player, BlockPos best, BlockPos candidate) {
+        BlockPos at = player.blockPosition();
+        return best == null || at.distSqr(candidate) < at.distSqr(best) ? candidate : best;
+    }
+
     public static void tickTrackedDrops(MinecraftServer server) {
+        SupplyParachute.tick(server);
+        if (server.getTickCount() % RECLAIM_INTERVAL_TICKS == 0) {
+            SupplyParachute.reclaim(server, SupplyDropRule::parachuteLive);
+        }
         Iterator<ActiveDrop> iterator = ACTIVE_DROPS.iterator();
         while (iterator.hasNext()) {
             ActiveDrop drop = iterator.next();
@@ -258,6 +253,42 @@ public class SupplyDropRule implements WildcardRule {
             ANNOUNCED.removeIf(a -> a.owner() == drop);
         }
         scheduled.clear();
+        for (ServerPlayer player : context.getServer().getPlayerList().getPlayers()) {
+            CardItems.removeAll(player, SupplyParachute.CARD_ID);
+        }
+    }
+
+    @Override
+    public void onItemUse(GameContext context, ServerPlayer player, InteractionHand hand, ItemStack stack) {
+        int dropId = SupplyParachute.dropOf(stack);
+        if (dropId < 0) {
+            return;
+        }
+        if (!parachuteLive(dropId)) {
+            stack.setCount(0);
+            player.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.supply_drop.parachute_over"), true);
+            return;
+        }
+        BlockPos landing = parachuteTarget(dropId, player);
+        if (landing == null) {
+            player.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.supply_drop.parachute_wrong_dimension"), true);
+            return;
+        }
+        stack.shrink(1);
+        SupplyParachute.jump(player, player.level(), landing);
+        player.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.supply_drop.parachute_used"), true);
+    }
+
+    @Override
+    public void onItemDropped(GameContext context, ServerPlayer player, ItemEntity item) {
+        if (SupplyParachute.dropOf(item.getItem()) >= 0) {
+            item.discard();
+        }
+    }
+
+    @Override
+    public void onPlayerLeave(GameContext context, ServerPlayer player) {
+        CardItems.removeAll(player, SupplyParachute.CARD_ID);
     }
 
     /**
@@ -279,7 +310,7 @@ public class SupplyDropRule implements WildcardRule {
         if (points.isEmpty()) {
             return;
         }
-        ScheduledDrop drop = new ScheduledDrop(world.dimension(), points, ticks + ANNOUNCE_LEAD_TICKS);
+        ScheduledDrop drop = new ScheduledDrop(++nextDropId, world.dimension(), points, ticks + ANNOUNCE_LEAD_TICKS);
         scheduled.add(drop);
         int releaseAt = context.getServer().getTickCount() + ANNOUNCE_LEAD_TICKS;
         for (DropPoint point : points) {
@@ -300,6 +331,7 @@ public class SupplyDropRule implements WildcardRule {
         for (DropPoint point : points) {
             playDropStartEffects(world, point.landingPos());
         }
+        SupplyParachute.hand(context, world, drop.id());
     }
 
     private void spawnScheduledDrop(GameContext context, ServerLevel world, ScheduledDrop drop) {
@@ -317,7 +349,8 @@ public class SupplyDropRule implements WildcardRule {
             fallingChest.dropItem = false;
             fallingChest.setGlowingTag(true);
             fallingChest.setDeltaMovement(0.0, -0.18, 0.0);
-            ACTIVE_DROPS.add(new ActiveDrop(world.dimension(), point.landingPos(), point.spawnPos(), fallingChest.getUUID(), point.loot()));
+            ACTIVE_DROPS.add(new ActiveDrop(drop.id(), world.dimension(), point.landingPos(), point.spawnPos(),
+                    fallingChest.getUUID(), point.loot()));
             playDropStartEffects(world, point.landingPos());
             spawned++;
             if (first == null) {
@@ -413,7 +446,7 @@ public class SupplyDropRule implements WildcardRule {
                 }
             }
             if (!tooClose) {
-                points.add(new DropPoint(landingPos.immutable(), spawnPos.immutable(), rollLoot(LOOT_RANDOM)));
+                points.add(new DropPoint(landingPos.immutable(), spawnPos.immutable(), SupplyLoot.roll(LOOT_RANDOM)));
             }
         }
         return points;
@@ -462,6 +495,7 @@ public class SupplyDropRule implements WildcardRule {
             drop.beamActive = false;
             removeGlow(world.getServer(), drop);
             playBeamStopEffects(world, drop.chestPos, true);
+            SupplyParachute.reclaim(world.getServer(), SupplyDropRule::parachuteLive);
         }
         if (!drop.opened && drop.age >= drop.beamExpireAge) {
             removeUnopenedChest(world, drop);
@@ -544,15 +578,15 @@ public class SupplyDropRule implements WildcardRule {
         for (Announced announced : ANNOUNCED) {
             int eta = Math.max(0, (announced.releaseTick() - tick + 19) / 20);
             now.computeIfAbsent(announced.worldKey(), k -> new ArrayList<>())
-                    .add(new HunterWildcardPackets.SupplyDrop(announced.point().landingPos(), 0, eta, highlights(announced.point().loot())));
+                    .add(new HunterWildcardPackets.SupplyDrop(announced.point().landingPos(), 0, eta, SupplyLoot.highlights(announced.point().loot())));
         }
         for (ActiveDrop drop : ACTIVE_DROPS) {
             if (drop.chestPos == null) {
                 now.computeIfAbsent(drop.worldKey, k -> new ArrayList<>())
-                        .add(new HunterWildcardPackets.SupplyDrop(drop.landingPos, 1, 0, highlights(drop.loot)));
+                        .add(new HunterWildcardPackets.SupplyDrop(drop.landingPos, 1, 0, SupplyLoot.highlights(drop.loot)));
             } else if (drop.beamActive) {
                 now.computeIfAbsent(drop.worldKey, k -> new ArrayList<>())
-                        .add(new HunterWildcardPackets.SupplyDrop(drop.chestPos, 2, 0, highlights(drop.loot)));
+                        .add(new HunterWildcardPackets.SupplyDrop(drop.chestPos, 2, 0, SupplyLoot.highlights(drop.loot)));
             }
         }
         Set<ResourceKey<Level>> dimensions = new HashSet<>(SHOWN_DIMENSIONS);
@@ -592,50 +626,6 @@ public class SupplyDropRule implements WildcardRule {
         return true;
     }
 
-    private static List<ItemStack> highlights(List<ItemStack> loot) {
-        List<ItemStack> shown = new ArrayList<>();
-        for (ItemStack stack : loot) {
-            if (HIGHLIGHT_ITEMS.contains(stack.getItem())) {
-                shown.add(stack);
-            }
-        }
-        shown.sort((p, q) -> Integer.compare(rank(p.getItem()), rank(q.getItem())));
-        return shown.size() > MAX_HIGHLIGHTS ? List.copyOf(shown.subList(0, MAX_HIGHLIGHTS)) : shown;
-    }
-
-    private static int rank(Item item) {
-        if (item == Items.ENCHANTED_GOLDEN_APPLE || item == Items.MACE) {
-            return 0;
-        }
-        if (item == Items.GOLDEN_APPLE || item == Items.DIAMOND || item == Items.ENDER_PEARL) {
-            return 2;
-        }
-        return 1;
-    }
-
-    private static List<ItemStack> rollLoot(Random random) {
-        List<ItemStack> loot = new ArrayList<>();
-        List<LootEntry> gear = new ArrayList<>(RARE_GEAR_POOL);
-        Collections.shuffle(gear, random);
-        int gearCount = Math.min(gear.size(), randomRareGearCount(random));
-        for (int i = 0; i < gearCount; i++) {
-            loot.add(gear.get(i).createStack(random));
-        }
-        List<LootEntry> useful = new ArrayList<>(USEFUL_LOOT_POOL);
-        Collections.shuffle(useful, random);
-        int usefulCount = Math.min(useful.size(), MIN_USEFUL_STACKS + random.nextInt(EXTRA_USEFUL_STACKS + 1));
-        for (int i = 0; i < usefulCount; i++) {
-            loot.add(useful.get(i).createStack(random));
-        }
-        List<LootEntry> junk = new ArrayList<>(JUNK_LOOT_POOL);
-        Collections.shuffle(junk, random);
-        int junkCount = Math.min(junk.size(), MIN_JUNK_STACKS + random.nextInt(EXTRA_JUNK_STACKS + 1));
-        for (int i = 0; i < junkCount; i++) {
-            loot.add(junk.get(i).createStack(random));
-        }
-        return loot;
-    }
-
     private static void fillChest(ChestBlockEntity chest, List<ItemStack> loot, Random random) {
         for (int slot = 0; slot < chest.getContainerSize(); slot++) {
             chest.setItem(slot, ItemStack.EMPTY);
@@ -648,17 +638,6 @@ public class SupplyDropRule implements WildcardRule {
             chest.setItem(slot, stack.copy());
         }
         chest.setChanged();
-    }
-
-    private static int randomRareGearCount(Random random) {
-        int roll = random.nextInt(100);
-        if (roll < 45) {
-            return 0;
-        }
-        if (roll < 85) {
-            return 1;
-        }
-        return 2;
     }
 
     private static int randomEmptySlot(ChestBlockEntity chest, Random random) {
@@ -730,21 +709,15 @@ public class SupplyDropRule implements WildcardRule {
     private record DropPoint(BlockPos landingPos, BlockPos spawnPos, List<ItemStack> loot) {
     }
 
-    private record ScheduledDrop(ResourceKey<Level> worldKey, List<DropPoint> points, int spawnTick) {
+    private record ScheduledDrop(int id, ResourceKey<Level> worldKey, List<DropPoint> points, int spawnTick) {
     }
 
     /** An announced chest, shown on the HUD and as a beam until it is released. */
     private record Announced(ScheduledDrop owner, ResourceKey<Level> worldKey, DropPoint point, int releaseTick) {
     }
 
-    private record LootEntry(Item item, int minCount, int maxCount) {
-        private ItemStack createStack(Random random) {
-            int count = minCount == maxCount ? minCount : minCount + random.nextInt(maxCount - minCount + 1);
-            return new ItemStack(item, count);
-        }
-    }
-
     private static class ActiveDrop {
+        private final int dropId;
         private final ResourceKey<Level> worldKey;
         private final BlockPos landingPos;
         private final UUID fallingEntityUuid;
@@ -758,7 +731,9 @@ public class SupplyDropRule implements WildcardRule {
         private boolean opened;
         private int openedAge;
 
-        private ActiveDrop(ResourceKey<Level> worldKey, BlockPos landingPos, BlockPos spawnPos, UUID fallingEntityUuid, List<ItemStack> loot) {
+        private ActiveDrop(int dropId, ResourceKey<Level> worldKey, BlockPos landingPos, BlockPos spawnPos,
+                UUID fallingEntityUuid, List<ItemStack> loot) {
+            this.dropId = dropId;
             this.worldKey = worldKey;
             this.landingPos = landingPos;
             this.fallingEntityUuid = fallingEntityUuid;

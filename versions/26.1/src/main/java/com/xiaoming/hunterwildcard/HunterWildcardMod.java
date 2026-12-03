@@ -40,6 +40,7 @@ public class HunterWildcardMod implements ModInitializer {
         com.xiaoming.hunterwildcard.wildcard.rules.SignpostRule.registerEvents();
         com.xiaoming.hunterwildcard.wildcard.rules.SafetyNetRule.registerEvents();
         com.xiaoming.hunterwildcard.wildcard.rules.HarvestRule.registerEvents();
+        com.xiaoming.hunterwildcard.wildcard.rules.ChainMiningRule.registerEvents();
         HunterWildcardCommand.register();
         LOGGER.info("Manhunt Wildcard loaded. Server commands registered.");
     }

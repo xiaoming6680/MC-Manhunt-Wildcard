@@ -51,6 +51,7 @@ def adaptSource = { String line ->
         .replace('hunterwildcard$knockback(double power,double xd,double zd,CallbackInfo ci)', 'hunterwildcard$knockback(double power,double xd,double zd,net.minecraft.world.damagesource.DamageSource knockbackSource,float knockbackDamage,boolean knockbackBlocked,CallbackInfo ci)')
         .replace('e.knockback(power, x, z);', 'e.knockback(power, x, z, e.damageSources().generic(), 1.0F);')
         .replace('team.setColor(color)', 'team.setColor(java.util.Optional.of(net.minecraft.world.scores.TeamColor.valueOf(color.name())))')
+        .replace('net.minecraft.advancements.criterion.InventoryChangeTrigger', 'net.minecraft.advancements.triggers.InventoryChangeTrigger')
 }
 def generatedMain = tasks.register('prepareVersionSources', Sync) {
     inputs.file 'build.gradle'

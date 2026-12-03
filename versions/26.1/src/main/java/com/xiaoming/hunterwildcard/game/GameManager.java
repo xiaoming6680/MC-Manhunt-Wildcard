@@ -857,6 +857,12 @@ public class GameManager {
     }
 
     public boolean handleDeathInventoryDrop(ServerPlayer player) {
+        // A duel fighter fights with the duel's kit; what the death keeps is the inventory they had before the duel.
+        List<ItemStack> duelStash = com.xiaoming.hunterwildcard.duel.DuelRule.takeStash(player);
+        if (duelStash != null) {
+            preservedDeathInventories.put(player.getUUID(), duelStash);
+            return true;
+        }
         // Dying inside the Backrooms, or losing a duel, never scatters a kit somewhere nobody can go back for.
         if (BackroomsDimension.isInBackrooms(player) || com.xiaoming.hunterwildcard.duel.DuelRule.isFighter(player)) {
             preserveDeathInventory(player);
