@@ -28,13 +28,14 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Players are paired up at random and each gets a one-shot portal a few blocks away. Stepping into yours drops
- * you next to your partner's portal, whoever that turns out to be; the whole pair vanishes once used.
- * An odd player out joins a random pair, making a three-way portal where the exit is picked at random.
- * New portals appear every minute for as long as the wildcard lasts.
+ * Players are paired up, a hunter with a runner where possible ({@link #pairAcross}), and each gets a one-shot portal
+ * a few blocks away. Stepping into yours drops you next to your partner's portal, whoever that turns out to be; the
+ * whole pair vanishes once used. Players left over once the sides run out are paired at random, and an odd player out
+ * joins a random pair, making a three-way portal where the exit is picked at random. New portals appear every
+ * {@link #RESPAWN_INTERVAL_TICKS} ticks (30 seconds) for as long as the wildcard lasts.
  */
 public class PortalRule implements WildcardRule {
-    private static final int RESPAWN_INTERVAL_TICKS = 20 * 60;
+    public static final int RESPAWN_INTERVAL_TICKS = 20 * 30;
     private static final int MIN_OFFSET = 4;
     private static final int MAX_OFFSET = 8;
     private static final double ENTER_RADIUS_SQUARED = 0.7 * 0.7;
@@ -173,14 +174,12 @@ public class PortalRule implements WildcardRule {
             if (players.size() < 2) {
                 continue;
             }
-            Collections.shuffle(players, random);
-            List<List<ServerPlayer>> buckets = new ArrayList<>();
-            for (int i = 0; i + 1 < players.size(); i += 2) {
-                buckets.add(new ArrayList<>(List.of(players.get(i), players.get(i + 1))));
+            List<ServerPlayer> hunters = new ArrayList<>();
+            List<ServerPlayer> others = new ArrayList<>();
+            for (ServerPlayer player : players) {
+                (context.getTeamManager().isHunter(player) ? hunters : others).add(player);
             }
-            if (players.size() % 2 == 1) {
-                buckets.get(random.nextInt(buckets.size())).add(players.get(players.size() - 1));
-            }
+            List<List<ServerPlayer>> buckets = pairAcross(hunters, others, random);
 
             for (List<ServerPlayer> bucket : buckets) {
                 List<Portal> portals = new ArrayList<>();
@@ -212,6 +211,31 @@ public class PortalRule implements WildcardRule {
                 }
             }
         }
+    }
+
+    /**
+     * Groups for one dimension: each of side {@code a} with one of side {@code b} while both have players left, then
+     * the rest of the larger side among themselves; an odd one out joins a random group. Needs at least two players.
+     */
+    public static <T> List<List<T>> pairAcross(List<T> a, List<T> b, Random random) {
+        List<T> first = new ArrayList<>(a);
+        List<T> second = new ArrayList<>(b);
+        Collections.shuffle(first, random);
+        Collections.shuffle(second, random);
+        List<List<T>> buckets = new ArrayList<>();
+        int crossed = Math.min(first.size(), second.size());
+        for (int i = 0; i < crossed; i++) {
+            buckets.add(new ArrayList<>(List.of(first.get(i), second.get(i))));
+        }
+        List<T> rest = new ArrayList<>(first.subList(crossed, first.size()));
+        rest.addAll(second.subList(crossed, second.size()));
+        for (int i = 0; i + 1 < rest.size(); i += 2) {
+            buckets.add(new ArrayList<>(List.of(rest.get(i), rest.get(i + 1))));
+        }
+        if (rest.size() % 2 == 1 && !buckets.isEmpty()) {
+            buckets.get(random.nextInt(buckets.size())).add(rest.get(rest.size() - 1));
+        }
+        return buckets;
     }
 
     private static Portal placePortalNear(ServerPlayer player, Random random) {

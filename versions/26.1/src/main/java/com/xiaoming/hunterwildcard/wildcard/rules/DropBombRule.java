@@ -33,7 +33,7 @@ import net.minecraft.world.level.Level;
  */
 public class DropBombRule implements WildcardRule {
     private static final int FUSE_TICKS = 40;
-    private static final float EXPLOSION_POWER = 1.6F;
+    public static final float EXPLOSION_POWER = 3.0F;
     private static final int WARNING_COOLDOWN_TICKS = 20;
     /** Blocks are never destroyed (source type NONE); only players and mobs are hurt or pushed. */
     private static final ExplosionDamageCalculator ITEM_SAFE_BEHAVIOR = new ExplosionDamageCalculator() {

@@ -109,6 +109,32 @@ public class GameManager {
                 roundLog.event(runningTicks / 20, "wildcard", "", HunterWildcardText.spec("console.event.wildcard", HunterWildcardText.wildcardNameKey(id)));
             }
         });
+        wildcardManager.drawSituationSource(this::drawSituation);
+    }
+
+    /**
+     * The match situation the weighted draw reads. Runners are behind while they hold fewer than half their starting
+     * lives or one of them died recently; hunters are behind while no runner died for a long time and every runner is
+     * far away, or while a runner is in the End.
+     */
+    public com.xiaoming.hunterwildcard.wildcard.DrawWeighting.Situation drawSituation(GameContext context) {
+        ModConfig cfg = context.getConfig();
+        List<ServerPlayer> runners = context.getActiveRunners();
+        double closest = com.xiaoming.hunterwildcard.wildcard.Reach.closestPair(context.getActiveHunters(), runners);
+        int quiet = respawnManager.ticksSinceRunnerDeath();
+        boolean runnersBehind = respawnManager.runnerLivesBelowHalf(context)
+                || respawnManager.runnerDiedWithin(ModConfig.ticksOf(cfg.drawRunnerRecentDeathSeconds));
+        boolean runnerInEnd = runners.stream().anyMatch(p -> p.level().dimension() == net.minecraft.world.level.Level.END);
+        boolean huntersBehind = runnerInEnd || quiet > ModConfig.ticksOf(cfg.drawHunterQuietSeconds) && closest > cfg.drawHunterFarBlocks;
+        return new com.xiaoming.hunterwildcard.wildcard.DrawWeighting.Situation(closest, runnersBehind, huntersBehind);
+    }
+
+    public RespawnManager getRespawnManager() {
+        return respawnManager;
+    }
+
+    public RoundLog getRoundLog() {
+        return roundLog;
     }
 
     private String lastWinner = "", lastReason = "";
@@ -836,6 +862,12 @@ public class GameManager {
     }
 
     public boolean handleDeathInventoryDrop(ServerPlayer player) {
+        // A duel fighter fights with the duel's kit; what the death keeps is the inventory they had before the duel.
+        List<ItemStack> duelStash = com.xiaoming.hunterwildcard.duel.DuelRule.takeStash(player);
+        if (duelStash != null) {
+            preservedDeathInventories.put(player.getUUID(), duelStash);
+            return true;
+        }
         // Dying inside the Backrooms, or losing a duel, never scatters a kit somewhere nobody can go back for.
         if (BackroomsDimension.isInBackrooms(player) || com.xiaoming.hunterwildcard.duel.DuelRule.isFighter(player)) {
             preserveDeathInventory(player);

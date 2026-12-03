@@ -14,6 +14,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 
 public class WeaponOverheatRule implements WildcardRule {
     private static final int WINDOW_TICKS = 60;
@@ -42,6 +43,10 @@ public class WeaponOverheatRule implements WildcardRule {
 
     @Override
     public void onPlayerAttack(GameContext context, ServerPlayer player, Entity target) {
+        // Only hits on players build heat; clearing mobs on the way is not part of the fight.
+        if (!(target instanceof Player)) {
+            return;
+        }
         UUID playerId = player.getUUID();
         Deque<Integer> recent = attackTicks.computeIfAbsent(playerId, ignored -> new ArrayDeque<>());
         recent.addLast(ticks);

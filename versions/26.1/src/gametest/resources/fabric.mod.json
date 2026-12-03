@@ -13,7 +13,9 @@
       "com.xiaoming.hunterwildcard.test.VisualEffectsClientGameTest",
       "com.xiaoming.hunterwildcard.test.ConsoleClientGameTest",
       "com.xiaoming.hunterwildcard.test.DuelClientGameTest",
-      "com.xiaoming.hunterwildcard.test.RuleDetailsClientGameTest"
+      "com.xiaoming.hunterwildcard.test.RuleDetailsClientGameTest",
+      "com.xiaoming.hunterwildcard.test.NewWildcardsClientGameTest",
+      "com.xiaoming.hunterwildcard.test.CardTuningClientGameTest"
     ]
   },
   "depends": {

@@ -47,6 +47,7 @@ public final class RulesDraft {
         FIELDS.put("runnerDrop", c -> c.runnerDeathNoDrops ? "KEEP" : "DROP");
         FIELDS.put("speedrunBoost", RulesDraft::speedrunBoost);
         FIELDS.put("shopOn", c -> c.shopEnabled);
+        FIELDS.put("adaptiveDraw", c -> c.adaptiveWildcardDraw);
     }
 
     /** Rules that only change between rounds (the server ignores them while a round runs). */
@@ -123,6 +124,7 @@ public final class RulesDraft {
                 to.blazeRodChanceEnabled = from.blazeRodChanceEnabled;
             }
             case "shopOn" -> to.shopEnabled = from.shopEnabled;
+            case "adaptiveDraw" -> to.adaptiveWildcardDraw = from.adaptiveWildcardDraw;
             default -> throw new IllegalArgumentException("Unknown rule " + key);
         }
     }

@@ -12,12 +12,12 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Eating anything grants Speed VI for ten seconds. A stronger Speed the player already has stays on top; a weaker
+ * Eating anything grants Speed X for fifteen seconds. A stronger Speed the player already has stays on top; a weaker
  * one is kept underneath by vanilla and comes back when the boost ends.
  */
 public class HungerChaseRule implements WildcardRule {
-    private static final int SPEED_TICKS = 200;
-    private static final int SPEED_AMPLIFIER = 5;
+    private static final int SPEED_TICKS = 300;
+    private static final int SPEED_AMPLIFIER = 9;
 
     @Override
     public void onPlayerAteFood(GameContext context, ServerPlayer player, ItemStack eatenStack) {

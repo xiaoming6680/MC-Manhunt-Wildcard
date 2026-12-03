@@ -42,6 +42,9 @@ public class WildcardManager {
     /** Told the id of every card that starts (after its draw animation), for the round log. */
     private java.util.function.Consumer<String> startListener = id -> {
     };
+    /** Reports the match situation for the weighted draw; the game manager installs the real one. */
+    private java.util.function.Function<GameContext, DrawWeighting.Situation> situationSource = context -> DrawWeighting.Situation.EVEN;
+    private DrawWeighting.Situation lastSituation = DrawWeighting.Situation.EVEN;
 
     public WildcardManager(BossBarManager bossBarManager, MessageManager messageManager) {
         this.bossBarManager = bossBarManager;
@@ -50,6 +53,15 @@ public class WildcardManager {
 
     public void onRuleStarted(java.util.function.Consumer<String> listener) {
         startListener = listener;
+    }
+
+    public void drawSituationSource(java.util.function.Function<GameContext, DrawWeighting.Situation> source) {
+        situationSource = source;
+    }
+
+    /** The situation the last draw was weighted by ({@link DrawWeighting.Situation#EVEN} when weighting was off). */
+    public DrawWeighting.Situation lastDrawSituation() {
+        return lastSituation;
     }
 
     public void reset() {
@@ -316,7 +328,12 @@ public class WildcardManager {
             return false;
         }
 
-        return startRule(context, pickWeighted(candidates, context.getRandom()));
+        boolean adaptive = context.getConfig().adaptiveWildcardDraw;
+        lastSituation = adaptive ? situationSource.apply(context) : DrawWeighting.Situation.EVEN;
+        if (adaptive) {
+            candidates = DrawWeighting.withoutMelee(candidates, WildcardRule::getName, lastSituation, context.getConfig());
+        }
+        return startRule(context, pickWeighted(candidates, context.getRandom(), lastSituation, context.getConfig()));
     }
 
     /** Big events weigh this much of an ordinary card. */
@@ -347,14 +364,13 @@ public class WildcardManager {
 
     /**
      * Rules drawn earlier this round weigh less (1 / (1 + times drawn)), so fresh ones surface first; big events weigh
-     * {@link #EVENT_WEIGHT} of that.
+     * {@link #EVENT_WEIGHT} of that; with the weighted draw on, the lean factor of {@link DrawWeighting} applies on top.
      */
-    private WildcardRule pickWeighted(List<WildcardRule> candidates, Random random) {
+    private WildcardRule pickWeighted(List<WildcardRule> candidates, Random random, DrawWeighting.Situation situation, ModConfig config) {
         double total = 0.0;
         double[] weights = new double[candidates.size()];
         for (int i = 0; i < candidates.size(); i++) {
-            WildcardCatalog.Card card = WildcardCatalog.get(candidates.get(i).getName());
-            weights[i] = (card != null && card.event() ? EVENT_WEIGHT : 1.0) / (1 + drawCounts.getOrDefault(candidates.get(i).getClass(), 0));
+            weights[i] = drawWeight(candidates.get(i), situation, config);
             total += weights[i];
         }
         double roll = random.nextDouble() * total;
@@ -365,6 +381,23 @@ public class WildcardManager {
             }
         }
         return candidates.get(candidates.size() - 1);
+    }
+
+    /** Weight of one candidate in the next draw; public for tests. */
+    public double drawWeight(WildcardRule rule, DrawWeighting.Situation situation, ModConfig config) {
+        WildcardCatalog.Card card = WildcardCatalog.get(rule.getName());
+        double weight = (card != null && card.event() ? EVENT_WEIGHT : 1.0) / (1 + drawCounts.getOrDefault(rule.getClass(), 0));
+        return card == null ? weight : weight * DrawWeighting.leanFactor(card.lean(), situation, config);
+    }
+
+    /** The registered rule with this id, or null; for tests. */
+    public WildcardRule registeredRule(String id) {
+        for (WildcardRule rule : registeredRules) {
+            if (rule.getName().equals(id)) {
+                return rule;
+            }
+        }
+        return null;
     }
 
     private static int rollInterval(GameContext context) {

@@ -25,6 +25,11 @@ import java.util.Map;
 public class ModConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final String FILE_NAME = "hunterwildcard.json";
+    /**
+     * Bumped whenever a default changes in a way saved files should follow; see {@link #followNewDefaults}. Files
+     * written before this field existed count as revision 1.
+     */
+    public static final int CONFIG_REVISION = 2;
 
     public int preparingSeconds = 60;
     public int endingSeconds = 10;
@@ -46,12 +51,12 @@ public class ModConfig {
      */
     public String wildcardPace = "STANDARD";
     public int actionBarIntervalSeconds = 1;
-    public int hunterRadarWarningDistance = 40;
+    public int hunterRadarWarningDistance = 64;
     public int supplyDropIntervalSeconds = 60;
     public int spaceShiftIntervalSeconds = 60;
-    public int blockDecaySeconds = 10;
-    public int pearlFrenzyMaxPearls = 4;
-    public int pearlFrenzyIntervalSeconds = 45;
+    public int blockDecaySeconds = 5;
+    public int pearlFrenzyMaxPearls = 8;
+    public int pearlFrenzyIntervalSeconds = 20;
     public int windChargeBrawlIntervalSeconds = 5;
     public int windChargeExplosionMultiplierPercent = 150;
     public int backroomsDurationSeconds = 180;
@@ -121,9 +126,70 @@ public class ModConfig {
     public int hunterRunnerKillTarget = 10;
     /** Points shop (B key); points are earned during a round and reset with it. */
     public boolean shopEnabled = true;
+    /** Weights the wildcard draw by distance and by which side is behind; off draws from the plain pool. */
+    public boolean adaptiveWildcardDraw = true;
+
+    // Newer wildcards and the draw weighting. Ranges and transport live in CardTuning.
+    /** Rubber band: hunter speed by distance to the nearest runner (Nether blocks count 8 times). */
+    public int rubberBandNearBlocks = 100;
+    public int rubberBandNearSpeedLevel = 3;
+    public int rubberBandMidBlocks = 300;
+    public int rubberBandMidSpeedLevel = 6;
+    /** Beyond this, or in another dimension. */
+    public int rubberBandFarBlocks = 800;
+    public int rubberBandFarSpeedLevel = 10;
+    /** A runner with a hunter this close gets the runner speed below. */
+    public int rubberBandRunnerDangerBlocks = 32;
+    public int rubberBandRunnerSpeedLevel = 5;
+    /** Airdrop: hunters farther than this from every runner receive a beacon each interval. */
+    public int airdropTriggerBlocks = 200;
+    public int airdropIntervalSeconds = 45;
+    public int airdropMinBlocks = 40;
+    public int airdropMaxBlocks = 70;
+    public int airdropDelaySeconds = 3;
+    /** Signpost: a runner lands within this many blocks of the next structure on the route. */
+    public int signpostRunnerRadius = 64;
+    public int signpostHunterMinBlocks = 100;
+    public int signpostHunterMaxBlocks = 150;
+    /** Route progress (signpost and deadline): blaze rods and ender pearls a runner needs before the stronghold. */
+    public int progressBlazeRods = 6;
+    public int progressEnderPearls = 12;
+    public int loanerGearSharpness = 3;
+    /** Safety net: a saved player is put back where they stood this many seconds earlier. */
+    public int safetyNetRewindSeconds = 5;
+    public int safetyNetResistanceSeconds = 5;
+    public int safetyNetResistanceLevel = 5;
+    public int underdogHealthPercent = 200;
+    public int underdogEffectLevel = 2;
+    public int deadlineDurationSeconds = 180;
+    public int deadlineBlazeRods = 2;
+    public int deadlineEnderPearls = 4;
+    public int deadlineDragonDamage = 50;
+    public int deadlineRewardLives = 1;
+    public int deadlineRewardSpeedSeconds = 30;
+    public int deadlineRewardSpeedLevel = 5;
+    public int deadlineGlowSeconds = 60;
+    public int harvestBlazeRodMin = 2;
+    public int harvestBlazeRodMax = 4;
+    public int harvestEnderPearls = 2;
+    public int harvestBarterPearlChancePercent = 50;
+    public int harvestBarterPearlMin = 4;
+    public int harvestBarterPearlMax = 8;
+    public int harvestOreMultiplier = 3;
+    /** Draw weighting: melee cards leave the pool while the nearest hunter and runner are farther apart than this. */
+    public int drawMeleeMaxBlocks = 300;
+    /** Runners count as behind for this long after one of them died. */
+    public int drawRunnerRecentDeathSeconds = 180;
+    /** Hunters count as behind when no runner died for this long and every runner is farther than the distance below. */
+    public int drawHunterQuietSeconds = 300;
+    public int drawHunterFarBlocks = 500;
+    /** Weight of a card leaning towards the side that is behind, and towards the side that is ahead, in percent. */
+    public int drawBehindWeightPercent = 300;
+    public int drawAheadWeightPercent = 25;
 
     /** Wildcard id (snake_case) -> enabled. Missing ids count as enabled. */
     public Map<String, Boolean> enabledWildcards = new LinkedHashMap<>();
+    public int configRevision = CONFIG_REVISION;
 
     public static ModConfig load() {
         Path path = getConfigPath();
@@ -166,7 +232,9 @@ public class ModConfig {
             }
             if (json != null) {
                 migrateLegacyWildcardToggles(json, config);
+                followNewDefaults(json, config);
             }
+            config.configRevision = CONFIG_REVISION;
             config.validate();
             config.save();
             return config;
@@ -175,6 +243,36 @@ public class ModConfig {
             ModConfig config = new ModConfig();
             config.save();
             return config;
+        }
+    }
+
+    /**
+     * A file from an older revision keeps every value its owner changed, but a value still at the old default moves to
+     * the new default (a saved file otherwise pins the old balance forever).
+     */
+    public static void followNewDefaults(JsonObject json, ModConfig config) {
+        int revision = 1;
+        if (json.has("configRevision")) {
+            try {
+                revision = json.get("configRevision").getAsInt();
+            } catch (RuntimeException malformed) {
+                HunterWildcardMod.LOGGER.warn("Ignoring malformed configRevision in hunterwildcard config.", malformed);
+            }
+        }
+        if (revision < 2) {
+            // Revision 2: wildcard balance pass (radar warning range, block decay, pearl frenzy).
+            if (config.hunterRadarWarningDistance == 40) {
+                config.hunterRadarWarningDistance = 64;
+            }
+            if (config.blockDecaySeconds == 10) {
+                config.blockDecaySeconds = 5;
+            }
+            if (config.pearlFrenzyMaxPearls == 4) {
+                config.pearlFrenzyMaxPearls = 8;
+            }
+            if (config.pearlFrenzyIntervalSeconds == 45) {
+                config.pearlFrenzyIntervalSeconds = 20;
+            }
         }
     }
 
@@ -285,6 +383,7 @@ public class ModConfig {
             runnerRespawnMode = RespawnMode.INFINITE.name();
         }
         hunterRunnerKillTarget = clampPositive(hunterRunnerKillTarget);
+        CardTuning.clamp(this);
     }
 
     public void copyFrom(ModConfig other) {
@@ -361,6 +460,8 @@ public class ModConfig {
         reachMode = other.reachMode;
         reachDistance = other.reachDistance;
         shopEnabled = other.shopEnabled;
+        adaptiveWildcardDraw = other.adaptiveWildcardDraw;
+        CardTuning.copy(other, this);
         validate();
     }
 
@@ -416,6 +517,8 @@ public class ModConfig {
         runnerTeamLossMode = other.runnerTeamLossMode;
         hunterRunnerKillTarget = other.hunterRunnerKillTarget;
         enabledWildcards = new LinkedHashMap<>(other.enabledWildcards);
+        adaptiveWildcardDraw = other.adaptiveWildcardDraw;
+        CardTuning.copy(other, this);
         validate();
     }
 
@@ -687,6 +790,11 @@ public class ModConfig {
 
         String trimmed = value.trim();
         return Identifier.tryParse(trimmed) == null ? fallback : trimmed;
+    }
+
+    /** Seconds to ticks for the newer cards' settings, which allow zero. */
+    public static int ticksOf(int seconds) {
+        return Math.max(0, seconds) * 20;
     }
 
     private static int secondsToTicks(int seconds) {

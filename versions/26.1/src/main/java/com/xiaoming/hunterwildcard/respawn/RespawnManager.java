@@ -65,16 +65,66 @@ public class RespawnManager {
     private int runnerKillCount;
     private int environmentDeaths;
     private int tickCounter;
+    /** Counter value when the round started and at the last runner death this round (-1: none yet). */
+    private int roundStartTick;
+    private int lastRunnerDeathTick = -1;
+    /** Lives the runners had together at the start; 0 when their lives are not limited. */
+    private long runnerLivesAtStart;
 
     public void start(GameContext context) {
         clear();
         for (ServerPlayer hunter : context.getHunters()) {
             remainingLives.put(hunter.getUUID(), initialLives(PlayerRole.HUNTER, context.getConfig()));
         }
+        int runnerLives = initialLives(PlayerRole.RUNNER, context.getConfig());
         for (ServerPlayer runner : context.getRunners()) {
-            remainingLives.put(runner.getUUID(), initialLives(PlayerRole.RUNNER, context.getConfig()));
+            remainingLives.put(runner.getUUID(), runnerLives);
         }
+        roundStartTick = tickCounter;
+        runnerLivesAtStart = runnerLives == Integer.MAX_VALUE ? 0L : (long) runnerLives * context.getRunners().size();
         refreshHunterProgress(context);
+    }
+
+    /** Ticks since the last runner death this round, or since the round started when no runner has died. */
+    public int ticksSinceRunnerDeath() {
+        return tickCounter - Math.max(roundStartTick, lastRunnerDeathTick);
+    }
+
+    /** True when a runner died this round no more than {@code ticks} ago. */
+    public boolean runnerDiedWithin(int ticks) {
+        return lastRunnerDeathTick >= 0 && tickCounter - lastRunnerDeathTick <= ticks;
+    }
+
+    /** True while the runners together hold fewer than half the lives they started with (limited lives only). */
+    public boolean runnerLivesBelowHalf(GameContext context) {
+        if (runnerLivesAtStart <= 0L) {
+            return false;
+        }
+        long left = 0L;
+        for (ServerPlayer runner : context.getRunners()) {
+            if (!outPlayers.contains(runner.getUUID())) {
+                int lives = remainingLives.getOrDefault(runner.getUUID(), 0);
+                left += lives == Integer.MAX_VALUE ? 0 : lives;
+            }
+        }
+        return left * 2 < runnerLivesAtStart;
+    }
+
+    /** True when a hunter hit this runner within the kill-credit window, so a death now would count for the hunter. */
+    public boolean hitByHunterRecently(ServerPlayer runner, ModConfig config) {
+        HunterHit hit = lastHunterHits.get(runner.getUUID());
+        return hit != null && tickCounter - hit.tick() <= config.getHunterHitCreditTicks();
+    }
+
+    /** Adds lives to a player who has limited lives and is not out; false when lives are unlimited or the player is out. */
+    public boolean grantLives(GameContext context, ServerPlayer player, int lives) {
+        Integer current = remainingLives.get(player.getUUID());
+        if (lives <= 0 || current == null || current == Integer.MAX_VALUE || outPlayers.contains(player.getUUID())) {
+            return false;
+        }
+        remainingLives.put(player.getUUID(), current + lives);
+        refreshHunterProgress(context);
+        return true;
     }
 
     /** Remembers the last hunter who damaged a runner so later deaths can still be credited. */
@@ -105,6 +155,7 @@ public class RespawnManager {
 
         KillCredit credit = KillCredit.NONE;
         if (role == PlayerRole.RUNNER) {
+            lastRunnerDeathTick = tickCounter;
             credit = registerRunnerDeath(config, creditedHunter);
         }
         Component deathPrefix = deathPrefix(player, role, creditedHunter, assisted, credit, config);
@@ -583,6 +634,9 @@ public class RespawnManager {
         pendingHunterDeaths = 0;
         runnerKillCount = 0;
         environmentDeaths = 0;
+        lastRunnerDeathTick = -1;
+        runnerLivesAtStart = 0L;
+        roundStartTick = tickCounter;
     }
 
     public void clear(GameContext context) {

@@ -26,6 +26,7 @@ public class HunterWildcardMod implements ModInitializer {
         BackroomsDimension.register();
         BackroomsSession.initialize();
         HunterWildcardPackets.registerPayloadTypes();
+        com.xiaoming.hunterwildcard.network.CardHintsPayload.registerType();
         HunterWildcardPackets.registerServerReceivers();
         com.xiaoming.hunterwildcard.wildcard.rules.PearlFrenzyRule.registerEvents();
         SupplyDropRule.registerEvents();
@@ -35,6 +36,11 @@ public class HunterWildcardMod implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(com.xiaoming.hunterwildcard.wildcard.rules.WorldTiltPhysics::tick);
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> com.xiaoming.hunterwildcard.wildcard.rules.WorldTiltPhysics.clear());
         GameManager.getInstance().registerEvents();
+        // After the game manager: the signpost blocks the vanilla eye only once the card has handled the use.
+        com.xiaoming.hunterwildcard.wildcard.rules.SignpostRule.registerEvents();
+        com.xiaoming.hunterwildcard.wildcard.rules.SafetyNetRule.registerEvents();
+        com.xiaoming.hunterwildcard.wildcard.rules.HarvestRule.registerEvents();
+        com.xiaoming.hunterwildcard.wildcard.rules.ChainMiningRule.registerEvents();
         HunterWildcardCommand.register();
         LOGGER.info("Manhunt Wildcard loaded. Server commands registered.");
     }

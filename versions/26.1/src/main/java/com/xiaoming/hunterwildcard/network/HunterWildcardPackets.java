@@ -2,6 +2,7 @@ package com.xiaoming.hunterwildcard.network;
 
 import com.xiaoming.hunterwildcard.HunterWildcardMod;
 import com.xiaoming.hunterwildcard.command.HunterWildcardCommand;
+import com.xiaoming.hunterwildcard.config.CardTuning;
 import com.xiaoming.hunterwildcard.config.ModConfig;
 import com.xiaoming.hunterwildcard.game.GameContext;
 import com.xiaoming.hunterwildcard.game.GameManager;
@@ -28,7 +29,7 @@ import java.util.UUID;
 
 public class HunterWildcardPackets {
     // Bump this whenever a payload layout changes incompatibly, even within a mod release.
-    public static final int PROTOCOL_VERSION = 4;
+    public static final int PROTOCOL_VERSION = 5;
 
     private static Identifier protocolId(String name) {
         return Identifier.fromNamespaceAndPath(HunterWildcardMod.MOD_ID, "v" + PROTOCOL_VERSION + "/" + name);
@@ -798,7 +799,9 @@ public class HunterWildcardPackets {
             String wildcardPace,
             String reachMode,
             int reachDistance,
-            boolean shopEnabled
+            boolean shopEnabled,
+            boolean adaptiveWildcardDraw,
+            Map<String, Integer> cardTuning
     ) {
         private static ConfigSnapshot fromBuf(RegistryFriendlyByteBuf buf) {
             return new ConfigSnapshot(
@@ -874,7 +877,9 @@ public class HunterWildcardPackets {
                     buf.readUtf(16),
                     buf.readUtf(16),
                     buf.readInt(),
-                    buf.readBoolean()
+                    buf.readBoolean(),
+                    buf.readBoolean(),
+                    readCardTuning(buf)
             );
         }
 
@@ -952,6 +957,8 @@ public class HunterWildcardPackets {
             buf.writeUtf(reachMode, 16);
             buf.writeInt(reachDistance);
             buf.writeBoolean(shopEnabled);
+            buf.writeBoolean(adaptiveWildcardDraw);
+            writeCardTuning(buf, cardTuning);
         }
 
         public static ConfigSnapshot from(ModConfig config) {
@@ -1028,7 +1035,9 @@ public class HunterWildcardPackets {
                     config.wildcardPace,
                     config.reachMode,
                     config.reachDistance,
-                    config.shopEnabled
+                    config.shopEnabled,
+                    config.adaptiveWildcardDraw,
+                    CardTuning.values(config)
             );
         }
 
@@ -1107,6 +1116,8 @@ public class HunterWildcardPackets {
             config.reachMode = reachMode;
             config.reachDistance = reachDistance;
             config.shopEnabled = shopEnabled;
+            config.adaptiveWildcardDraw = adaptiveWildcardDraw;
+            CardTuning.apply(config, cardTuning);
             config.validate();
             return config;
         }
@@ -1120,6 +1131,24 @@ public class HunterWildcardPackets {
             toggles.put(id, buf.readBoolean());
         }
         return toggles;
+    }
+
+    private static Map<String, Integer> readCardTuning(RegistryFriendlyByteBuf buf) {
+        int count = buf.readVarInt();
+        Map<String, Integer> values = new LinkedHashMap<>();
+        for (int i = 0; i < count; i++) {
+            String name = buf.readUtf(64);
+            values.put(name, buf.readInt());
+        }
+        return values;
+    }
+
+    private static void writeCardTuning(RegistryFriendlyByteBuf buf, Map<String, Integer> values) {
+        buf.writeVarInt(values.size());
+        for (Map.Entry<String, Integer> entry : values.entrySet()) {
+            buf.writeUtf(entry.getKey(), 64);
+            buf.writeInt(entry.getValue() == null ? 0 : entry.getValue());
+        }
     }
 
     private static void writeWildcardToggles(RegistryFriendlyByteBuf buf, Map<String, Boolean> toggles) {

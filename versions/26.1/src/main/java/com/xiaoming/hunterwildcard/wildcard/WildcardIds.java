@@ -33,12 +33,22 @@ public final class WildcardIds {
     public static final String CHAIN_MINING = "chain_mining";
     public static final String BLOCK_DECAY = "block_decay";
     public static final String BACKROOMS = "backrooms";
+    // Added after the first deck; listed last so the first deck keeps its order.
+    public static final String RUBBER_BAND = "rubber_band";
+    public static final String AIRDROP = "airdrop";
+    public static final String SIGNPOST = "signpost";
+    public static final String LOANER_GEAR = "loaner_gear";
+    public static final String SAFETY_NET = "safety_net";
+    public static final String UNDERDOG = "underdog";
+    public static final String DEADLINE = "deadline";
+    public static final String HARVEST = "harvest";
 
     public static final List<String> ALL = List.of(
             BLOOD_RAGE, WEAPON_OVERHEAT, STAY_AWAY, DUEL,
             FLASH, SHADOW_STEP, SPACE_SHIFT, PORTAL, PEARL_FRENZY, WIND_CHARGE_BRAWL, HUNGER_CHASE,
             STILL_GLOW, SNEAK_FREEZE, HUNTER_RADAR, WHO_ARE_YOU, TINY_PLAYERS, WORLD_TILT,
-            SUPPLY_DROP, DROP_BOMB, CHAIN_MINING, BLOCK_DECAY, BACKROOMS
+            SUPPLY_DROP, DROP_BOMB, CHAIN_MINING, BLOCK_DECAY, BACKROOMS,
+            RUBBER_BAND, AIRDROP, SIGNPOST, LOANER_GEAR, SAFETY_NET, UNDERDOG, DEADLINE, HARVEST
     );
 
     private WildcardIds() {

@@ -1,6 +1,7 @@
 package com.xiaoming.hunterwildcard.mixin;
 
 import com.xiaoming.hunterwildcard.game.GameManager;
+import com.xiaoming.hunterwildcard.wildcard.rules.HarvestRule;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -19,6 +20,12 @@ public class PiglinBarterMixin {
 
     @Inject(method = "getBarterResponseItems", at = @At("RETURN"), cancellable = true)
     private static void hunterwildcard$boostEnderPearls(Piglin piglin, CallbackInfoReturnable<List<ItemStack>> cir) {
+        // The harvest card's own roll comes first; when it gives nothing, the usual boost below still applies.
+        List<ItemStack> harvest = HarvestRule.barter(piglin.getRandom());
+        if (harvest != null) {
+            cir.setReturnValue(harvest);
+            return;
+        }
         float targetChance = GameManager.getInstance().getConfig().getPiglinPearlChance();
         if (targetChance <= VANILLA_PEARL_CHANCE) {
             return;
