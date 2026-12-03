@@ -37,7 +37,7 @@ public final class DuelClientGameTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext c) {
         for (String only : List.of("HW_WATER_INPUT_TEST_ONLY", "HW_NETWORK_TEST_ONLY", "HW_INVENTORY_TEST_ONLY",
-                "HW_SPECTATE_TEST_ONLY", "HW_UI_TEST_ONLY", "HW_VISUAL_TEST_ONLY", "HW_CONSOLE_TEST_ONLY")) {
+                "HW_SPECTATE_TEST_ONLY", "HW_UI_TEST_ONLY", "HW_VISUAL_TEST_ONLY", "HW_CONSOLE_TEST_ONLY", "HW_RULES_TEST_ONLY")) {
             if ("1".equals(System.getenv(only))) {
                 return;
             }
