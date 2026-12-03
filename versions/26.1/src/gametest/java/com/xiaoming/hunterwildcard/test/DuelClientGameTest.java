@@ -86,6 +86,12 @@ public final class DuelClientGameTest implements FabricClientGameTest {
             world.getServer().runOnServer(server -> {
                 check(WildcardIds.DUEL.equals(GameManager.getInstance().getWildcardManager().getActiveRuleName()), "The duel card is running");
                 check(Arena.isArenaLevel(player(server).level()) && Arena.isArenaLevel(hunter.get().level()), "Both fighters are in the arena");
+                // Hunter on the west pad, runner on the east pad (both used to be given side 0 and 1, and 0 is the centre).
+                var center = Arena.center(server);
+                check(flatDistance(hunter.get().position(), Arena.spawnSpot(center, -1)) < 1.0,
+                        "The hunter stands on the west pad: " + hunter.get().position() + " centre " + center);
+                check(flatDistance(player(server).position(), Arena.spawnSpot(center, 1)) < 1.0,
+                        "The runner stands on the east pad: " + player(server).position() + " centre " + center);
             });
             c.waitTicks(30);
             c.takeScreenshot("duel-countdown");
@@ -133,6 +139,10 @@ public final class DuelClientGameTest implements FabricClientGameTest {
 
     private static ServerPlayer player(MinecraftServer server) {
         return server.getPlayerList().getPlayer(clientId);
+    }
+
+    private static double flatDistance(Vec3 a, Vec3 b) {
+        return Math.hypot(a.x - b.x, a.z - b.z);
     }
 
     private static void check(boolean ok, String message) {

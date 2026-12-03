@@ -48,6 +48,9 @@ public class DuelRule implements WildcardRule {
     public static final int FIGHT_TICKS = 90 * 20;
     private static final int RETURN_DELAY_TICKS = 40;
     private static final double HOLD_SLACK = 0.6;
+    /** Arena sides by sign ({@link Arena#spawnSpot}): the hunter starts on the west pad, the runner on the east pad. */
+    private static final int HUNTER_SIDE = -1;
+    private static final int RUNNER_SIDE = 1;
 
     /** Where and how a player was before entering the arena. */
     public record Saved(ResourceKey<Level> dimension, Vec3 pos, float yaw, float pitch, GameType mode, float health, int food, float saturation) {
@@ -170,8 +173,8 @@ public class DuelRule implements WildcardRule {
         runnerId = runner.getUUID();
         hunterName = PlayerUtil.displayNameSpec(hunter);
         runnerName = PlayerUtil.displayNameSpec(runner);
-        enter(server, hunter, 0);
-        enter(server, runner, 1);
+        enter(server, hunter, HUNTER_SIDE);
+        enter(server, runner, RUNNER_SIDE);
         phase = Phase.COUNTDOWN;
         broadcast(server);
         GameManager.getInstance().getMessageManager().toParticipants(context,
@@ -227,10 +230,9 @@ public class DuelRule implements WildcardRule {
     /** During the countdown the fighters stay on their spots (they may look around). */
     private void holdOnSpots(MinecraftServer server) {
         BlockPos center = Arena.center(server);
-        int side = 0;
         for (UUID id : fighters.keySet()) {
             ServerPlayer p = server.getPlayerList().getPlayer(id);
-            Vec3 spot = Arena.spawnSpot(center, side++);
+            Vec3 spot = Arena.spawnSpot(center, id.equals(hunterId) ? HUNTER_SIDE : RUNNER_SIDE);
             if (p != null && Arena.isArenaLevel(p.level()) && p.position().distanceToSqr(spot) > HOLD_SLACK * HOLD_SLACK) {
                 p.teleportTo(Arena.level(server), spot.x, spot.y, spot.z, Set.of(), p.getYRot(), p.getXRot(), false);
                 p.setDeltaMovement(Vec3.ZERO);
