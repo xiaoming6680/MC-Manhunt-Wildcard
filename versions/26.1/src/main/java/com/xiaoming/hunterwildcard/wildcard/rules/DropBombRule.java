@@ -18,30 +18,43 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.ExplosionDamageCalculator;
 import net.minecraft.world.level.Level;
 
 /**
- * Anything a participant throws out of their inventory explodes two seconds later. The blast hurts and knocks
- * back but never breaks blocks or destroys dropped items, so the same item can be picked up and thrown again.
+ * Anything a participant throws out of their inventory explodes two seconds later (items pushed out of a full
+ * inventory are not thrown and stay harmless). The blast hurts and knocks back players and mobs only: it never breaks
+ * blocks and leaves dropped items, item frames, paintings, armor stands and vehicles alone, so the same item can be
+ * picked up and thrown again.
  */
 public class DropBombRule implements WildcardRule {
     private static final int FUSE_TICKS = 40;
     private static final float EXPLOSION_POWER = 1.6F;
     private static final int WARNING_COOLDOWN_TICKS = 20;
-    /** Blocks are never destroyed (source type NONE) and dropped items are never hit, so loot on the floor survives. */
+    /** Blocks are never destroyed (source type NONE); only players and mobs are hurt or pushed. */
     private static final ExplosionDamageCalculator ITEM_SAFE_BEHAVIOR = new ExplosionDamageCalculator() {
         @Override
         public boolean shouldDamageEntity(Explosion explosion, Entity entity) {
-            return !(entity instanceof ItemEntity) && super.shouldDamageEntity(explosion, entity);
+            return affected(entity) && super.shouldDamageEntity(explosion, entity);
+        }
+
+        @Override
+        public float getKnockbackMultiplier(Entity entity) {
+            return affected(entity) ? super.getKnockbackMultiplier(entity) : 0.0F;
         }
     };
 
     private static final Set<UUID> ARMED_ITEMS = new HashSet<>();
 
     private final List<ArmedItem> armed = new ArrayList<>();
+
+    private static boolean affected(Entity entity) {
+        return entity instanceof LivingEntity && !(entity instanceof ArmorStand);
+    }
 
     /** Checked by {@code ItemEntityMergeMixin} so fused items are never merged away before they go off. */
     public static boolean isArmed(ItemEntity item) {

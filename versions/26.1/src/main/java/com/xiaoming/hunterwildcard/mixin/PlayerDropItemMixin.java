@@ -34,8 +34,10 @@ public class PlayerDropItemMixin {
     private void hunterwildcard$afterDrop(ItemStack stack, boolean throwRandomly, boolean retainOwnership, CallbackInfoReturnable<ItemEntity> cir) {
         ItemEntity item = cir.getReturnValue();
         ServerPlayer player = (ServerPlayer) (Object) this;
-        // Death drops also pass through here; only living players count as "throwing" something.
-        if (item != null && player.isAlive()) {
+        // Only deliberate throws count, and those keep ownership: the Q key and dropping from an inventory screen.
+        // Overflow (a crafting grid or anvil closed with a full inventory, /give, shop purchases) does not, and
+        // death drops come from a dead player.
+        if (item != null && player.isAlive() && retainOwnership) {
             GameManager.getInstance().handleItemDropped(player, item);
         }
     }
