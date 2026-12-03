@@ -293,9 +293,18 @@ final class ResultPage {
         Ui.plate(g, mx - 13, y + 36, 26, 10, Ui.LIME, 1);
         Ui.textCentered(g, font, Ui.fit(font, ConsoleScreen.tr("console.result.mvp"), 24), mx, y + 37, Ui.INK, false);
         Ui.textCentered(g, font, Ui.fit(font, best.name(), MVP_W - 6), mx, y + 50, inv ? Ui.INK : Ui.PAPER, !inv);
-        String stats = points ? ConsoleScreen.tr("console.result.mvp_stats", best.kills(), best.points())
-                : ConsoleScreen.tr("console.result.mvp_kills", best.kills());
-        Ui.textCentered(g, font, Ui.fit(font, stats, MVP_W - 4), mx, y + 62, Ui.MUTED, false);
+        // One stat per line, label left and value right: on one line the points were cut off with an ellipsis.
+        stat(g, font, ConsoleScreen.tr("console.result.col.kills"), String.valueOf(best.kills()), x0, y + 62, Ui.PAPER);
+        if (points) {
+            stat(g, font, ConsoleScreen.tr("console.result.col.points"), String.valueOf(best.points()), x0, y + 73, Ui.LIME);
+        }
+    }
+
+    private static void stat(GuiGraphicsExtractor g, Font font, String label, String value, int x0, int y, int color) {
+        int left = x0 + 8;
+        int right = x0 + MVP_W - 6;
+        Ui.text(g, font, Ui.fit(font, label, right - left - font.width(value) - 4), left, y, Ui.MUTED, false);
+        Ui.textRight(g, font, value, right, y, color, false);
     }
 
     /** One row per player, one every two frames; kill bars grow fast then slow. */

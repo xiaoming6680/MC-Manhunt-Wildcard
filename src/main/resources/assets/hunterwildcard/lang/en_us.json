@@ -928,8 +928,6 @@
   "hunterwildcard.console.result.legend.out": "Out",
   "hunterwildcard.console.result.event_tip": "%s  %s",
   "hunterwildcard.console.result.mvp": "MVP",
-  "hunterwildcard.console.result.mvp_stats": "%s K  %s pts",
-  "hunterwildcard.console.result.mvp_kills": "%s kills",
   "hunterwildcard.console.result.col.player": "Player",
   "hunterwildcard.console.result.col.kills": "Kills",
   "hunterwildcard.console.result.col.deaths": "Deaths",

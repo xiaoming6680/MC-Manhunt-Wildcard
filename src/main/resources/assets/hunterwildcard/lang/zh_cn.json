@@ -928,8 +928,6 @@
   "hunterwildcard.console.result.legend.out": "出局",
   "hunterwildcard.console.result.event_tip": "%s　%s",
   "hunterwildcard.console.result.mvp": "最佳",
-  "hunterwildcard.console.result.mvp_stats": "击杀 %s　积分 %s",
-  "hunterwildcard.console.result.mvp_kills": "击杀 %s",
   "hunterwildcard.console.result.col.player": "玩家",
   "hunterwildcard.console.result.col.kills": "击杀",
   "hunterwildcard.console.result.col.deaths": "死亡",
