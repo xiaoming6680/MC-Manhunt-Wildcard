@@ -36,6 +36,8 @@ public final class SupplyDropsClient {
     private static final int PAPER = 0xFFEDEBE4;
     private static final int MUTED = 0xFF9A98A2;
     private static final int HEIGHT = 1024;
+    /** Side of the direction socket at the card's left. */
+    private static final int SOCKET = 26;
     private static final double FAR = 160.0;
     private static final String[] ARROWS = {"↑", "↗", "→", "↘", "↓", "↙", "←", "↖"};
     private static String dimension = "";
@@ -123,11 +125,21 @@ public final class SupplyDropsClient {
             return;
         }
         Font font = mc.font;
-        int w = 132;
+        String title = I18n.get(HunterWildcardText.key("hud.supply_drop.title"));
+        int distance = (int) Math.round(Math.sqrt(best));
+        String where = I18n.get(HunterWildcardText.key("hud.supply_drop.distance"), distance);
+        String state = switch (nearest.phase()) {
+            case 0 -> I18n.get(HunterWildcardText.key("hud.supply_drop.eta"), nearest.etaSeconds());
+            case 1 -> I18n.get(HunterWildcardText.key("hud.supply_drop.falling"));
+            default -> I18n.get(HunterWildcardText.key("hud.supply_drop.landed"));
+        };
+        // Wide enough for the texts beside the socket, within a limit; longer ones are shortened.
+        int need = Math.max(font.width(title) + 8 + font.width(where), font.width(state));
+        int w = Math.max(132, Math.min(172, SOCKET + 7 + need + 6));
         int x = g.guiWidth() - w - 6;
         int y = cardTop(g.guiHeight());
         int items = nearest.highlights().size();
-        int h = 34 + (items > 0 ? 20 : 10) + (drops.size() > 1 ? 10 : 0);
+        int h = 36 + (items > 0 ? 28 : 10) + (drops.size() > 1 ? 10 : 0);
         // Same panel and entrance as the other HUD cards: slides in from the right fast-then-slow, inverted for its
         // first frame, whenever another drop becomes the nearest.
         if (!nearest.pos().equals(cardPos)) {
@@ -136,23 +148,22 @@ public final class SupplyDropsClient {
         }
         long dt = Ui.now() - cardAt;
         x += Math.round(40 * (1 - Ui.remain(dt)));
-        Ui.plate(g, x, y, w, h, Ui.first(dt) ? Ui.PAPER : INK, 3);
-        Ui.fill(g, x, y + 3, x + 2, y + h - 3, GOLD);
+        boolean inv = Ui.first(dt);
+        // A crate label: the card hangs from a gold band with hazard stripes, the direction sits in a gold-framed socket.
+        Ui.plate(g, x, y, w, h, inv ? Ui.PAPER : INK, 3);
+        Ui.fill(g, x, y, x + w - 3, y + 2, GOLD);
+        Ui.stripes(g, x + 1, y + 3, SOCKET, SOCKET, Ui.alpha(GOLD, 0.18F), 0);
+        Ui.frame(g, x + 1, y + 3, SOCKET, SOCKET, GOLD);
+        String arrow = arrow(mc, nearest.pos());
+        Ui.big(g, font, arrow, x + 1 + SOCKET / 2.0F - font.width(arrow), y + 3 + SOCKET / 2.0F - 8, 2,
+                inv ? Ui.INK : GOLD, false);
 
-        String title = I18n.get(HunterWildcardText.key("hud.supply_drop.title"));
-        g.text(font, title, x + 7, y + 5, GOLD, true);
-        int distance = (int) Math.round(Math.sqrt(best));
-        String where = arrow(mc, nearest.pos()) + " " + I18n.get(HunterWildcardText.key("hud.supply_drop.distance"), distance);
-        g.text(font, where, x + w - 6 - font.width(where), y + 5, PAPER, false);
+        int tx = x + SOCKET + 7;
+        g.text(font, Ui.fit(font, title, x + w - 6 - 8 - font.width(where) - tx), tx, y + 6, GOLD, true);
+        g.text(font, where, x + w - 6 - font.width(where), y + 6, PAPER, false);
+        g.text(font, Ui.fit(font, state, x + w - 6 - tx), tx, y + 18, MUTED, false);
 
-        String state = switch (nearest.phase()) {
-            case 0 -> I18n.get(HunterWildcardText.key("hud.supply_drop.eta"), nearest.etaSeconds());
-            case 1 -> I18n.get(HunterWildcardText.key("hud.supply_drop.falling"));
-            default -> I18n.get(HunterWildcardText.key("hud.supply_drop.landed"));
-        };
-        g.text(font, state, x + 7, y + 17, MUTED, false);
-
-        int iy = y + 30;
+        int iy = y + 32;
         if (items == 0) {
             g.text(font, I18n.get(HunterWildcardText.key("hud.supply_drop.no_highlights")), x + 7, iy, MUTED, false);
             iy += 10;

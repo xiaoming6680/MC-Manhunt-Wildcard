@@ -41,7 +41,8 @@
     "client.TiltLookMixin",
     "client.TiltEscapeMixin",
     "client.TiltOverlayMixin",
-    "client.TiltModelMixin"
+    "client.TiltModelMixin",
+    "client.ScreenFxMixin"
   ],
   "injectors": {
     "defaultRequire": 1

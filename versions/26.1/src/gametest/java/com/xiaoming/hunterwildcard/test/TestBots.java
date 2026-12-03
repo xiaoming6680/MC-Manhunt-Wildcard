@@ -10,6 +10,7 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerPlayer;
@@ -41,6 +42,16 @@ final class TestBots {
         server.overworld().addNewPlayer(bot);
         GameManager.getInstance().getTeamManager().join(bot, role);
         return bot;
+    }
+
+    /**
+     * Tells the server the bot has loaded the world and arrived in its dimension, as a real client does after joining,
+     * respawning or a teleport to another dimension. Until then the game keeps a player invulnerable, and a bot never
+     * answers, so it would stay that way.
+     */
+    static void loaded(ServerPlayer bot) {
+        bot.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
+        bot.hasChangedDimension();
     }
 
     static void remove(MinecraftServer server, ServerPlayer bot) {

@@ -122,8 +122,9 @@ public final class DuelHud {
             String fa = Ui.fit(font, hunter, sw - 20);
             String fb = Ui.fit(font, runner, sw - 20);
             int k = Math.min(Ui.scaleToFit(font, fa, 2, sw - 20), Ui.scaleToFit(font, fb, 2, sw - 20));
-            Ui.big(g, font, fa, ax + sw - 6 - font.width(fa) * k, bandY - 4 * k + 1, k, Ui.INK, false);
-            Ui.big(g, font, fb, bx + 14, bandY - 4 * k + 1, k, Ui.INK, false);
+            int ty = bandY - 4 * k + 1;
+            Ui.big(g, font, fa, Ui.slabRightX(font, fa, ax, bandY - sh / 2, sw, sh, ty, k, 10), ty, k, Ui.INK, false);
+            Ui.big(g, font, fb, Ui.slabLeftX(bx, bandY - sh / 2, sh, ty, k, 10), ty, k, Ui.INK, false);
         }
         long vt = dt - 260;
         if (vt < 0) {
@@ -206,9 +207,9 @@ public final class DuelHud {
         long left = Math.max(0, phaseEndsAt - f.now);
         String mid = phase == 3 ? HudLayout.tr("hud2.duel.over") : HudLayout.clock(left);
         Ui.textCentered(g, font, Ui.fit(font, mid, 30), rx + half + 18, y + 2, phase == 3 ? Ui.LIME : Ui.PAPER, false);
-        Ui.text(g, font, Ui.fit(font, hunter, half - 12), rx + 8, y + 2, Ui.INK, false);
+        Ui.text(g, font, Ui.fit(font, hunter, half - 12), Ui.slabLeftX(rx, y, 12, y + 2, 1, 6), y + 2, Ui.INK, false);
         String nb = Ui.fit(font, runner, half - 12);
-        Ui.text(g, font, nb, rx + rw - 6 - font.width(nb), y + 2, Ui.INK, false);
+        Ui.text(g, font, nb, Ui.slabRightX(font, nb, rx + rw - half, y, half, 12, y + 2, 1, 6), y + 2, Ui.INK, false);
         if (phase == 2) {
             Ui.fill(g, rx, y + 13, rx + Math.round(rw * Math.min(1.0F, left / (fightTicks * 50.0F))), y + 14, Ui.alpha(Ui.PAPER, 0.5F));
         } else {

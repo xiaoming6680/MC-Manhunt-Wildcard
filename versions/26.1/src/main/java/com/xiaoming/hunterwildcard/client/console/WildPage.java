@@ -21,7 +21,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  * segment as long as its card count, with a pointer above it for the overall tilt and the middle mark for balance),
  * the deck count and a verdict beside it; below, category tabs with enabled/total counts and a grid of upright cards
  * with a lean ribbon. Big events have a lime frame and a diamond; cards outside the deck lie face down. Hovering a
- * card lifts it and shows the enlarged card (the in-game reveal style) fixed in the other half of the grid; clicking
+ * card lifts it and shows the enlarged card (the in-game reveal style) right beside it, joined by a short bar; clicking
  * a card puts it into or takes it out of the draft deck (operators only). Clicking a bar segment shows only that lean.
  *
  * <p>Motion, ported from the prototype ({@code ui-prototype/index.html}, {@code pageWild}): entering the page deals
@@ -145,7 +145,7 @@ final class WildPage {
         grid(g, x0, y, cw, deck);
         launchTokens(now);
         c.drawFx(g);
-        preview(g, x0, x0 + cw, y + 2);
+        preview(g);
         c.draftBar(g);
     }
 
@@ -613,10 +613,12 @@ final class WildPage {
     // ---------------------------------------------------------------- enlarged card
 
     /**
-     * The hovered card enlarged in the in-game reveal style, fixed in the half of the grid away from the mouse.
-     * It slides in and pops once when it appears; moving to another card replaces it in place with one inverted frame.
+     * The hovered card enlarged in the in-game reveal style, right beside it: on its right where the screen has room,
+     * otherwise on its left, top edge level with the card and kept on screen. A short bar joins it to the card's
+     * middle. It slides out from the card and pops once when it appears, growing from the joined edge; moving to
+     * another card puts it beside the new one with one inverted frame.
      */
-    private void preview(GuiGraphicsExtractor g, int gx0, int gx1, int gy) {
+    private void preview(GuiGraphicsExtractor g) {
         Hover h = hover;
         if (h == null) {
             previewId = null;
@@ -635,21 +637,38 @@ final class WildPage {
             previewSwap = now;
         }
         int pw = PREVIEW_W;
-        List<String> lines = Ui.wrap(font, tr("console.card." + id + ".desc"), pw - 16, 5);
+        // The whole description: the longest one (the duel, in English) takes ten lines.
+        List<String> lines = Ui.wrap(font, tr("console.card." + id + ".desc"), pw - 16, 11);
         List<String> note = card.event() ? Ui.wrap(font, tr("console.wild.event_note"), pw - 16, 3) : List.of();
         int ph = 42 + 8 + lines.size() * 10 + (note.isEmpty() ? 0 : 4 + note.size() * 10) + 14;
-        boolean leftHalf = h.x() + h.w() / 2.0F < (gx0 + gx1) / 2.0F;
-        int slide = Ui.reduce() ? 0 : Math.round(8 * (1 - Ui.remain(now - previewIn, 0.6)));
-        int px = leftHalf ? gx1 - pw + slide : gx0 - slide;
-        int py = Math.max(4, Math.min(c.gh() - ph - 4, gy));
+        int gap = 6;
+        int roomRight = c.gw() - 4 - (h.x() + h.w() + gap);
+        int roomLeft = h.x() - gap - 4;
+        boolean right = roomRight >= pw || roomRight >= roomLeft;
+        int px = right ? h.x() + h.w() + gap : h.x() - gap - pw;
+        px = Math.max(4, Math.min(c.gw() - 4 - pw, px));
+        int py = Math.max(4, Math.min(c.gh() - ph - 4, h.y() - 2));
+        // Starts 8 pixels in toward the card and settles at its place (remain is the part already done).
+        int slide = Math.round(8 * (1 - Ui.remain(now - previewIn, 0.6)));
+        int dx = right ? -slide : slide;
         float k = Ui.pop(now - previewIn, PREVIEW_POP);
         boolean inv = Ui.first(now - previewSwap);
+        int headColor = inv ? Ui.PAPER : on ? Ui.LIME : Ui.MUTED;
+        // The joining bar, from the card's edge to the enlarged card, level with the card's icon.
+        int jy = Math.max(py + 6, Math.min(py + ph - 8, h.y() + 16));
+        int jx0 = right ? h.x() + h.w() : px + pw + dx;
+        int jx1 = right ? px + dx : h.x();
+        if (jx1 > jx0) {
+            Ui.fill(g, jx0, jy, jx1, jy + 2, headColor);
+        }
+        float ax = right ? px + dx : px + dx + pw;
         g.pose().pushMatrix();
-        g.pose().translate(px + pw / 2.0F, py);
+        g.pose().translate(ax, jy);
         g.pose().scale(k, k);
-        g.pose().translate(-pw / 2.0F, 0);
-        previewHead(g, card, pw, inv ? Ui.PAPER : on ? Ui.LIME : Ui.MUTED);
-        Ui.plate(g, 0, 42, pw, ph - 42, Ui.alpha(Ui.INK, 0.96F), 3);
+        g.pose().translate(right ? 0 : -pw, py - jy);
+        // Solid and reaching under the head's cut corner: it lies over the neighbouring cards.
+        Ui.plate(g, 0, 34, pw, ph - 34, Ui.INK, 3);
+        previewHead(g, card, pw, headColor);
         Ui.fill(g, 0, 45, 2, ph - 3, LEAN_COLORS[leanIndex(card.lean())]);
         int ly = 48;
         for (String line : lines) {

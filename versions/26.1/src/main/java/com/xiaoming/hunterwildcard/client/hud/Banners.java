@@ -19,10 +19,11 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  * seconds and closes in three one-frame height steps. In the last five seconds of preparation it returns with a
  * countdown box: each digit lands large and drops back in two-frame steps with one inverted frame, the last one in
  * magenta, ticking. When the round starts running "追猎开始" slams onto the band, large then smaller in two-frame
- * steps, with one inverted frame of the band.</li>
+ * steps, with one inverted frame of the band; in its last four frames the band folds shut onto its centre line.</li>
  * <li>Result: when the round ends with a winner, a slab in the winning team's colour opens from the centre
  * fast-then-slow (two inverted frames), the title appears on it, then the reason, and after 2.4 s the key to open
- * the round report, lime for one frame. It stays until the round leaves the ending phase.</li>
+ * the round report, lime for one frame. It stays until the round leaves the ending phase, then folds shut onto its
+ * centre line in four one-frame steps.</li>
  * </ul>
  */
 final class Banners {
@@ -40,6 +41,7 @@ final class Banners {
     private static int lastDigit = -1;
     private static boolean result;
     private static long resultAt;
+    private static long resultOutAt = -100_000L;
     private static boolean runnersWon;
     private static String reason = "";
 
@@ -79,6 +81,9 @@ final class Banners {
     }
 
     static void clearResult() {
+        if (result) {
+            resultOutAt = Ui.now();
+        }
         result = false;
     }
 
@@ -195,8 +200,9 @@ final class Banners {
             String fa = Ui.fit(font, hunters, sw - 20);
             String fb = Ui.fit(font, runners, sw - 20);
             int k = Math.min(Ui.scaleToFit(font, fa, 2, sw - 20), Ui.scaleToFit(font, fb, 2, sw - 20));
-            Ui.big(g, font, fa, ax + sw - 6 - font.width(fa) * k, bandY - 4 * k + 1, k, Ui.INK, false);
-            Ui.big(g, font, fb, bx + 14, bandY - 4 * k + 1, k, Ui.INK, false);
+            int ty = bandY - 4 * k + 1;
+            Ui.big(g, font, fa, Ui.slabRightX(font, fa, ax, bandY - sh / 2, sw, sh, ty, k, 10), ty, k, Ui.INK, false);
+            Ui.big(g, font, fb, Ui.slabLeftX(bx, bandY - sh / 2, sh, ty, k, 10), ty, k, Ui.INK, false);
         }
     }
 
@@ -255,30 +261,58 @@ final class Banners {
     private static void slamText(HudFrame f, long ft) {
         GuiGraphicsExtractor g = f.g;
         int bandY = Math.round(f.gh * 0.28F);
+        long fold = ft - (SLAM_MS - (long) (4 * Ui.FRAME_MS));
+        float sy = fold < 0 ? 1.0F : Ui.steps(fold, 1, 0.6F, 0.3F, 0.1F, 0.0F);
+        if (sy <= 0) {
+            return;
+        }
+        g.pose().pushMatrix();
+        g.pose().translate(0.0F, bandY);
+        g.pose().scale(1.0F, sy);
+        g.pose().translate(0.0F, -bandY);
         boolean mark = Ui.first(ft);
         Ui.fill(g, 0, bandY - 16, f.gw, bandY + 16, mark ? Ui.PAPER : Ui.alpha(Ui.INK, 0.6F));
         float k = Ui.steps(ft, 2, 4.0F, 3.4F, 3.0F);
         String s = HudLayout.tr("hud2.vs.slam");
         Ui.big(g, f.font, s, f.gw / 2.0F - f.font.width(s) * k / 2, bandY - 4 * k, k, mark ? Ui.INK : Ui.LIME, !mark);
+        g.pose().popMatrix();
     }
 
     // ---------------------------------------------------------------- result
 
     static void renderResult(HudFrame f) {
+        float sy = 1.0F;
         if (!result) {
-            return;
+            long ot = f.now - resultOutAt;
+            sy = Ui.reduce() || ot < 0 ? 0.0F : Ui.steps(ot, 1, 0.6F, 0.3F, 0.1F, 0.0F);
+            if (sy <= 0) {
+                return;
+            }
         }
+        GuiGraphicsExtractor g = f.g;
+        int y = Math.round(f.gh * 0.3F);
+        int mid = y + 10;
+        g.pose().pushMatrix();
+        g.pose().translate(0.0F, mid);
+        g.pose().scale(1.0F, sy);
+        g.pose().translate(0.0F, -mid);
+        resultBand(f, y);
+        g.pose().popMatrix();
+    }
+
+    private static void resultBand(HudFrame f, int y) {
         GuiGraphicsExtractor g = f.g;
         Font font = f.font;
         long dt = f.now - resultAt;
-        int y = Math.round(f.gh * 0.3F);
         int k = 3;
         String title = HudLayout.tr(runnersWon ? "console.result.runners_win" : "console.result.hunters_win");
         Ui.fill(g, 0, y - 22, f.gw, y + 42, Ui.alpha(Ui.INK, 0.6F));
-        int bw = Math.round(Math.min(f.gw - 20, font.width(title) * k + 80) * Ui.remain(dt, 0.7));
+        int fullW = Math.min(f.gw - 20, font.width(title) * k + 80);
+        int bw = Math.round(fullW * Ui.remain(dt, 0.7));
         Ui.slab(g, Math.round(f.gw / 2.0F - bw / 2.0F), y - 14, bw, 28, Ui.first(dt, 2) ? Ui.PAPER : runnersWon ? Ui.RUN : Ui.HUNT);
         if (dt > 150) {
-            Ui.big(g, font, title, f.gw / 2.0F - font.width(title) * k / 2.0F, y - 12, k, Ui.INK, false);
+            int sx = Math.round(f.gw / 2.0F - fullW / 2.0F);
+            Ui.big(g, font, title, Ui.slabCenterX(font, title, sx, y - 14, fullW, 28, y - 12, k), y - 12, k, Ui.INK, false);
         }
         if (dt > 420 && !reason.isBlank()) {
             Ui.textCentered(g, font, Ui.fit(font, reason, f.gw - 20), f.gw / 2, y + 20, Ui.PAPER, true);

@@ -301,6 +301,14 @@ public class HunterWildcardPackets {
 
     /** Feedback style of the "Space Shift" swap: the client plays the swap transition instead of a feed card. */
     public static final String SWAP_STYLE = "swap";
+    /** Feedback style of the kill flash: sent only to the killer, whose client flashes the screen instead of a card. */
+    public static final String KILL_FLASH_STYLE = "kill_flash";
+
+    public static void sendKillFlash(ServerPlayer killer) {
+        if (ServerPlayNetworking.canSend(killer, S2C_HUD_FEEDBACK)) {
+            ServerPlayNetworking.send(killer, new HudFeedbackPayload("", "", "", KILL_FLASH_STYLE));
+        }
+    }
 
     public static void sendHudFeedback(GameContext context, String title, String line1, String line2, String style) {
         sendHudFeedback(context.getServer(), title, line1, line2, style);

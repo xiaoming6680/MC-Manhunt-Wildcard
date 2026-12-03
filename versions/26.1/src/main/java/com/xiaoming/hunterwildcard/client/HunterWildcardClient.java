@@ -22,6 +22,7 @@ public class HunterWildcardClient implements ClientModInitializer {
                     HunterWildcardPackets.C2S_REQUEST_CONFIG.id())) {
                 handler.getConnection().disconnect(HunterWildcardPackets.incompatibleProtocolMessage());
             }
+            com.xiaoming.hunterwildcard.client.hud.ScreenFx.warm(client);
         });
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(c -> com.xiaoming.hunterwildcard.client.ui.ConfigDraft.tick());
         GameHud.register();
@@ -76,6 +77,8 @@ public class HunterWildcardClient implements ClientModInitializer {
                 context.client().execute(() -> {
                     if (HunterWildcardPackets.SWAP_STYLE.equals(payload.style())) {
                         com.xiaoming.hunterwildcard.client.hud.SwapCross.start();
+                    } else if (HunterWildcardPackets.KILL_FLASH_STYLE.equals(payload.style())) {
+                        com.xiaoming.hunterwildcard.client.hud.KillFlash.start();
                     } else {
                         CombatFeed.notice(payload.title(), payload.line1(), payload.line2(), payload.style());
                     }

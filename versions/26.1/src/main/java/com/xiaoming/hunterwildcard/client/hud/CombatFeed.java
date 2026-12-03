@@ -14,13 +14,16 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  * The right-hand column of the HUD under the key panel: the kill feed and the points toasts.
  *
  * <ul>
- * <li>Feed (up to four cards, newest at the bottom): a kill reads "attacker › victim" in team colours with one muted
- * line under it (lives left, out, kill-target progress); other notices (respawn, objective update) show their title
- * and text, a repeated notice counts up instead of stacking. A card slides in 40 px from the right fast-then-slow
- * with its first frame inverted, stays for the feedback-hold preference, then leaves to the right in four one-frame
- * steps. It moves under the rail when it would overlap it and stops above the supply-drop card.</li>
- * <li>Points toasts (when the server reports a gain with a reason): a large lime "+N" and the reason, in and out like
- * a feed card, 2.7 s each.</li>
+ * <li>Feed (up to four cards, newest at the bottom; cut at the top-left and bottom-right, mirrored from the left-hand
+ * cards): a kill is a ticket, the attacker's name on a slab of their team colour, a chevron and the victim's name in
+ * theirs, struck through a few frames after the card lands, with one muted line under it (lives left, out,
+ * kill-target progress); other notices (respawn, objective update) start with a square in their colour and show
+ * their title and text, a repeated notice counts up instead of stacking. A card slides in 40 px from the right
+ * fast-then-slow with its first frame inverted, stays for the feedback-hold preference, then leaves to the right in
+ * four one-frame steps. It moves under the rail when it would overlap it and stops above the supply-drop card.</li>
+ * <li>Points toasts (when the server reports a gain with a reason): a lime stub with a large "+N" that pops in at its
+ * largest, inverted for its first frame, joined to a dark strip with the reason; in and out like a feed card, 2.7 s
+ * each.</li>
  * </ul>
  *
  * <p>Victory notices are not cards: they raise the result banner ({@link Banners}).</p>
@@ -29,6 +32,7 @@ public final class CombatFeed {
     private static final int SHOWN = 4;
     private static final int KEPT = 16;
     private static final int CARD_H = 23;
+    private static final int TOAST_H = 22;
     private static final long TOAST_MS = 2700L;
     private static final long TOAST_OUT_MS = 2500L;
     private static final List<Entry> ENTRIES = new ArrayList<>();
@@ -185,11 +189,22 @@ public final class CombatFeed {
         return e.count > 1 ? HudLayout.tr("hud2.feed.repeat", e.a, e.count) : e.a;
     }
 
+    /** Room the attacker's slab adds around the name: padding and the slant. */
+    private static final int SLAB_PAD = 15;
+    /** From the end of the attacker's slab to the victim's name: the chevron and the space around it. */
+    private static final int ARROW_W = 14;
+
     private static int width(Font font, Entry e, int maxW) {
-        int head = e.versus ? font.width(e.a) + 18 + font.width(e.b) : font.width(title(e));
-        return Math.min(maxW, Math.max(head, font.width(e.sub)) + 16);
+        int head = e.versus ? font.width(e.a) + SLAB_PAD + ARROW_W + font.width(e.b) : 9 + font.width(title(e));
+        return Math.min(maxW, Math.max(head, font.width(e.sub)) + 14);
     }
 
+    /**
+     * One feed card, cut at the top-left and bottom-right (mirrored from the left-hand cards, as it hangs from the
+     * right edge). A kill is a ticket: the attacker's name on a slab of their team colour, a chevron, the victim's
+     * name in theirs, struck through in three one-frame steps a few frames after the card lands. Other notices start
+     * with a square in their colour.
+     */
     private static void drawEntry(HudFrame f, Entry e, int y, int w, long stay) {
         GuiGraphicsExtractor g = f.g;
         Font font = f.font;
@@ -198,23 +213,32 @@ public final class CombatFeed {
         if (dt > stay) {
             x += Math.round(Ui.steps(dt - stay, 1, 12.0F, 30.0F, 70.0F, 200.0F));
         }
-        Ui.plate(g, x, y, w, CARD_H, Ui.first(dt) ? Ui.PAPER : HudLayout.panel(0.04F), 3);
-        Ui.fill(g, x, y + 3, x + 2, y + CARD_H - 3, e.ca);
-        int room = w - 14;
+        Ui.plateMirrored(g, x, y, w, CARD_H, Ui.first(dt) ? Ui.PAPER : HudLayout.panel(0.04F), 3);
+        int room = w - 12;
         if (e.versus) {
             String a = e.a;
             String b = e.b;
-            if (font.width(a) + 18 + font.width(b) > room) {
-                a = Ui.fit(font, a, (room - 18) / 2);
-                b = Ui.fit(font, b, room - 18 - font.width(a));
+            if (font.width(a) + SLAB_PAD + ARROW_W + font.width(b) > room) {
+                a = Ui.fit(font, a, (room - SLAB_PAD - ARROW_W) / 2);
+                b = Ui.fit(font, b, room - SLAB_PAD - ARROW_W - font.width(a));
             }
-            Ui.text(g, font, a, x + 7, y + 3, e.ca, true);
-            Ui.chevron(g, x + 11 + font.width(a), y + 4, 1, Ui.PAPER, 5);
-            Ui.text(g, font, b, x + 7 + font.width(a) + 18, y + 3, e.cb, true);
+            int aw = font.width(a);
+            Ui.slab(g, x + 5, y + 2, aw + 8, 11, e.ca);
+            Ui.text(g, font, a, Ui.slabCenterX(font, a, x + 5, y + 2, aw + 8, 11, y + 4, 1), y + 4, Ui.INK, false);
+            int ax = x + 5 + aw + SLAB_PAD;
+            Ui.chevron(g, ax, y + 5, 1, Ui.PAPER, 5);
+            int bx = ax + ARROW_W - 4;
+            Ui.text(g, font, b, bx, y + 4, e.cb, true);
+            long strike = dt - Math.round(5 * Ui.FRAME_MS);
+            if (strike >= 0 || Ui.reduce()) {
+                float k = Ui.steps(strike, 1, 0.35F, 0.7F, 1.0F);
+                Ui.fill(g, bx - 1, y + 7, bx + Math.round((font.width(b) + 2) * k), y + 8, Ui.alpha(Ui.PAPER, 0.85F));
+            }
         } else {
-            Ui.text(g, font, Ui.fit(font, title(e), room), x + 7, y + 3, e.ca, true);
+            Ui.fill(g, x + 6, y + 5, x + 11, y + 10, e.ca);
+            Ui.text(g, font, Ui.fit(font, title(e), room - 9), x + 15, y + 4, e.ca == Ui.MUTED ? Ui.PAPER : e.ca, true);
         }
-        Ui.text(g, font, Ui.fit(font, e.sub, room), x + 7, y + 13, Ui.MUTED, false);
+        Ui.text(g, font, Ui.fit(font, e.sub, room), x + 6, y + 14, Ui.MUTED, false);
     }
 
     private static void renderToasts(HudFrame f) {
@@ -229,7 +253,7 @@ public final class CombatFeed {
                 ? f.feedBottom + 4
                 : Math.max(f.feedBottom + 4, f.topBottom + 4);
         for (Toast t : TOASTS) {
-            if (y + 30 > f.rightLimit) {
+            if (y + TOAST_H > f.rightLimit) {
                 break;
             }
             long dt = f.now - t.t0();
@@ -239,15 +263,28 @@ public final class CombatFeed {
             if (dt > TOAST_OUT_MS) {
                 x += Math.round(Ui.steps(dt - TOAST_OUT_MS, 1, 12.0F, 30.0F, 70.0F));
             }
-            Ui.plate(g, x, y, w, 30, Ui.alpha(Ui.INK, 0.82F), 3);
-            Ui.fill(g, x, y + 3, x + 2, y + 27, Ui.LIME);
-            Ui.big(g, font, gain, x + 8, y + 4, 2, Ui.first(dt) ? Ui.PAPER : Ui.LIME, true);
-            Ui.text(g, font, t.reason(), x + 8, y + 20, Ui.PAPER, false);
-            y += 34;
+            int bw = gainWidth(font, gain);
+            Ui.plate(g, x + bw - 3, y, w - bw + 3, TOAST_H, Ui.alpha(Ui.INK, 0.82F), 3);
+            Ui.text(g, font, t.reason(), x + bw + 5, y + 7, Ui.PAPER, false);
+            // The gain is a lime stub, popped in at its largest and inverted for its first frame.
+            float k = Ui.pop(dt, Ui.POP);
+            g.pose().pushMatrix();
+            g.pose().translate(x + bw / 2.0F, y + TOAST_H / 2.0F);
+            g.pose().scale(k, k);
+            g.pose().translate(-bw / 2.0F, -TOAST_H / 2.0F);
+            boolean inv = Ui.first(dt);
+            Ui.plate(g, 0, 0, bw, TOAST_H, inv ? Ui.PAPER : Ui.LIME, 3);
+            Ui.big(g, font, gain, bw / 2.0F - font.width(gain) + 1, 4, 2, Ui.INK, false);
+            g.pose().popMatrix();
+            y += TOAST_H + 4;
         }
     }
 
+    private static int gainWidth(Font font, String gain) {
+        return font.width(gain) * 2 + 10;
+    }
+
     private static int toastWidth(Font font, Toast t) {
-        return Math.max(font.width("+" + t.amount()) * 2, font.width(t.reason())) + 16;
+        return gainWidth(font, "+" + t.amount()) + font.width(t.reason()) + 11;
     }
 }

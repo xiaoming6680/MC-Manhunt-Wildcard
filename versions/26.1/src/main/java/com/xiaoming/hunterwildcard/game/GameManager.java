@@ -626,6 +626,11 @@ public class GameManager {
         ServerPlayer runnerKiller = damageSource.getEntity() instanceof ServerPlayer attacker && teamManager.isRunner(attacker)
                 ? attacker
                 : null;
+        // Whoever lands the killing blow on an opponent sees the kill flash, in a duel too.
+        ServerPlayer opponentKiller = role == PlayerRole.RUNNER ? hunterKiller : role == PlayerRole.HUNTER ? runnerKiller : null;
+        if (opponentKiller != null) {
+            HunterWildcardPackets.sendKillFlash(opponentKiller);
+        }
         if (role == PlayerRole.HUNTER && runnerKiller != null) {
             HunterWildcardPackets.sendHudFeedback(
                     context,

@@ -12,14 +12,18 @@ import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.RoundDetailsPay
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.SyncConfigPayload;
 import com.xiaoming.hunterwildcard.respawn.RespawnMode;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.resources.language.I18n;
 
 /**
- * The status card at the left middle of the HUD, with a strip in the player's team colour.
+ * The status card at the left middle of the HUD, drawn as a reference sheet: a folder tab with the title and micro
+ * label on top, a rule in the player's team colour under it, team names on slabs of their colours, faint stripes on
+ * every other row and team-coloured corner brackets at the bottom.
  *
  * <ul>
  * <li>Lobby ("大厅 LOBBY"): state, team sizes, own team, cards in the deck. Shown automatically while a round is being
@@ -30,13 +34,25 @@ import net.minecraft.client.resources.language.I18n;
  * preference and its key.</li>
  * </ul>
  *
- * <p>Motion: none; the card appears and disappears in one frame, as in the prototype.</p>
+ * <p>Motion: the tab appears first, paper for one frame, and the sheet unrolls under it in three one-frame steps;
+ * hiding rolls it back up into the tab. A value that changes (team sizes, kills) is inverted for one frame and lime
+ * for a few more; a heart just lost is paper for one frame, then magenta before it empties.</p>
  */
 public final class GameStatusHud {
     private static final int MIN_W = 108;
-    private static final int MAX_W = 150;
+    private static final int MAX_W = 172;
     private static final int ROW = 11;
+    private static final int TAB_H = 11;
+    private static final long FRAME = Math.round(Ui.FRAME_MS);
     private static boolean objectiveVisible;
+    private static boolean shown;
+    private static long shownAt = -100_000L;
+    private static long hiddenAt = -100_000L;
+    private static List<Row> lastRows;
+    private static boolean lastLobby;
+    private static final Map<String, String> lastValues = new HashMap<>();
+    private static final Map<String, Long> changedAt = new HashMap<>();
+    private static int heartsBefore = -1;
     private static String objectiveText = "";
     private static String hunterText = "";
 
@@ -71,18 +87,48 @@ public final class GameStatusHud {
 
     static void reset() {
         setObjective(false, "", "", "");
+        shown = false;
+        lastRows = null;
+        lastValues.clear();
+        changedAt.clear();
+        heartsBefore = -1;
     }
 
     static void render(HudFrame f) {
-        if (!shouldRender()) {
-            return;
+        boolean show = shouldRender();
+        if (show != shown) {
+            shown = show;
+            if (show) {
+                shownAt = f.now;
+            } else {
+                hiddenAt = f.now;
+            }
         }
-        boolean lobby = f.state == GameState.WAITING;
-        List<Row> rows = lobby ? lobbyRows(f) : objectiveRows(f);
+        float open;
+        List<Row> rows;
+        boolean lobby;
+        if (show) {
+            lobby = f.state == GameState.WAITING;
+            rows = lobby ? lobbyRows(f) : objectiveRows(f);
+            open = Ui.steps(f.now - shownAt - 2 * FRAME, 1, 0.0F, 0.3F, 0.6F, 1.0F);
+            lastRows = rows;
+            lastLobby = lobby;
+        } else {
+            // Leaving: the last rows roll up into the tab, then the tab goes.
+            long ht = f.now - hiddenAt;
+            if (lastRows == null || Ui.reduce() || ht >= 4 * FRAME) {
+                lastRows = null;
+                return;
+            }
+            rows = lastRows;
+            lobby = lastLobby;
+            open = Ui.steps(ht, 1, 0.6F, 0.25F, 0.0F);
+        }
         GuiGraphicsExtractor g = f.g;
         Font font = f.font;
         int w = width(font, rows);
-        int h = 15 + rows.size() * ROW + 3;
+        int bodyH = 4 + rows.size() * ROW + 2;
+        int h = TAB_H + bodyH;
         int x = HudLayout.inset();
         int y = Math.round(f.gh / 2.0F - h / 2.0F) - 8;
         // Below the wildcard card, and below the rail and chips when they reach this far left (short screens).
@@ -91,32 +137,104 @@ public final class GameStatusHud {
             y = Math.max(y, f.topBottom + 4);
         }
         f.box("status", x, y, w, h);
-        Ui.plate(g, x, y, w, h, HudLayout.panel(0.0F), 3);
-        Ui.fill(g, x, y + 3, x + 2, y + h - 3, HudLayout.teamColor(f.team));
-        String title = HudLayout.tr(lobby ? "hud2.lobby.title" : "hud2.objective.title");
-        String micro = HudLayout.tr(lobby ? "hud2.micro.lobby" : "hud2.micro.objective");
-        Ui.text(g, font, title, x + 7, y + 4, Ui.MUTED, false);
-        int microX = x + w - 6 - Ui.spacedWidth(font, micro, 1);
-        if (microX >= x + 7 + font.width(title) + 6) {
-            Ui.spaced(g, font, micro, microX, y + 4, Ui.DIM, 1);
+        int team = HudLayout.teamColor(f.team);
+        tab(g, font, x, y, w, lobby, show && Ui.first(f.now - shownAt));
+        int shownBody = Math.round(bodyH * open);
+        if (shownBody <= 0) {
+            return;
         }
+        int by = y + TAB_H;
+        Ui.fill(g, x, by, x + w, by + shownBody, HudLayout.panel(0.0F));
+        Ui.fill(g, x, by, x + w, by + 1, team);
+        if (shownBody < bodyH) {
+            Ui.fill(g, x, by + shownBody - 1, x + w, by + shownBody, Ui.alpha(Ui.PAPER, 0.5F));
+            return;
+        }
+        // Corner brackets at the bottom, in the team colour.
+        int bottom = by + bodyH;
+        Ui.fill(g, x, bottom - 4, x + 1, bottom, team);
+        Ui.fill(g, x, bottom - 1, x + 4, bottom, team);
+        Ui.fill(g, x + w - 1, bottom - 4, x + w, bottom, team);
+        Ui.fill(g, x + w - 4, bottom - 1, x + w, bottom, team);
         for (int i = 0; i < rows.size(); i++) {
             Row r = rows.get(i);
-            int ry = y + 15 + i * ROW;
-            Ui.text(g, font, r.label(), x + 7, ry, r.color() == Ui.PAPER ? Ui.MUTED : r.color(), false);
+            int ry = by + 4 + i * ROW;
+            if (i % 2 == 1) {
+                Ui.fill(g, x + 1, ry - 2, x + w - 1, ry - 2 + ROW, Ui.alpha(Ui.PAPER, 0.04F));
+            }
+            int valueX = label(g, font, r, x, ry);
+            long changed = show ? changed(r, f.now) : -100_000L;
             if (r.hearts() >= 0) {
-                hearts(g, font, r, x, w, ry);
+                hearts(g, font, r, x, w, ry, changed);
             } else {
-                String v = Ui.fit(font, r.value(), w - 14 - font.width(r.label()) - 6);
-                Ui.text(g, font, v, x + w - 6 - font.width(v), ry, Ui.PAPER, false);
+                String v = Ui.fit(font, r.value(), x + w - 6 - valueX - 6);
+                int vx = x + w - 6 - font.width(v);
+                boolean inv = Ui.first(changed);
+                if (inv) {
+                    Ui.fill(g, vx - 2, ry - 1, x + w - 4, ry + 9, Ui.PAPER);
+                }
+                Ui.text(g, font, v, vx, ry, inv ? Ui.INK : changed >= 0 && changed < 8 * FRAME ? Ui.LIME : Ui.PAPER, false);
             }
         }
         if (!lobby && surviveGoal(f.sync.config())) {
             long total = f.sync.config().surviveTimeSeconds() * 1000L;
             long left = GameHud.SURVIVE_END.left(f.now);
             float done = total <= 0 || left < 0 ? 0.0F : Math.clamp(1.0F - left / (float) total, 0.0F, 1.0F);
-            Ui.fill(g, x + 7, y + 24, x + w - 6, y + 25, Ui.alpha(Ui.PAPER, 0.12F));
-            Ui.fill(g, x + 7, y + 24, x + 7 + Math.round((w - 13) * done), y + 25, Ui.RUN);
+            int sy = by + 4 + 9;
+            Ui.fill(g, x + 6, sy, x + w - 6, sy + 1, Ui.alpha(Ui.PAPER, 0.12F));
+            Ui.fill(g, x + 6, sy, x + 6 + Math.round((w - 12) * done), sy + 1, Ui.RUN);
+        }
+    }
+
+    /** The folder tab on top: the title and, where it fits, the micro label. Paper for its first frame. */
+    private static void tab(GuiGraphicsExtractor g, Font font, int x, int y, int w, boolean lobby, boolean inv) {
+        String title = HudLayout.tr(lobby ? "hud2.lobby.title" : "hud2.objective.title");
+        String micro = HudLayout.tr(lobby ? "hud2.micro.lobby" : "hud2.micro.objective");
+        int tw = 5 + font.width(title) + 6;
+        boolean withMicro = tw + Ui.spacedWidth(font, micro, 1) + 6 <= w;
+        if (withMicro) {
+            tw += Ui.spacedWidth(font, micro, 1) + 6;
+        }
+        tw = Math.min(tw, w);
+        Ui.plate(g, x, y, tw, TAB_H, inv ? Ui.PAPER : HudLayout.panel(0.15F), 3);
+        Ui.text(g, font, Ui.fit(font, title, tw - 8), x + 5, y + 2, inv ? Ui.INK : Ui.PAPER, false);
+        if (withMicro) {
+            Ui.spaced(g, font, micro, x + 5 + font.width(title) + 6, y + 2, inv ? Ui.INK : Ui.DIM, 1);
+        }
+    }
+
+    /** The row's label: a team on a slab of its colour, anything else in muted text. Returns where the label ends. */
+    private static int label(GuiGraphicsExtractor g, Font font, Row r, int x, int ry) {
+        int lw = font.width(r.label());
+        if (r.color() == Ui.HUNT || r.color() == Ui.RUN) {
+            Ui.slab(g, x + 4, ry - 1, lw + 6, 10, r.color());
+            Ui.text(g, font, r.label(), Ui.slabCenterX(font, r.label(), x + 4, ry - 1, lw + 6, 10, ry, 1), ry, Ui.INK, false);
+            return x + 4 + lw + 6 + 4;
+        }
+        Ui.text(g, font, r.label(), x + 6, ry, r.color() == Ui.PAPER ? Ui.MUTED : r.color(), false);
+        return x + 6 + lw;
+    }
+
+    /** Milliseconds since the row's value last changed (lives, kills, team sizes), or a large negative number. */
+    private static long changed(Row r, long now) {
+        String value = r.hearts() >= 0 ? Integer.toString(r.hearts()) : r.value();
+        String before = lastValues.put(r.label(), value);
+        if (before != null && !before.equals(value)) {
+            changedAt.put(r.label(), now);
+            if (r.hearts() >= 0) {
+                heartsBefore = parse(before);
+            }
+        }
+        Long at = changedAt.get(r.label());
+        return at == null ? -100_000L : now - at;
+    }
+
+    private static int parse(String s) {
+        try {
+            return Integer.parseInt(s);
+        } catch (NumberFormatException e) {
+            // Only numbers are stored for heart rows; anything else means no lost heart to mark.
+            return -1;
         }
     }
 
@@ -126,23 +244,30 @@ public final class GameStatusHud {
         for (Row r : rows) {
             int value = r.hearts() >= 0 ? (r.maxHearts() > 5 ? font.width(r.hearts() + " / " + r.maxHearts()) + 9 : r.maxHearts() * 8)
                     : font.width(r.value());
-            need = Math.max(need, 7 + font.width(r.label()) + 6 + value + 6);
+            int chip = r.color() == Ui.HUNT || r.color() == Ui.RUN ? 8 : 0;
+            need = Math.max(need, 6 + font.width(r.label()) + chip + 6 + value + 6);
         }
         return Math.min(MAX_W, need);
     }
 
-    private static void hearts(GuiGraphicsExtractor g, Font font, Row r, int x, int w, int ry) {
+    /** Hearts for the lives; a heart just lost is paper for one frame, then magenta for a few more. */
+    private static void hearts(GuiGraphicsExtractor g, Font font, Row r, int x, int w, int ry, long changed) {
         int max = r.maxHearts();
         int cur = r.hearts();
         if (max > 5) {
             String s = cur + " / " + max;
             int sx = x + w - 6 - font.width(s);
-            Ui.text(g, font, s, sx, ry, Ui.PAPER, false);
+            Ui.text(g, font, s, sx, ry, changed >= 0 && changed < 8 * FRAME ? Ui.LIME : Ui.PAPER, false);
             Icons.heart(g, sx - 9, ry + 1, Ui.HEART);
             return;
         }
+        boolean lost = changed >= 0 && changed < 10 * FRAME && heartsBefore > cur;
         for (int l = 0; l < max; l++) {
-            Icons.heart(g, x + w - 7 - (max - l) * 8, ry + 1, l < cur ? Ui.HEART : Ui.alpha(Ui.PAPER, 0.2F));
+            int color = l < cur ? Ui.HEART : Ui.alpha(Ui.PAPER, 0.2F);
+            if (lost && l >= cur && l < heartsBefore) {
+                color = Ui.first(changed) ? Ui.PAPER : Ui.MAG;
+            }
+            Icons.heart(g, x + w - 7 - (max - l) * 8, ry + 1, color);
         }
     }
 

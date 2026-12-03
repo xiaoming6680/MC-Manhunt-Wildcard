@@ -4,15 +4,16 @@ import com.xiaoming.hunterwildcard.client.console.Sfx;
 import com.xiaoming.hunterwildcard.client.console.Ui;
 
 /**
- * The moment "Space Shift" swaps everyone's spot: two trains of chevrons cross the screen in opposite directions in
- * 220 ms (lime to the right above the centre line, magenta to the left below it), and halfway through one frame of a
- * full-width white line marks the swap itself. Played on the server's swap notice, with the swap sound.
+ * The moment "Space Shift" swaps everyone's spot, drawn as a post effect over the world ({@link ScreenFx}). The notice
+ * arrives with the teleport, so the cut is hidden under a white flash like a lightning strike: fully white on the
+ * first frame, then the new spot shows through as it fades, dipping a little darker for a moment, with a weaker second
+ * flash some 110 ms in. Meanwhile the view, pushed toward the centre and smeared and split into colour fringes, settles
+ * while it shakes, and two rings bend it like a lens as they sweep out from the centre to the corners, the first with a
+ * thin lime line at its front; all over in 480 ms. Without flashes there is no white; with reduced motion nothing is shown. Played with the swap
+ * sound.
  */
 public final class SwapCross {
-    private static final long CROSS_MS = 220L;
-    private static final long LINE_AT_MS = 100L;
-    private static final int TRAIN = 12;
-    private static final int TRAIN_LEN = 120;
+    private static final long CROSS_MS = 480L;
 
     private static long startedAt = -100_000L;
 
@@ -25,26 +26,32 @@ public final class SwapCross {
         Sfx.play(Sfx.SWAP, 0.8F);
     }
 
+    /** Shows the swap as it is {@code elapsedMs} after it started, without the sound: for screenshots. */
+    public static void seek(long elapsedMs) {
+        startedAt = Ui.now() - elapsedMs;
+    }
+
     static void reset() {
         startedAt = -100_000L;
     }
 
-    static void render(HudFrame f) {
-        long rt = f.now - startedAt;
+    /** Adds this swap's strengths for {@link ScreenFx}. */
+    static void fx(long now, float[] values) {
+        long rt = now - startedAt;
         if (rt < 0 || rt >= CROSS_MS || Ui.reduce()) {
             return;
         }
-        float p = rt / (float) CROSS_MS;
-        int my = Math.round(f.gh * 0.55F);
-        int travel = f.gw + TRAIN_LEN;
-        for (int i = 0; i < TRAIN; i++) {
-            int xa = Math.round(-TRAIN_LEN + p * travel + i * 10);
-            int xb = Math.round(f.gw + TRAIN_LEN - p * travel - i * 10);
-            Ui.chevron(f.g, xa, my - 8, 1, Ui.LIME, 7);
-            Ui.chevron(f.g, xb, my + 2, -1, Ui.MAG, 7);
-        }
-        if (rt >= LINE_AT_MS && Ui.first(rt - LINE_AT_MS)) {
-            Ui.fill(f.g, 0, my - 1, f.gw, my + 1, Ui.PAPER);
+        double frames = rt / Ui.FRAME_MS;
+        values[ScreenFx.WARP] = ScreenFx.pulse(rt, 60);
+        // The rings are fast at first and slow down; 1.4 screen heights from the centre is past the corners.
+        values[ScreenFx.RING] = (float) (1.4 * (1.0 - Math.pow(0.9, frames)) / 1.5);
+        values[ScreenFx.RING_AMOUNT] = 1.0F - rt / (float) CROSS_MS;
+        float shake = 0.9F * ScreenFx.pulse(rt, 100);
+        values[ScreenFx.SHAKE_X] += shake * ScreenFx.shake(rt, 0);
+        values[ScreenFx.SHAKE_Y] += shake * ScreenFx.shake(rt, 1);
+        if (Ui.flashes()) {
+            values[ScreenFx.WHITE] = Math.max(values[ScreenFx.WHITE], ScreenFx.strike(rt, 110, 0.6));
+            values[ScreenFx.DARK] = Math.max(values[ScreenFx.DARK], ScreenFx.afterDark(rt));
         }
     }
 }

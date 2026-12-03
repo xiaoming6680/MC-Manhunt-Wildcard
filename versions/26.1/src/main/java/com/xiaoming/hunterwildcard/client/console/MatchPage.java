@@ -268,13 +268,13 @@ final class MatchPage {
         boolean contact = !Ui.reduce() && ent.d() >= 7 * Ui.FRAME_MS && ent.d() < 8 * Ui.FRAME_MS;
         Ui.slab(g, x, y, w, 14, contact ? Ui.PAPER : color);
         String name = ConsoleScreen.tr("console.team." + team);
-        Ui.text(g, font, name, x + 9, y + 3, Ui.INK, false);
+        Ui.text(g, font, name, Ui.slabLeftX(x, y, 14, y + 3, 1, 6), y + 3, Ui.INK, false);
         String micro = "hunter".equals(team) ? "HUNTERS" : "RUNNERS";
         if (x + 16 + font.width(name) + Ui.spacedWidth(font, micro, 1) < x + w - 30) {
             Ui.spaced(g, font, micro, x + 15 + font.width(name), y + 3, Ui.alpha(Ui.INK, 0.55F), 1);
         }
         String count = ConsoleScreen.tr("console.match.count", list.size());
-        Ui.text(g, font, count, x + w - 10 - font.width(count), y + 3, Ui.alpha(Ui.INK, 0.75F), false);
+        Ui.text(g, font, count, Ui.slabRightX(font, count, x, y, w, 14, y + 3, 1, 6), y + 3, Ui.alpha(Ui.INK, 0.75F), false);
         if (cfg != null) {
             Ui.textFit(g, font, "runner".equals(team) ? runnerGoal(cfg) : hunterGoal(cfg), x + 2, y + 18, w - 2, Ui.MUTED, false);
         }

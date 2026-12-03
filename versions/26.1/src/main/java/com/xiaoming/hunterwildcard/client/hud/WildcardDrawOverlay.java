@@ -1,5 +1,6 @@
 package com.xiaoming.hunterwildcard.client.hud;
 
+import com.xiaoming.hunterwildcard.client.console.Icons;
 import com.xiaoming.hunterwildcard.client.console.Sfx;
 import com.xiaoming.hunterwildcard.client.console.Ui;
 import com.xiaoming.hunterwildcard.game.GameState;
@@ -23,10 +24,13 @@ import net.minecraft.client.resources.language.I18n;
  * four-frame magenta outline, flips in one-frame width steps from its striped back ("?") to the lime face (name,
  * lean, big-event mark) and shows the description below. The face holds until the server activates the card (the
  * intro packet), at least 1.75 s, then the card collapses upward in four one-frame steps.</li>
- * <li>Current card (top left, from the intro packet until the card ends): name, remaining time (magenta in the last
- * ten seconds), up to three description lines and a lime bar of the time left. It slides in from the left
- * fast-then-slow as the reveal leaves, the name lime for two frames, and leaves to the left in four one-frame steps.
- * It sits left of the rail and chips when there is room, otherwise below them.</li>
+ * <li>Current card (top left, from the intro packet until the card ends), the reveal's face docked as a card: a lime
+ * head with the card's pixel icon, its name and the time left (the head turns magenta with one paper frame for the
+ * last ten seconds), and under it a dark body with up to three description lines, the lean ribbon down the right edge
+ * and a fuse of the time left along the bottom. The head slides in from the left fast-then-slow as the reveal leaves,
+ * paper for its first frame, and the body unrolls under it in three one-frame steps; at the end the body rolls up
+ * and the head leaves to the left in steps. It sits left of the rail and chips when there is room, otherwise below
+ * them.</li>
  * </ul>
  */
 public final class WildcardDrawOverlay {
@@ -36,6 +40,8 @@ public final class WildcardDrawOverlay {
     private static final long REVEAL_OUT_MS = 120L;
     private static final long CARD_OUT_MS = 300L;
     private static final int CARD_H = 40;
+    /** Height of the current card's head. */
+    private static final int HEAD_H = 14;
 
     private static String revealId = "";
     private static long revealAt = -100_000L;
@@ -47,6 +53,8 @@ public final class WildcardDrawOverlay {
     private static long cardFrom = -100_000L;
     private static long cardHideAt = -100_000L;
     private static int cardTotalSeconds;
+    /** When the current card entered its last ten seconds. */
+    private static long urgentAt = -100_000L;
     private static int lastDigit = -1;
 
     private WildcardDrawOverlay() {
@@ -162,30 +170,80 @@ public final class WildcardDrawOverlay {
         boolean beside = room >= 108;
         int cw = Math.min(beside ? Math.min(150, room) : 140, f.gw - 2 * inset);
         int y = beside ? inset : Math.max(inset, f.topBottom + 4);
-        List<String> lines = Ui.wrap(font, HudLayout.spec(introDescription), cw - 12, 3);
-        int h = 26 + lines.size() * 10 + 5;
+        List<String> lines = Ui.wrap(font, HudLayout.spec(introDescription), cw - 14, 3);
+        int bodyH = 4 + lines.size() * 10 + 7;
+        int h = HEAD_H + bodyH;
         int x = inset - Math.round((cw + 10) * (1 - Ui.remain(dt, 0.7)));
+        // In: the head slides in, then the body unrolls under it. Out: the body rolls up, then the head leaves.
+        float open = Ui.steps(dt - 4 * Math.round(Ui.FRAME_MS), 1, 0.0F, 0.35F, 0.7F, 1.0F);
         if (introHiding) {
-            x = inset - Math.round(Ui.steps(hideDt, 1, 0.0F, 20.0F, 60.0F, 200.0F));
+            open = Math.min(open, Ui.steps(hideDt, 1, 0.6F, 0.25F, 0.0F));
+            long headOut = hideDt - 3 * Math.round(Ui.FRAME_MS);
+            x = inset - Math.round(headOut < 0 ? 0.0F : Ui.steps(headOut, 1, 20.0F, 60.0F, 200.0F));
         }
         f.leftBottom = y + h;
         f.box("card", Math.max(x, inset), y, cw, h);
-        Ui.plate(g, x, y, cw, h, HudLayout.panel(0.0F), 3);
-        Ui.fill(g, x, y + 3, x + 2, y + h - 3, Ui.LIME);
-        Ui.spaced(g, font, HudLayout.tr("hud2.micro.wildcard"), x + 7, y + 4, Ui.DIM, 1);
         long rem = GameHud.CARD_END.left(f.now);
-        if (rem >= 0) {
-            String r = HudLayout.clock(rem);
-            Ui.text(g, font, r, x + cw - 6 - font.width(r), y + 4, rem < 10_000 ? Ui.MAG : Ui.LIME, false);
+        boolean urgent = rem >= 0 && rem < 10_000;
+        if (urgent && urgentAt < cardFrom) {
+            urgentAt = f.now;
         }
-        Ui.text(g, font, Ui.fit(font, name(introId), cw - 14), x + 7, y + 13, Ui.first(dt, 2) ? Ui.LIME : Ui.PAPER, true);
+        int shownBody = Math.round(bodyH * open);
+        if (shownBody > 0) {
+            body(g, font, x, y + HEAD_H, cw, shownBody, bodyH, lines, rem, urgent);
+        }
+        int headColor = Ui.first(dt) || urgent && Ui.first(f.now - urgentAt) ? Ui.PAPER : urgent ? Ui.MAG : Ui.LIME;
+        head(g, font, x, y, cw, headColor, rem);
+    }
+
+    /**
+     * The head of the current card: the card's own colour (lime, magenta in the last ten seconds), its pixel icon in an
+     * ink socket, the name and the time left, as the reveal's face shrunk to one line.
+     */
+    private static void head(GuiGraphicsExtractor g, Font font, int x, int y, int cw, int color, long rem) {
+        Ui.plate(g, x, y, cw, HEAD_H, color, 3);
+        Ui.fill(g, x + 2, y + 1, x + 14, y + HEAD_H - 1, Ui.INK);
+        Icons.draw(g, Icons.forWildcard(introId), x + 4, y + 3, 1);
+        String r = rem >= 0 ? HudLayout.clock(rem) : "";
+        int right = x + cw - 5;
+        if (!r.isEmpty()) {
+            Ui.text(g, font, r, right - font.width(r), y + 3, Ui.INK, false);
+            right -= font.width(r) + 6;
+        }
+        Ui.text(g, font, Ui.fit(font, name(introId), right - x - 18), x + 18, y + 3, Ui.INK, false);
+    }
+
+    /**
+     * The body under the head, {@code shown} of its {@code full} height: the description, the lean ribbon down the
+     * right edge (red for hunters, grey for neutral, blue for runners, as on the console's deck) and the fuse of time
+     * left along the bottom.
+     */
+    private static void body(GuiGraphicsExtractor g, Font font, int x, int y, int cw, int shown, int full,
+            List<String> lines, long rem, boolean urgent) {
+        Ui.fill(g, x, y, x + cw, y + shown, HudLayout.panel(0.0F));
+        WildcardCatalog.Card card = WildcardCatalog.get(introId);
+        int lean = card == null ? Ui.MUTED : switch (card.lean()) {
+            case HUNTER -> Ui.HUNT;
+            case RUNNER -> Ui.RUN;
+            default -> Ui.MUTED;
+        };
+        Ui.fill(g, x + cw - 3, y, x + cw, y + shown, lean);
+        if (shown < full) {
+            Ui.fill(g, x, y + shown - 1, x + cw, y + shown, Ui.alpha(Ui.PAPER, 0.5F));
+            return;
+        }
         for (int i = 0; i < lines.size(); i++) {
-            Ui.text(g, font, lines.get(i), x + 7, y + 24 + i * 10, Ui.MUTED, false);
+            Ui.text(g, font, lines.get(i), x + 6, y + 4 + i * 10, Ui.MUTED, false);
         }
-        Ui.fill(g, x + 7, y + h - 3, x + cw - 6, y + h - 2, Ui.alpha(Ui.PAPER, 0.12F));
+        int fy = y + full - 4;
+        Ui.fill(g, x + 6, fy, x + cw - 8, fy + 2, Ui.alpha(Ui.PAPER, 0.12F));
         if (rem >= 0 && cardTotalSeconds > 0) {
             float left = Math.clamp(rem / (cardTotalSeconds * 1000.0F), 0.0F, 1.0F);
-            Ui.fill(g, x + 7, y + h - 3, x + 7 + Math.round((cw - 13) * left), y + h - 2, Ui.LIME);
+            int end = x + 6 + Math.round((cw - 14) * left);
+            Ui.fill(g, x + 6, fy, end, fy + 2, urgent ? Ui.MAG : Ui.LIME);
+            if (end > x + 6) {
+                Ui.fill(g, end - 1, fy - 1, end, fy + 3, Ui.PAPER);
+            }
         }
     }
 

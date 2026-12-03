@@ -111,9 +111,32 @@ final class DrawOverlayAssertions {
         });
         context.waitTicks(4);
         context.takeScreenshot("hud-alert-chip");
+        // The swap and the kill flash are post effects over the world; the HUD on top stays sharp. Each picture is set to
+        // a moment of the effect (seek), since a real wait between pictures is far longer than these effects; the
+        // picture itself comes a frame or two after that moment.
         context.runOnClient(client -> com.xiaoming.hunterwildcard.client.hud.SwapCross.start());
-        waitMillis(context, 110);
-        context.takeScreenshot("hud-swap-cross");
+        context.takeScreenshot("hud-swap-0ms");
+        for (int ms : new int[] {50, 100, 140, 220, 320}) {
+            context.runOnClient(client -> com.xiaoming.hunterwildcard.client.hud.SwapCross.seek(ms));
+            context.takeScreenshot("hud-swap-" + ms + "ms");
+        }
+        context.runOnClient(client -> {
+            com.xiaoming.hunterwildcard.client.hud.SwapCross.seek(100_000L);
+            running(saved.get(), 8);
+            com.xiaoming.hunterwildcard.client.hud.CombatFeed.kill("HunterOne", "RunnerOne", 4, 10, false);
+            com.xiaoming.hunterwildcard.client.hud.KillFlash.start();
+        });
+        context.takeScreenshot("hud-kill-0ms");
+        for (int ms : new int[] {40, 90, 130, 220}) {
+            context.runOnClient(client -> com.xiaoming.hunterwildcard.client.hud.KillFlash.seek(ms));
+            context.takeScreenshot("hud-kill-" + ms + "ms");
+        }
+        context.runOnClient(client -> {
+            com.xiaoming.hunterwildcard.client.hud.KillFlash.seek(100_000L);
+            com.xiaoming.hunterwildcard.client.hud.CombatFeed.clear();
+        });
+        context.runOnClient(client -> com.xiaoming.hunterwildcard.client.hud.CombatFeed.clear());
+        HudMotionShots.run(context, () -> running(saved.get(), 8));
         context.runOnClient(client -> client.setScreen(com.xiaoming.hunterwildcard.client.console.ConsoleScreen.open()));
         context.waitTicks(10);
         context.runOnClient(client -> running(saved.get(), 60));

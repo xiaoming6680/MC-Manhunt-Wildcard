@@ -70,6 +70,7 @@ public final class GameHud {
         Banners.reset();
         DuelHud.reset();
         SwapCross.reset();
+        KillFlash.reset();
         DeathWaitOverlay.reset();
         EffectPanels.reset();
         CombatFeed.clear();
@@ -95,9 +96,11 @@ public final class GameHud {
         GameStatusHud.render(f);
         WildcardDrawOverlay.renderCountdown(f);
         WildcardDrawOverlay.renderReveal(f);
-        SwapCross.render(f);
         TopRail.renderDropAlert(f);
-        Banners.renderVersus(f);
+        // A death in the first seconds of a round: the death band takes the place of the round-start band.
+        if (!DeathWaitOverlay.showing(f)) {
+            Banners.renderVersus(f);
+        }
         DuelHud.render(f);
         DeathWaitOverlay.render(f);
         EffectPanels.render(f);

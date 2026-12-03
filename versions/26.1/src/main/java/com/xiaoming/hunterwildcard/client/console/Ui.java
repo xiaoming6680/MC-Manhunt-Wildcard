@@ -52,6 +52,8 @@ public final class Ui {
     public static final float[] SHAKE = {3, -3, 2, -2, 1, 0};
 
     public static float fade = 1.0F;
+    /** Punctuation that may not begin a wrapped line. */
+    private static final String NO_LINE_START = "。，、；：！？）」』》〉】”’…,.;:!?)";
 
     private Ui() {
     }
@@ -183,6 +185,19 @@ public final class Ui {
         fill(g, x, y + cut, x + w, y + h - cut, color);
     }
 
+    /** Plate cut at the top-left and bottom-right corners instead (for cards that hang from the right edge). */
+    public static void plateMirrored(GuiGraphicsExtractor g, int x, int y, int w, int h, int color, int cut) {
+        if (w <= 0 || h <= 0) {
+            return;
+        }
+        cut = Math.max(0, Math.min(cut, h / 2));
+        for (int i = 0; i < cut; i++) {
+            fill(g, x + (cut - i), y + i, x + w, y + i + 1, color);
+            fill(g, x, y + h - 1 - i, x + w - (cut - i), y + h - i, color);
+        }
+        fill(g, x, y + cut, x + w, y + h - cut, color);
+    }
+
     public static void frame(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
         fill(g, x, y, x + w, y + 1, color);
         fill(g, x, y + h - 1, x + w, y + h, color);
@@ -196,6 +211,35 @@ public final class Ui {
             int o = (h - 1 - r) / 2;
             fill(g, x + o, y + r, x + w + o, y + r + 1, color);
         }
+    }
+
+    // Text in a slab is placed against its slanted edges where the text sits, not against x: the top rows of a slab
+    // stand up to h/2 pixels right of x, so text laid out from x alone looks pushed to the left. Widths count the
+    // visible glyphs only (an advance width ends with one spacing pixel, k pixels when drawn k times larger).
+
+    /** How far right of x the slab of height {@code h} stands at the middle of text {@code k} times larger with its top at {@code ty}. */
+    private static float slabSlant(int y, int h, int ty, int k) {
+        float row = ty - y + 4 * k - 0.5F;
+        return Math.max(0.0F, Math.min(h - 1, h - 1 - row)) / 2.0F;
+    }
+
+    private static int visibleWidth(Font font, String text, int k) {
+        return Math.max(0, font.width(text) - 1) * k;
+    }
+
+    /** Left x of {@code text} centred in the slab (x, y, w, h), drawn {@code k} times larger with its top at {@code ty}. */
+    public static int slabCenterX(Font font, String text, int x, int y, int w, int h, int ty, int k) {
+        return Math.round(x + slabSlant(y, h, ty, k) + w / 2.0F - visibleWidth(font, text, k) / 2.0F);
+    }
+
+    /** Left x of text starting {@code pad} pixels inside the slab's slanted left edge. */
+    public static int slabLeftX(int x, int y, int h, int ty, int k, int pad) {
+        return Math.round(x + slabSlant(y, h, ty, k) + pad);
+    }
+
+    /** Left x of {@code text} ending {@code pad} pixels inside the slab's slanted right edge. */
+    public static int slabRightX(Font font, String text, int x, int y, int w, int h, int ty, int k, int pad) {
+        return Math.round(x + w + slabSlant(y, h, ty, k) - pad - visibleWidth(font, text, k));
     }
 
     public static void diamond(GuiGraphicsExtractor g, int cx, int cy, int r, int color) {
@@ -355,6 +399,10 @@ public final class Ui {
                 if (space > 0) {
                     line = line.substring(0, space);
                 }
+            }
+            // A closing mark may not start a line: the last character goes down with it.
+            if (line.length() > 1 && line.length() < rest.length() && NO_LINE_START.indexOf(rest.charAt(line.length())) >= 0) {
+                line = line.substring(0, line.length() - 1);
             }
             String after = rest.substring(line.length());
             rest = after.stripLeading();

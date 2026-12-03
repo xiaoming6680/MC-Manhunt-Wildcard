@@ -46,6 +46,7 @@ def adaptSource = { String line ->
         .replace('EntityType.BLAZE', 'net.minecraft.world.entity.EntityTypes.BLAZE')
         .replace('Items.YELLOW_WOOL', 'net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.withDefaultNamespace("yellow_wool"))')
         .replace('.getMainCamera()', '.mainCamera()')
+        .replace('.getMainRenderTarget()', '.gameRenderer.mainRenderTarget()')
         .replace('EntityType.BLOCK_DISPLAY', 'net.minecraft.world.entity.EntityTypes.BLOCK_DISPLAY')
         .replace('method="knockback(DDD)V"', 'method="knockback(DDDLnet/minecraft/world/damagesource/DamageSource;FZ)V"')
         .replace('hunterwildcard$knockback(double power,double xd,double zd,CallbackInfo ci)', 'hunterwildcard$knockback(double power,double xd,double zd,net.minecraft.world.damagesource.DamageSource knockbackSource,float knockbackDamage,boolean knockbackBlocked,CallbackInfo ci)')

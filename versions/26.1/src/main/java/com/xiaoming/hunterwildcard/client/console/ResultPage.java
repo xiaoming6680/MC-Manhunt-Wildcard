@@ -125,12 +125,12 @@ final class ResultPage {
         int k = Ui.scaleToFit(font, title, 2, full - 26 - font.width(duration) - 18);
         float pk = Ui.pop(c.t() - base - frames(10), Ui.POP_BIG);
         g.pose().pushMatrix();
-        g.pose().translate(x0 + 10, y + 12);
+        g.pose().translate(Ui.slabLeftX(x0, y, 24, y + 12 - 4 * k, k, 10), y + 12);
         g.pose().scale(pk, pk);
         Ui.big(g, font, title, 0, -4 * k, k, Ui.INK, false);
         g.pose().popMatrix();
         if (!duration.isEmpty()) {
-            Ui.text(g, font, duration, x0 + cw - 26 - font.width(duration), y + 8, Ui.alpha(Ui.INK, 0.75F), false);
+            Ui.text(g, font, duration, Ui.slabRightX(font, duration, x0, y, full, 24, y + 8, 1, 10), y + 8, Ui.alpha(Ui.INK, 0.75F), false);
         }
     }
 

@@ -2,6 +2,8 @@ package com.xiaoming.hunterwildcard.test;
 
 import com.xiaoming.hunterwildcard.client.ClientGameStatus;
 import com.xiaoming.hunterwildcard.client.console.ClientPoints;
+import com.xiaoming.hunterwildcard.client.console.Ui;
+import com.xiaoming.hunterwildcard.client.hud.KillFlash;
 import com.xiaoming.hunterwildcard.config.ModConfig;
 import com.xiaoming.hunterwildcard.duel.Arena;
 import com.xiaoming.hunterwildcard.game.GameManager;
@@ -10,6 +12,7 @@ import com.xiaoming.hunterwildcard.team.PlayerRole;
 import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -28,7 +31,8 @@ import net.minecraft.world.phys.Vec3;
  * The duel card end to end: the test client is a runner, a stand-in player is the hunter. The card is drawn in a
  * running round, both fighters go to the arena, the countdown and the fight are screenshotted, the runner loses, and
  * then: the hunter is back where they were, the runner kept their items, lost one life, respawned where they stood
- * before the duel, and got the duel-loss points.
+ * before the duel, and got the duel-loss points. The kill flash goes only to the killer: the runner sees none when
+ * the hunter wins, and sees it after killing the hunter back in the overworld.
  */
 public final class DuelClientGameTest implements FabricClientGameTest {
     /** The test client's player; looked up by id because a respawn moves the player to the end of the list. */
@@ -102,12 +106,17 @@ public final class DuelClientGameTest implements FabricClientGameTest {
             c.takeScreenshot("duel-fight");
             // The diamonds above also complete an advancement (one point), so compare against the points before the loss.
             var pointsBefore = new java.util.concurrent.atomic.AtomicInteger();
-            c.runOnClient(client -> pointsBefore.set(ClientPoints.points()));
+            AtomicLong beforeLoss = new AtomicLong();
+            c.runOnClient(client -> {
+                pointsBefore.set(ClientPoints.points());
+                beforeLoss.set(Ui.now());
+            });
             world.getServer().runOnServer(server -> {
                 ServerPlayer runner = player(server);
                 runner.hurtServer((ServerLevel) runner.level(), runner.damageSources().playerAttack(hunter.get()), 1000.0F);
             });
             c.waitTicks(10);
+            c.runOnClient(client -> check(KillFlash.startedAt() < beforeLoss.get(), "The player who was killed sees no kill flash"));
             c.takeScreenshot("duel-decided");
             c.waitTicks(50);
             world.getServer().runOnServer(server -> {
@@ -131,6 +140,19 @@ public final class DuelClientGameTest implements FabricClientGameTest {
                 check(ClientPoints.points() == pointsBefore.get() + 2, "Duel-loss points: " + pointsBefore.get() + " -> " + ClientPoints.points());
             });
             c.takeScreenshot("duel-after");
+            AtomicLong beforeKill = new AtomicLong();
+            c.runOnClient(client -> beforeKill.set(Ui.now()));
+            world.getServer().runOnServer(server -> {
+                ServerPlayer h = hunter.get();
+                // Otherwise the bot, just back from the arena, cannot be hurt at all, and the killing blow never lands.
+                TestBots.loaded(h);
+                h.hurtServer((ServerLevel) h.level(), h.damageSources().playerAttack(player(server)), 1000.0F);
+                check(!h.isAlive(), "The hunter is killed: changing dimension " + h.isChangingDimension()
+                        + ", loaded " + h.connection.hasClientLoaded() + ", health " + h.getHealth());
+            });
+            c.waitTicks(2);
+            c.runOnClient(client -> check(KillFlash.startedAt() >= beforeKill.get(), "The runner who killed the hunter sees the kill flash"));
+            c.takeScreenshot("kill-flash");
             world.getServer().runOnServer(server -> {
                 GameManager.getInstance().stop(server.createCommandSourceStack());
                 GameManager.getInstance().leave(player(server));

@@ -295,6 +295,16 @@ public final class ConsoleScreen extends Screen {
         addHit(x1, y1, x2, y2, click, null, id);
     }
 
+    /** The box registered under {@code id} in the last frame as {x1, y1, x2, y2} in GUI pixels, for the tests; or null. */
+    public int[] hitRect(String id) {
+        for (Hit h : hits) {
+            if (id.equals(h.id())) {
+                return new int[]{h.x1(), h.y1(), h.x2(), h.y2()};
+            }
+        }
+        return null;
+    }
+
     /** A box that acts on mouse down (press-and-hold buttons, slider drags). */
     public void hitDown(int x1, int y1, int x2, int y2, Runnable down) {
         addHit(x1, y1, x2, y2, null, down, null);
