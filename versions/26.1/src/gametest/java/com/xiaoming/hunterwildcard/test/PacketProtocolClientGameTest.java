@@ -26,7 +26,7 @@ import java.util.Set;
 public final class PacketProtocolClientGameTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
-        if ("1".equals(System.getenv("HW_VISUAL_TEST_ONLY")) || "1".equals(System.getenv("HW_CONSOLE_TEST_ONLY")) || "1".equals(System.getenv("HW_DUEL_TEST_ONLY")) || "1".equals(System.getenv("HW_RULES_TEST_ONLY"))) return;
+        if ("1".equals(System.getenv("HW_VISUAL_TEST_ONLY")) || "1".equals(System.getenv("HW_CONSOLE_TEST_ONLY")) || "1".equals(System.getenv("HW_DUEL_TEST_ONLY")) || "1".equals(System.getenv("HW_RULES_TEST_ONLY")) || "1".equals(System.getenv("HW_CARDS_TEST_ONLY"))) return;
         if ("1".equals(System.getenv("HW_WATER_INPUT_TEST_ONLY"))) return;
         if ("1".equals(System.getenv("HW_INVENTORY_TEST_ONLY")) || "1".equals(System.getenv("HW_SPECTATE_TEST_ONLY"))) return;
         ConfigSnapshot base = ConfigSnapshot.from(new ModConfig());
@@ -38,7 +38,13 @@ public final class PacketProtocolClientGameTest implements FabricClientGameTest 
         changed.blazeRodChanceEnabled = true;
         changed.blazeRodChancePercent = 87;
         changed.enabledWildcards.put("backrooms", false);
+        changed.adaptiveWildcardDraw = false;
+        changed.rubberBandFarSpeedLevel = 7;
+        changed.harvestOreMultiplier = 5;
         ConfigSnapshot edited = ConfigSnapshot.from(changed);
+        ModConfig received = edited.toConfig();
+        check(!received.adaptiveWildcardDraw && received.rubberBandFarSpeedLevel == 7 && received.harvestOreMultiplier == 5,
+                "Card settings travel in the config snapshot");
         for (ConfigSnapshot config : List.of(base, edited)) {
             roundTripS2C(new SyncConfigPayload(GameState.WAITING, 2, 3, "地动山摇", "HUNTER",
                     true, false, 17, 0, 120, true, false, config, 754));
@@ -49,6 +55,10 @@ public final class PacketProtocolClientGameTest implements FabricClientGameTest 
         roundTripS2C(new WorldTiltPayload(true, 60, 0.7, -0.3));
         roundTripS2C(new DeathSpectatePayload(true, "Teammate", 2));
         roundTripS2C(new DeathSpectatePayload(false, "", 0));
+        roundTripS2C(new com.xiaoming.hunterwildcard.network.CardHintsPayload(List.of(
+                new com.xiaoming.hunterwildcard.network.CardHintsPayload.Mark(com.xiaoming.hunterwildcard.network.CardHintsPayload.ROUTE,
+                        "minecraft:the_nether", -120, 340, "Runner")), "hunterwildcard.hud.card_task.blaze_rods12"));
+        roundTripS2C(com.xiaoming.hunterwildcard.network.CardHintsPayload.EMPTY);
         roundTrip(CycleDeathSpectatePayload.CODEC, new CycleDeathSpectatePayload(true));
 
         // Old channels must never select the new codecs, even if an old peer sends without canSend().
