@@ -120,6 +120,33 @@ public abstract class TiltTravelMixin {
             velocity=new Vec3(velocity.x,.30000001192092896,velocity.z);
         self.setDeltaMovement(TiltFrame.world(d,velocity));self.resetFallDistance();
     }
+    /**
+     * Knockback in the body's own frame. Vanilla pushes along world X/Z and lifts along world Y; for a sideways body
+     * that drives it into the ground and flings it along a fixed wall direction whoever hits it. The push points away
+     * from the mob that hurt it this tick (a sideways attacker's world yaw says little about where it stands), else
+     * along the given direction, flattened onto the body's ground plane; the lift goes along the body's up.
+     * (26.2 adds a damage source, damage and blocked flag to this method; its build rewrites the two lines below.)
+     */
+    @Inject(method="knockback(DDD)V",at=@At("HEAD"),cancellable=true)
+    private void hunterwildcard$knockback(double power,double xd,double zd,CallbackInfo ci) {
+        LivingEntity self=(LivingEntity)(Object)this;
+        if(!TiltFrame.active(self))return;
+        ci.cancel();
+        power*=1-self.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE);
+        if(power<=0)return;
+        self.needsSync=true;
+        Direction d=TiltFrame.direction(self);
+        LivingEntity source=self.getLastHurtByMob();
+        Vec3 toward=source!=null&&source!=self&&self.getLastHurtByMobTimestamp()==self.tickCount
+                ?source.position().subtract(self.position()):new Vec3(xd,0,zd);
+        Vec3 flat=TiltFrame.local(d,toward).multiply(1,0,1);
+        while(flat.lengthSqr()<1.0E-5)
+            flat=new Vec3((self.getRandom().nextDouble()-self.getRandom().nextDouble())*.01,0,(self.getRandom().nextDouble()-self.getRandom().nextDouble())*.01);
+        Vec3 push=flat.normalize().scale(power);
+        Vec3 velocity=TiltFrame.local(d,self.getDeltaMovement());
+        self.setDeltaMovement(TiltFrame.world(d,new Vec3(velocity.x/2-push.x,
+                self.onGround()?Math.min(.4,velocity.y/2+power):velocity.y,velocity.z/2-push.z)));
+    }
     @Inject(method="goDownInWater",at=@At("HEAD"),cancellable=true)
     private void hunterwildcard$dive(CallbackInfo ci) {
         LivingEntity self=(LivingEntity)(Object)this;
