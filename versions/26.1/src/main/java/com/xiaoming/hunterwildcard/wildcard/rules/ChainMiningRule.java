@@ -6,32 +6,49 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * Breaking a block also clears the 3x3x3 volume in front of it along the player's look direction
- * (the broken block's layer plus two more), with normal drops. Only blocks the held tool can actually
- * harvest are taken, and anything unbreakable or with a block entity (chests, spawners...) is left alone.
+ * (the broken block's layer plus two more). Only blocks the held tool can actually harvest are taken, and anything
+ * unbreakable or with a block entity (chests, spawners...) is left alone.
+ *
+ * <p>Each extra block is broken the way the player would break it by hand: the tool loses durability per block
+ * (Unbreaking applies), enchantments such as Fortune and Silk Touch shape the drops, other mods' break checks run,
+ * and blocks under spawn protection or outside the world border are skipped. The chain stops when the tool breaks.
  */
 public class ChainMiningRule implements WildcardRule {
     private static final int DEPTH = 3;
 
+    /** True while this rule breaks the extra blocks, whose own break events must not start another chain. */
+    private boolean chaining;
+
     @Override
     public void onBlockBroken(GameContext context, ServerPlayer player, ServerLevel world, BlockPos pos, BlockState state) {
+        if (chaining) {
+            return;
+        }
         Direction facing = Direction.getApproximateNearest(player.getViewVector(1.0F));
         BlockPos center = pos.relative(facing);
         Direction.Axis axis = facing.getAxis();
-        for (int a = -1; a <= 1; a++) {
-            for (int b = -1; b <= 1; b++) {
-                for (int depth = -1; depth < DEPTH - 1; depth++) {
-                    BlockPos target = offset(center, axis, facing, a, b, depth);
-                    if (target.equals(pos)) {
-                        continue;
+        boolean hadTool = !player.getMainHandItem().isEmpty();
+        chaining = true;
+        try {
+            for (int a = -1; a <= 1; a++) {
+                for (int b = -1; b <= 1; b++) {
+                    for (int depth = -1; depth < DEPTH - 1; depth++) {
+                        if (hadTool && player.getMainHandItem().isEmpty()) {
+                            return;
+                        }
+                        BlockPos target = offset(center, axis, facing, a, b, depth);
+                        if (!target.equals(pos)) {
+                            breakIfLegal(player, world, target);
+                        }
                     }
-                    breakIfLegal(player, world, target);
                 }
             }
+        } finally {
+            chaining = false;
         }
     }
 
@@ -52,12 +69,10 @@ public class ChainMiningRule implements WildcardRule {
         if (state.getDestroySpeed(world, pos) < 0.0F || state.hasBlockEntity()) {
             return;
         }
-        if (!player.hasCorrectToolForDrops(state) || world.isOutsideBuildHeight(pos)) {
+        if (!player.hasCorrectToolForDrops(state) || world.isOutsideBuildHeight(pos) || !world.mayInteract(player, pos)) {
             return;
         }
-        if (!player.isCreative()) {
-            Block.dropResources(state, world, pos, null, player, player.getMainHandItem());
-        }
-        world.destroyBlock(pos, false, player, 512);
+        // The vanilla break path: tool durability, enchanted drops, experience, statistics and break events.
+        player.gameMode.destroyBlock(pos);
     }
 }
