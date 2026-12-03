@@ -1,6 +1,14 @@
 package com.xiaoming.hunterwildcard.wildcard;
 
+import com.xiaoming.hunterwildcard.wildcard.rules.AirdropRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.BackroomsRule;
+import com.xiaoming.hunterwildcard.wildcard.rules.DeadlineRule;
+import com.xiaoming.hunterwildcard.wildcard.rules.HarvestRule;
+import com.xiaoming.hunterwildcard.wildcard.rules.LoanerGearRule;
+import com.xiaoming.hunterwildcard.wildcard.rules.RubberBandRule;
+import com.xiaoming.hunterwildcard.wildcard.rules.SafetyNetRule;
+import com.xiaoming.hunterwildcard.wildcard.rules.SignpostRule;
+import com.xiaoming.hunterwildcard.wildcard.rules.UnderdogRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.BlockDecayRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.BloodRageRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.ChainMiningRule;
@@ -53,7 +61,15 @@ final class WildcardRuleRegistry {
                 new DropBombRule(),
                 new ChainMiningRule(),
                 new BlockDecayRule(),
-                new BackroomsRule()
+                new BackroomsRule(),
+                new RubberBandRule(),
+                new AirdropRule(),
+                new SignpostRule(),
+                new LoanerGearRule(),
+                new SafetyNetRule(),
+                new UnderdogRule(),
+                new DeadlineRule(),
+                new HarvestRule()
         );
         List<String> ids = new ArrayList<>();
         for (WildcardRule rule : rules) {

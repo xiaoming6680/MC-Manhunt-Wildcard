@@ -3,6 +3,7 @@ package com.xiaoming.hunterwildcard.wildcard;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * The 2.0 card deck as players see it: category, lean (which side a card tends to help) and whether it is a big
@@ -38,7 +39,24 @@ public final class WildcardCatalog {
             new Card(WildcardIds.DROP_BOMB, Category.WORLD, Lean.NEUTRAL, false),
             new Card(WildcardIds.CHAIN_MINING, Category.WORLD, Lean.RUNNER, false),
             new Card(WildcardIds.BLOCK_DECAY, Category.WORLD, Lean.HUNTER, false),
-            new Card(WildcardIds.BACKROOMS, Category.WORLD, Lean.NEUTRAL, true)
+            new Card(WildcardIds.BACKROOMS, Category.WORLD, Lean.NEUTRAL, true),
+            new Card(WildcardIds.RUBBER_BAND, Category.MOBILITY, Lean.NEUTRAL, false),
+            new Card(WildcardIds.AIRDROP, Category.MOBILITY, Lean.HUNTER, false),
+            new Card(WildcardIds.SIGNPOST, Category.WORLD, Lean.NEUTRAL, false),
+            new Card(WildcardIds.LOANER_GEAR, Category.COMBAT, Lean.NEUTRAL, false),
+            new Card(WildcardIds.SAFETY_NET, Category.WORLD, Lean.RUNNER, false),
+            new Card(WildcardIds.UNDERDOG, Category.COMBAT, Lean.NEUTRAL, false),
+            new Card(WildcardIds.DEADLINE, Category.WORLD, Lean.NEUTRAL, false),
+            new Card(WildcardIds.HARVEST, Category.WORLD, Lean.RUNNER, false)
+    );
+
+    /**
+     * Cards that only matter when the two sides are close enough to fight; the weighted draw leaves them out while
+     * the nearest hunter and runner are far apart. The duel is not one of them: it brings the fighters together.
+     */
+    public static final Set<String> MELEE = Set.of(
+            WildcardIds.BLOOD_RAGE, WildcardIds.WEAPON_OVERHEAT, WildcardIds.STAY_AWAY, WildcardIds.SHADOW_STEP,
+            WildcardIds.SNEAK_FREEZE
     );
 
     private static final Map<String, Card> BY_ID = new LinkedHashMap<>();
@@ -54,5 +72,9 @@ public final class WildcardCatalog {
 
     public static Card get(String id) {
         return BY_ID.get(id);
+    }
+
+    public static boolean isMelee(String id) {
+        return MELEE.contains(id);
     }
 }

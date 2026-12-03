@@ -539,15 +539,50 @@ final class RulesPage {
 
     private void chips(GuiGraphicsExtractor g, int x, int y, int cw) {
         ModConfig d = RulesDraft.d();
-        int chW = (cw - 4) / 2;
         boolean boost = RulesDraft.speedrunBoost(d);
-        ruleChip(g, "speedrunBoost", x, y, chW, 22, "pearl", tr("console.rules.chip.boost"),
-                tr(boost ? "console.rules.chip.on" : "console.rules.chip.off"), boost, () -> RulesDraft.setSpeedrunBoost(!boost),
-                tr("console.rules.chip.boost_tip", d.piglinPearlChancePercent, d.blazeRodChancePercent));
         boolean shop = d.shopEnabled;
-        ruleChip(g, "shopOn", x + chW + 4, y, chW, 22, "gem", tr("console.rules.chip.shop"),
-                tr(shop ? "console.rules.chip.shop_on" : "console.rules.chip.off"), shop, () -> RulesDraft.d().shopEnabled = !shop,
+        boolean draw = d.adaptiveWildcardDraw;
+        String[] titles = {tr("console.rules.chip.boost"), tr("console.rules.chip.shop"), tr("console.rules.chip.adaptive_draw")};
+        String[] states = {tr(boost ? "console.rules.chip.on" : "console.rules.chip.off"),
+                tr(shop ? "console.rules.chip.shop_on" : "console.rules.chip.off"),
+                tr(draw ? "console.rules.chip.on" : "console.rules.chip.off")};
+        int[] w = chipWidths(cw, 4, titles, states);
+        ruleChip(g, "speedrunBoost", x, y, w[0], 22, "pearl", titles[0], states[0], boost, () -> RulesDraft.setSpeedrunBoost(!boost),
+                tr("console.rules.chip.boost_tip", d.piglinPearlChancePercent, d.blazeRodChancePercent));
+        x += w[0] + 4;
+        ruleChip(g, "shopOn", x, y, w[1], 22, "gem", titles[1], states[1], shop, () -> RulesDraft.d().shopEnabled = !shop,
                 tr("console.rules.chip.shop_tip"));
+        x += w[1] + 4;
+        ruleChip(g, "adaptiveDraw", x, y, w[2], 22, "dice", titles[2], states[2], draw,
+                () -> RulesDraft.d().adaptiveWildcardDraw = !draw,
+                tr("console.rules.chip.adaptive_draw_tip", d.drawMeleeMaxBlocks, times(d.drawBehindWeightPercent),
+                        times(d.drawAheadWeightPercent)));
+    }
+
+    /** A percentage as a factor without trailing zeros: 300 → "3", 25 → "0.25". */
+    private static String times(int percent) {
+        return percent % 100 == 0 ? Integer.toString(percent / 100) : Double.toString(percent / 100.0);
+    }
+
+    /**
+     * Splits the chip row: each chip gets the width its title and state need and the room left over is shared
+     * equally; on a row too narrow for all of them, the width is shared in proportion to need.
+     */
+    private int[] chipWidths(int cw, int gap, String[] titles, String[] states) {
+        Font font = c.font();
+        int n = titles.length;
+        int room = cw - gap * (n - 1);
+        int[] need = new int[n];
+        int sum = 0;
+        for (int i = 0; i < n; i++) {
+            need[i] = Math.max(font.width(titles[i]), font.width(states[i])) + 28;
+            sum += need[i];
+        }
+        int[] w = new int[n];
+        for (int i = 0; i < n; i++) {
+            w[i] = sum <= room ? need[i] + (room - sum) / n : need[i] * room / sum;
+        }
+        return w;
     }
 
     /** Switch chip: on toggle the chip inverts for one frame, the icon pops, the state word climbs in from below in two steps. */

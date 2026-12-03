@@ -6,6 +6,7 @@ import com.xiaoming.hunterwildcard.client.key.HunterWildcardKeyBindings;
 import com.xiaoming.hunterwildcard.client.render.SupplyDropsClient;
 import com.xiaoming.hunterwildcard.game.GameState;
 import com.xiaoming.hunterwildcard.game.RunnerVictoryType;
+import com.xiaoming.hunterwildcard.network.CardHintsPayload;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.ConfigSnapshot;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.SupplyDrop;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
@@ -149,6 +150,7 @@ final class TopRail {
         }
         dropMarkers(f, track != null, rx, rw, cx, ppd);
         goalMarker(f, rx, rw, cx, ppd);
+        cardMarkers(f, rx, rw, cx, ppd);
         if (track != null && track.target() != null && track.target().dimension().equals(f.dimension)) {
             BlockPos p = track.target().pos();
             marker(f, HudLayout.bearing(f.eye, p.getX() + 0.5, p.getZ() + 0.5), Integer.toString(distance(f, p)), Ui.RUN,
@@ -191,6 +193,29 @@ final class TopRail {
         BlockPos goal = new BlockPos(config.targetX(), config.targetY(), config.targetZ());
         marker(f, HudLayout.bearing(f.eye, goal.getX() + 0.5, goal.getZ() + 0.5), Integer.toString(distance(f, goal)), Ui.LIME,
                 rx, rw, cx, ppd, f.now - shownAt, true);
+    }
+
+    /**
+     * Positions the running card marks, in this dimension only: an incoming airdrop in magenta, the structure each
+     * runner is heading for in the runner colour with the runner's name, and a runner's own next structure as a lime
+     * square.
+     */
+    private static void cardMarkers(HudFrame f, int rx, int rw, int cx, float ppd) {
+        String here = f.dimension.identifier().toString();
+        for (CardHintsPayload.Mark mark : CardHints.marks()) {
+            if (!mark.dimension().equals(here)) {
+                continue;
+            }
+            BlockPos p = new BlockPos(mark.x(), (int) Math.floor(f.eye.y), mark.z());
+            double bearing = HudLayout.bearing(f.eye, p.getX() + 0.5, p.getZ() + 0.5);
+            String dist = Integer.toString(distance(f, p));
+            switch (mark.kind()) {
+                case CardHintsPayload.AIRDROP -> marker(f, bearing, dist, Ui.MAG, rx, rw, cx, ppd, -1L);
+                case CardHintsPayload.ROUTE -> marker(f, bearing, mark.label().isEmpty() ? dist : mark.label() + " " + dist,
+                        Ui.RUN, rx, rw, cx, ppd, -1L);
+                default -> marker(f, bearing, dist, Ui.LIME, rx, rw, cx, ppd, -1L, true);
+            }
+        }
     }
 
     private static void marker(HudFrame f, double bearing, String label, int color, int rx, int rw, int cx, float ppd, long markedAgo) {
@@ -301,6 +326,10 @@ final class TopRail {
         }
         if (track != null && track.name() != null) {
             cy += chip(f, "track", cy, new Part(HudLayout.tr("hud2.chip.track"), Ui.MUTED), new Part(track.name(), Ui.RUN));
+        }
+        if (!CardHints.task().isEmpty()) {
+            cy += chip(f, "card_task", cy, new Part(HudLayout.tr("hud2.chip.card_task"), Ui.MUTED),
+                    new Part(HudLayout.spec(CardHints.task()), Ui.LIME));
         }
         if ("none".equals(f.team)) {
             cy += chip(f, "spec", cy, new Part(HudLayout.tr("hud2.chip.spectating"), Ui.PAPER),
