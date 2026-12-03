@@ -29,6 +29,12 @@ public final class Icons {
         PALETTE['o'] = 0xFFFF9A2E;
         PALETTE['h'] = 0xFF4A3424;
         PALETTE['V'] = 0xFFE7B8FF;
+        // Iron gear of the shop, and the liquids of its potions.
+        PALETTE['i'] = 0xFFDADADA;
+        PALETTE['I'] = 0xFF8E8E8E;
+        PALETTE['a'] = 0xFF7CDFFF;
+        PALETTE['A'] = 0xFF2F8FD6;
+        PALETTE['v'] = 0xFFB4B4C8;
     }
 
     public static final Map<String, String[]> ICONS = Map.ofEntries(
@@ -39,10 +45,21 @@ public final class Icons {
             Map.entry("apple", new String[]{"...b....", "....G...", ".gggggg.", "ggwggggg", "gggggggg", "gggggggg", ".gggggg.", "..gggg.."}),
             Map.entry("beef", new String[]{"........", "..mmmm..", ".mmyymm.", "mmyyyymm", "mmyyyymm", ".mmmmmm.", "..wm....", "..w....."}),
             Map.entry("bread", new String[]{"........", "........", "..YYYY..", ".YyyyyY.", "YyYyYyyY", "YyyyyyyY", ".YYYYYY.", "........"}),
-            Map.entry("helmet", new String[]{"........", "..cccc..", ".cCCCCc.", "cC....Cc", "cC....Cc", "cc....cc", "........", "........"}),
-            Map.entry("chest", new String[]{"cc....cc", "cCc..cCc", "cCCccCCc", ".cCCCCc.", ".cCCCCc.", ".cCCCCc.", ".cCCCCc.", ".cccccc."}),
-            Map.entry("legs", new String[]{".cccccc.", ".cCCCCc.", ".cC..Cc.", ".cC..Cc.", ".cC..Cc.", ".cC..Cc.", ".cc..cc.", "........"}),
-            Map.entry("boots", new String[]{"........", "........", ".cc..cc.", ".cC..Cc.", ".cC..Cc.", "cCC.cCC.", "ccc.ccc.", "........"}),
+            Map.entry("isword", new String[]{"......II", ".....IwI", "....IwI.", "b..IwI..", ".bIwI...", "..bI....", ".b.bb...", "b......."}),
+            Map.entry("helmet", new String[]{"........", "..iiii..", ".iIIIIi.", "iI....Ii", "iI....Ii", "ii....ii", "........", "........"}),
+            Map.entry("chest", new String[]{"ii....ii", "iIi..iIi", "iIIiiIIi", ".iIIIIi.", ".iIIIIi.", ".iIIIIi.", ".iIIIIi.", ".iiiiii."}),
+            Map.entry("legs", new String[]{".iiiiii.", ".iIIIIi.", ".iI..Ii.", ".iI..Ii.", ".iI..Ii.", ".iI..Ii.", ".ii..ii.", "........"}),
+            Map.entry("boots", new String[]{"........", "........", ".ii..ii.", ".iI..Ii.", ".iI..Ii.", "iII.iII.", "iii.iii.", "........"}),
+            Map.entry("potion_speed", potion('a')),
+            Map.entry("potion_invis", potion('v')),
+            Map.entry("potion_chase", potion('A')),
+            Map.entry("potion_fire", potion('o')),
+            Map.entry("flare", new String[]{"..t...g.", "g..t.t..", "...gtg..", "..rRRr..", "..rRRr..", "..rRRr..", "..rRRr..", "..kkkk.."}),
+            Map.entry("jammer", new String[]{"......s.", "......s.", "nnnnnnsn", "nVkVkVkn", "nkVkVkVn", "nVkVkVkn", "nnnnnnnn", ".n....n."}),
+            Map.entry("foresight", new String[]{".VVVVVV.", "VnnnnnnV", "VnwwwwnV", "VwwkkwwV", "VwwkkwwV", "VnwwwwnV", "VnnnnnnV", ".VVVVVV."}),
+            Map.entry("tracker", new String[]{"..ssss..", ".sppPps.", "spPPPRps", "sPPPRPPs", "sPPkPPPs", "spPPPPps", ".sppPps.", "..ssss.."}),
+            Map.entry("reroll", new String[]{"..gggg.g", ".g....gg", "g....ggg", "g.......", ".......g", "ggg....g", "gg....g.", "g.gggg.."}),
+            Map.entry("hasten", new String[]{"........", "o...o...", "oo..oo..", "ooo.ooo.", "ooo.ooo.", "oo..oo..", "o...o...", "........"}),
             Map.entry("gem", new String[]{"........", "..cccc..", ".cwCCCc.", "cwCCCCCc", ".cCCCCc.", "..cCCc..", "...cc...", "........"}),
             Map.entry("totem", new String[]{"..tttt..", ".tkttkt.", ".tttttt.", "e.tttt.e", "..tttt..", "..tttt..", "..t..t..", "..t..t.."}),
             Map.entry("axe", new String[]{"..nnn...", ".nnnnb..", ".nnnb...", "..nb....", "...b....", "....b...", ".....b..", "......b."}),
@@ -93,6 +110,13 @@ public final class Icons {
             Map.entry("underdog", "uparrow"), Map.entry("deadline", "hourglass"), Map.entry("harvest", "ore"));
 
     private Icons() {
+    }
+
+    /** A potion bottle with {@code liquid} as the colour of its content. */
+    private static String[] potion(char liquid) {
+        String l = String.valueOf(liquid);
+        return new String[]{"...bb...", "...ss...", "..s..s..", ".sLLLLs.".replace("L", l), "sLwLLLLs".replace("L", l),
+                "sLLLLLLs".replace("L", l), "sLLLLLLs".replace("L", l), ".ssssss."};
     }
 
     public static void draw(GuiGraphicsExtractor g, String icon, int x, int y, int u) {

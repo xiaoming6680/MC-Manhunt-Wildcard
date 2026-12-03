@@ -26,7 +26,7 @@ import java.util.Set;
 public final class PacketProtocolClientGameTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
-        if ("1".equals(System.getenv("HW_VISUAL_TEST_ONLY")) || "1".equals(System.getenv("HW_CONSOLE_TEST_ONLY")) || "1".equals(System.getenv("HW_DUEL_TEST_ONLY")) || "1".equals(System.getenv("HW_RULES_TEST_ONLY")) || "1".equals(System.getenv("HW_CARDS_TEST_ONLY"))) return;
+        if ("1".equals(System.getenv("HW_SHOP_TEST_ONLY")) || "1".equals(System.getenv("HW_VISUAL_TEST_ONLY")) || "1".equals(System.getenv("HW_CONSOLE_TEST_ONLY")) || "1".equals(System.getenv("HW_DUEL_TEST_ONLY")) || "1".equals(System.getenv("HW_RULES_TEST_ONLY")) || "1".equals(System.getenv("HW_CARDS_TEST_ONLY"))) return;
         if ("1".equals(System.getenv("HW_WATER_INPUT_TEST_ONLY"))) return;
         if ("1".equals(System.getenv("HW_INVENTORY_TEST_ONLY")) || "1".equals(System.getenv("HW_SPECTATE_TEST_ONLY"))) return;
         ConfigSnapshot base = ConfigSnapshot.from(new ModConfig());

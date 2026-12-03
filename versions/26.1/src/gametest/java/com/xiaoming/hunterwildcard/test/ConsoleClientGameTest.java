@@ -23,7 +23,7 @@ import org.lwjgl.glfw.GLFW;
 public final class ConsoleClientGameTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext c) {
-        for (String only : List.of("HW_WATER_INPUT_TEST_ONLY", "HW_NETWORK_TEST_ONLY", "HW_INVENTORY_TEST_ONLY",
+        for (String only : List.of("HW_SHOP_TEST_ONLY", "HW_WATER_INPUT_TEST_ONLY", "HW_NETWORK_TEST_ONLY", "HW_INVENTORY_TEST_ONLY",
                 "HW_SPECTATE_TEST_ONLY", "HW_UI_TEST_ONLY", "HW_VISUAL_TEST_ONLY", "HW_DUEL_TEST_ONLY", "HW_RULES_TEST_ONLY", "HW_CARDS_TEST_ONLY")) {
             if ("1".equals(System.getenv(only))) {
                 return;
@@ -104,8 +104,26 @@ public final class ConsoleClientGameTest implements FabricClientGameTest {
         c.takeScreenshot(shot);
     }
 
+    /** Gear stops at iron, the iron set costs 32 in all, and the totem is the only runner-only offer at 40. */
+    private static void shopCatalog() {
+        for (com.xiaoming.hunterwildcard.shop.ShopCatalog.Offer offer : com.xiaoming.hunterwildcard.shop.ShopCatalog.OFFERS) {
+            if (offer.id().contains("diamond")) {
+                throw new AssertionError("Shop still sells " + offer.id());
+            }
+        }
+        int ironSet = 0;
+        for (String id : List.of("iron_helmet", "iron_chestplate", "iron_leggings", "iron_boots")) {
+            ironSet += com.xiaoming.hunterwildcard.shop.ShopCatalog.get(id).cost();
+        }
+        com.xiaoming.hunterwildcard.shop.ShopCatalog.Offer totem = com.xiaoming.hunterwildcard.shop.ShopCatalog.get("totem");
+        if (ironSet != 32 || totem.cost() != 40 || totem.only() != com.xiaoming.hunterwildcard.team.PlayerRole.RUNNER) {
+            throw new AssertionError("Shop prices: iron set " + ironSet + ", totem " + totem.cost());
+        }
+    }
+
     /** Shop, tracking radar and the result page (with a made-up finished round). */
     private static void otherScreens(ClientGameTestContext c, String p) {
+        shopCatalog();
         c.runOnClient(client -> client.setScreen(new ShopScreen()));
         c.waitTicks(40);
         c.takeScreenshot(p + "shop");
@@ -130,10 +148,14 @@ public final class ConsoleClientGameTest implements FabricClientGameTest {
             String out = "hunterwildcard.ui.member.out";
             String alive = "hunterwildcard.ui.member.alive";
             List<HunterWildcardPackets.MemberEntry> members = List.of(
-                    new HunterWildcardPackets.MemberEntry("Player0", hunter, alive, -1, 0, 3, 2, 41),
-                    new HunterWildcardPackets.MemberEntry("Herobrine_x", hunter, alive, -1, 0, 1, 4, 18),
-                    new HunterWildcardPackets.MemberEntry("Alex", runner, alive, 2, 0, 1, 1, 33),
-                    new HunterWildcardPackets.MemberEntry("Notch", runner, out, 0, 0, 0, 3, 12));
+                    new HunterWildcardPackets.MemberEntry("Player0", hunter, alive, -1, 0, 3, 2, 41,
+                            java.util.Map.of("chase_swiftness", 2, "iron_sword", 1, "rift_tracker", 1)),
+                    new HunterWildcardPackets.MemberEntry("Herobrine_x", hunter, alive, -1, 0, 1, 4, 18, java.util.Map.of()),
+                    // More purchases than the column holds: the rest are counted after the icons.
+                    new HunterWildcardPackets.MemberEntry("Alex", runner, alive, 2, 0, 1, 1, 33, ordered("bread", 2, "ender_pearl", 3,
+                            "iron_chestplate", 1, "escape_swiftness", 2, "escape_invisibility", 1, "signal_jammer", 2,
+                            "wildcard_foresight", 1, "wildcard_reroll", 1, "totem", 1)),
+                    new HunterWildcardPackets.MemberEntry("Notch", runner, out, 0, 0, 0, 3, 12, java.util.Map.of("supply_flare", 1)));
             List<HunterWildcardPackets.RoundEvent> events = List.of(
                     new HunterWildcardPackets.RoundEvent(180, "wildcard", "", "hunterwildcard.console.event.wildcard\u001Fhunterwildcard.wildcard.flash.name"),
                     new HunterWildcardPackets.RoundEvent(305, "kill", "hunter", "hunterwildcard.console.event.kill\u001FPlayer0\u001FNotch"),
@@ -154,6 +176,15 @@ public final class ConsoleClientGameTest implements FabricClientGameTest {
             ClientGameStatus.details = saved.get();
         });
         c.waitTicks(5);
+    }
+
+    /** Offer id -> count in the given order, as the server sends purchases (catalog order). */
+    private static java.util.Map<String, Integer> ordered(Object... pairs) {
+        java.util.Map<String, Integer> map = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < pairs.length; i += 2) {
+            map.put((String) pairs[i], (Integer) pairs[i + 1]);
+        }
+        return map;
     }
 
     private static void setLanguage(ClientGameTestContext c, String code) {

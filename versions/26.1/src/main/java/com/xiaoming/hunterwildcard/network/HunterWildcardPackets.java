@@ -206,10 +206,14 @@ public class HunterWildcardPackets {
         }
     }
 
-    /** Points of the player this round, the last change and its reason (a spec), and purchases per shop offer. */
-    public static void sendPoints(ServerPlayer player, int points, int delta, String reason, Map<String, Integer> bought) {
+    /**
+     * Points of the player this round, the last change and its reason (a spec), purchases per shop offer and the
+     * price of every offer on sale.
+     */
+    public static void sendPoints(ServerPlayer player, int points, int delta, String reason, Map<String, Integer> bought,
+                                  Map<String, Integer> prices) {
         if (ServerPlayNetworking.canSend(player, S2C_POINTS)) {
-            ServerPlayNetworking.send(player, new PointsPayload(points, delta, reason, bought));
+            ServerPlayNetworking.send(player, new PointsPayload(points, delta, reason, bought, prices));
         }
     }
 
@@ -316,6 +320,13 @@ public class HunterWildcardPackets {
 
     public static void sendHudFeedback(GameContext context, String title, String line1, String line2, String style) {
         sendHudFeedback(context.getServer(), title, line1, line2, style);
+    }
+
+    /** HUD feedback for one player only. */
+    public static void sendHudFeedback(ServerPlayer player, String title, String line1, String line2, String style) {
+        if (ServerPlayNetworking.canSend(player, S2C_HUD_FEEDBACK)) {
+            ServerPlayNetworking.send(player, new HudFeedbackPayload(title, line1, line2, style));
+        }
     }
 
     public static void sendHudFeedback(MinecraftServer server, String title, String line1, String line2, String style) {
@@ -529,7 +540,7 @@ public class HunterWildcardPackets {
         }
 
         GameManager manager = GameManager.getInstance();
-        if (!manager.reloadConfig()) {
+        if (!manager.reloadConfig(player.level().getServer())) {
             fail(player, HunterWildcardText.spec("msg.config.cannot_reload_started"));
             return;
         }
@@ -1772,8 +1783,12 @@ public class HunterWildcardPackets {
         }
     }
 
-    /** nearest=true asks for automatic nearest-runner tracking; otherwise targetId names the runner. */
-    public record PointsPayload(int points, int delta, String reason, Map<String, Integer> bought) implements CustomPacketPayload {
+    /**
+     * The player's points, the last change and its reason (a spec), purchases per offer id, and {@code prices}: offer
+     * id -> price for every offer on sale (offers of switched-off categories are absent).
+     */
+    public record PointsPayload(int points, int delta, String reason, Map<String, Integer> bought, Map<String, Integer> prices)
+            implements CustomPacketPayload {
         public static final StreamCodec<RegistryFriendlyByteBuf, PointsPayload> CODEC =
                 StreamCodec.ofMember(PointsPayload::write, PointsPayload::read);
 
@@ -1781,26 +1796,38 @@ public class HunterWildcardPackets {
             buf.writeVarInt(points);
             buf.writeVarInt(delta);
             buf.writeUtf(reason, 1024);
-            buf.writeVarInt(bought.size());
-            bought.forEach((id, n) -> {
+            writeCounts(buf, bought);
+            writeCounts(buf, prices);
+        }
+
+        private static void writeCounts(RegistryFriendlyByteBuf buf, Map<String, Integer> counts) {
+            buf.writeVarInt(counts.size());
+            counts.forEach((id, n) -> {
                 buf.writeUtf(id, 64);
                 buf.writeVarInt(n);
             });
+        }
+
+        private static Map<String, Integer> readCounts(RegistryFriendlyByteBuf buf) {
+            int n = buf.readVarInt();
+            if (n < 0 || n > 64) {
+                throw new IllegalArgumentException("Invalid shop entry count");
+            }
+            Map<String, Integer> counts = new LinkedHashMap<>();
+            for (int i = 0; i < n; i++) {
+                counts.put(buf.readUtf(64), buf.readVarInt());
+            }
+            return counts;
         }
 
         private static PointsPayload read(RegistryFriendlyByteBuf buf) {
             int points = buf.readVarInt();
             int delta = buf.readVarInt();
             String reason = buf.readUtf(1024);
-            int n = buf.readVarInt();
-            if (n < 0 || n > 64) {
-                throw new IllegalArgumentException("Invalid purchase count");
-            }
-            Map<String, Integer> bought = new LinkedHashMap<>();
-            for (int i = 0; i < n; i++) {
-                bought.put(buf.readUtf(64), buf.readVarInt());
-            }
-            return new PointsPayload(points, delta, reason, Map.copyOf(bought));
+            Map<String, Integer> bought = readCounts(buf);
+            // Ordered like the catalog; Map.copyOf would lose the order.
+            Map<String, Integer> prices = java.util.Collections.unmodifiableMap(readCounts(buf));
+            return new PointsPayload(points, delta, reason, Map.copyOf(bought), prices);
         }
 
         @Override
@@ -1913,7 +1940,13 @@ public class HunterWildcardPackets {
         }
     }
     /** A roster row; kills, deaths and points are this round's counts (0 while hidden). */
-    public record MemberEntry(String name, String role, String state, int lives, int respawnSeconds, int kills, int deaths, int points) {
+    /** {@code bought}: the member's shop purchases of the round (offer id -> count); empty while hidden from the viewer. */
+    public record MemberEntry(String name, String role, String state, int lives, int respawnSeconds, int kills, int deaths, int points,
+                              Map<String, Integer> bought) {
+        public MemberEntry(String name, String role, String state, int lives, int respawnSeconds, int kills, int deaths, int points) {
+            this(name, role, state, lives, respawnSeconds, kills, deaths, points, Map.of());
+        }
+
         public MemberEntry(String name, String role, String state, int lives, int respawnSeconds) {
             this(name, role, state, lives, respawnSeconds, 0, 0, 0);
         }
@@ -1937,13 +1970,14 @@ public class HunterWildcardPackets {
             for (MemberEntry e : entries) {
                 b.writeUtf(e.name()); b.writeUtf(e.role()); b.writeUtf(e.state()); b.writeInt(e.lives()); b.writeInt(e.respawnSeconds());
                 b.writeVarInt(e.kills()); b.writeVarInt(e.deaths()); b.writeVarInt(e.points());
+                PointsPayload.writeCounts(b, e.bought());
             }
         }
         private static List<MemberEntry> members(RegistryFriendlyByteBuf b) {
             int n = b.readVarInt(); if (n < 0 || n > 1024) throw new IllegalArgumentException("Invalid roster size");
             List<MemberEntry> result = new ArrayList<>();
             for (int i=0; i<n; i++) result.add(new MemberEntry(b.readUtf(256), b.readUtf(64), b.readUtf(64), b.readInt(), b.readInt(),
-                    b.readVarInt(), b.readVarInt(), b.readVarInt()));
+                    b.readVarInt(), b.readVarInt(), b.readVarInt(), java.util.Collections.unmodifiableMap(PointsPayload.readCounts(b))));
             return List.copyOf(result);
         }
         private void write(RegistryFriendlyByteBuf b) {

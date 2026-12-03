@@ -52,6 +52,10 @@ final class TopRail {
     private static final int ALERT_H = 34;
     private static final String COMPASS_TAG = "hunterwildcard_compass";
     private static final String TARGETING_KEY = HunterWildcardText.key("item.tracking_compass.targeting");
+    private static final String COMPASS_KEY = HunterWildcardText.key("item.tracking_compass.");
+    private static final String PORTAL_KEY = HunterWildcardText.key("item.tracking_compass.targeting_portal");
+    private static final String EXIT_KEY = HunterWildcardText.key("item.tracking_compass.targeting_exit");
+    private static final String JAMMED_KEY = HunterWildcardText.key("item.tracking_compass.jammed");
     private static final Map<String, Long> CHIP_SEEN = new HashMap<>();
     private static final Set<String> DRAWN = new HashSet<>();
     private static final Set<BlockPos> KNOWN_DROPS = new HashSet<>();
@@ -63,8 +67,11 @@ final class TopRail {
     private record Part(String text, int color) {
     }
 
-    /** The tracking compass: the target's name as the compass names it, and its last lodestone position. */
-    private record Track(String name, GlobalPos target) {
+    /**
+     * The tracking compass: the target's name as the compass names it, its last lodestone position, whether it points
+     * at the portal the target left through (Rift Tracker), and the seconds of signal jamming left (-1: not jammed).
+     */
+    private record Track(String name, GlobalPos target, boolean portal, int jamSeconds) {
     }
 
     private TopRail() {
@@ -276,8 +283,37 @@ final class TopRail {
                 continue;
             }
             LodestoneTracker tracker = stack.get(DataComponents.LODESTONE_TRACKER);
-            return new Track(targetName(stack.get(DataComponents.ITEM_NAME)),
-                    tracker == null ? null : tracker.target().orElse(null));
+            Component name = stack.get(DataComponents.ITEM_NAME);
+            TranslatableContents title = title(name);
+            boolean portal = title != null && (title.getKey().equals(PORTAL_KEY) || title.getKey().equals(EXIT_KEY));
+            int jam = -1;
+            if (title != null && title.getKey().equals(JAMMED_KEY) && title.getArgs().length > 0) {
+                Object arg = title.getArgs()[0];
+                try {
+                    jam = Integer.parseInt(arg instanceof Component c ? c.getString() : String.valueOf(arg));
+                } catch (NumberFormatException e) {
+                    // The countdown is only shown on the chip; an unreadable one still marks the compass as jammed.
+                    jam = 0;
+                }
+            }
+            return new Track(targetName(name), tracker == null ? null : tracker.target().orElse(null), portal, jam);
+        }
+        return null;
+    }
+
+    /** The compass title's own translation: the name itself or its first translated part; null when there is none. */
+    private static TranslatableContents title(Component name) {
+        if (name == null) {
+            return null;
+        }
+        if (name.getContents() instanceof TranslatableContents t && t.getKey().startsWith(COMPASS_KEY)) {
+            return t;
+        }
+        for (Component sibling : name.getSiblings()) {
+            TranslatableContents found = title(sibling);
+            if (found != null) {
+                return found;
+            }
         }
         return null;
     }
@@ -324,7 +360,13 @@ final class TopRail {
             cy += chip(f, "duel", cy, new Part(HudLayout.tr("hud2.chip.duel"), Ui.LIME),
                     new Part(HudLayout.tr("hud2.chip.duel_watch", HunterWildcardKeyBindings.duelWatchKeyName()), Ui.MUTED));
         }
-        if (track != null && track.name() != null) {
+        if (track != null && track.jamSeconds() >= 0) {
+            cy += chip(f, "jam", cy, true, new Part(HudLayout.tr("hud2.chip.jammed"), Ui.MAG),
+                    new Part(HudLayout.clock(track.jamSeconds() * 1000L), Ui.PAPER));
+        } else if (track != null && track.name() != null && track.portal()) {
+            cy += chip(f, "track", cy, new Part(HudLayout.tr("hud2.chip.track"), Ui.MUTED), new Part(track.name(), Ui.RUN),
+                    new Part(HudLayout.tr("hud2.chip.track_portal"), Ui.MUTED));
+        } else if (track != null && track.name() != null) {
             cy += chip(f, "track", cy, new Part(HudLayout.tr("hud2.chip.track"), Ui.MUTED), new Part(track.name(), Ui.RUN));
         }
         if (!CardHints.task().isEmpty()) {

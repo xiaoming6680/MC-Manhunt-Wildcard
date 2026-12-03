@@ -73,7 +73,7 @@ The kill feed and point tickets appear at the top right (the attacker's name on 
 
 ## Points shop
 
-Press **B**. Points are earned during a round and reset with it; click an item, then click it again within 3 seconds to buy. Each item has a per-round limit.
+Press **B**. Points are earned during a round and reset with it; click an item, then click it again within 3 seconds to buy. Each item has a per-round limit. The shop adds choices, not shortcuts: weapons and armor stop at iron, so diamonds still have to be found; runner items help them get away, hunter items help them catch up.
 
 ![Points shop](screenshot/2.0/en/shop.webp)
 
@@ -85,23 +85,45 @@ Press **B**. Points are earned during a round and reset with it; click an item, 
 | Win a duel / Lose a duel | 5 / 2 |
 | Runners, every 5 minutes alive | 2 |
 
+A hunter's runner kills in one round pay 5, 4, then 3 points for every further kill. The side with fewer players earns 1.5 times the points (rounded half up).
+
 <details>
 <summary>Items</summary>
 
 | Item | Price | Per round |
 | --- | --- | --- |
-| Diamond sword | 25 | 1 |
-| Bow | 18 | 1 |
-| Arrows ×16 | 6 | 2 |
-| Ender pearl | 8 | 3 |
-| Golden apples ×2 | 10 | 8 |
-| Cooked beef ×16 | 5 | 4 |
-| Bread ×16 | 3 | 4 |
-| Diamond helmet / chestplate / leggings / boots | 28 / 42 / 38 / 26 | 1 each |
-| Diamonds ×4 | 20 | 4 |
-| Totem of Undying (runners only) | 50 | 1 |
+| Bread ×16 / Cooked beef ×16 | 2 / 4 | 4 each |
+| Golden apple | 8 | 3 |
+| Ender pearls ×2 | 6 | 3 |
+| Arrows ×16 / Bow | 4 / 10 | 3 / 1 |
+| Iron sword | 6 | 1 |
+| Iron helmet / chestplate / leggings / boots | 6 / 10 / 9 / 7 | 1 each |
+| Escape Swiftness Potion (runners only, Speed I, 3 min) | 8 | 2 |
+| Escape Invisibility Potion (runners only, 1 min) | 12 | 1 |
+| Chase Swiftness Potion (hunters only, Speed II, 90 s) | 10 | 2 |
+| Chase Fire Resistance Potion (hunters only, 3 min) | 8 | 2 |
+| Supply Flare | 20 | 1 |
+| Signal Jammer (runners only) | 15 | 2 |
+| Rift Tracker (hunters only) | 15 | 1 |
+| Wildcard Foresight (runners only) | 10 | 2 |
+| Wildcard Reroll | 30 | 1 |
+| Wildcard Hasten | 20 | 1 |
+| Totem of Undying (runners only) | 40 | 1 |
 
 </details>
+
+The shop's own items are used with right-click. They only work in the round they were bought in and are removed when the next round starts:
+
+| Item | Effect |
+| --- | --- |
+| Supply Flare | Calls one supply drop near the user; every player learns where it lands 20 seconds ahead. |
+| Signal Jammer | Every hunter's tracking compass loses its target and spins for 30 seconds; another jammer adds 30 seconds. The hunters' compass rail shows the time left. |
+| Rift Tracker | For the rest of the round, while the tracked runner is in another dimension, the compass points to where they left the hunter's dimension (usually the portal they took). |
+| Wildcard Foresight | Tells the user which wildcard comes next; that card is then the next one drawn. |
+| Wildcard Reroll | Used within 5 seconds of a reveal, replaces the card with another; each card can be rerolled at most once per round on the whole server. |
+| Wildcard Hasten | Used while no wildcard is in play, the next card starts at once. |
+
+Prices and categories can be changed in `config/hunterwildcard.json`: `shopPrices` lists the price of every item (delete an entry to restore its default price), and `shopCategories` switches whole categories off (food, weapon, armor, consumable, potion, gadget, wildcard, rare). Run `/hw config reload` before a round starts to apply them. The "Purchases" column of the result page lists what each player bought in the round.
 
 ## Duel
 
@@ -281,7 +303,7 @@ Minecraft `26.1–26.2`（2.0）· `1.21.1–1.21.11`（1.4.6）· Fabric · 22 
 
 ## 积分商城
 
-按 **B** 打开。积分在对局中获得、随对局清零；同一件商品单击后 3 秒内再次单击即购买，每局有购买上限。
+按 **B** 打开。积分在对局中获得、随对局清零；同一件商品单击后 3 秒内再次单击即购买，每局有购买上限。商城只增加选择，不提供捷径：武器与护甲最高为铁制，钻石须自行获取；逃亡者的商品用于脱身，猎人的商品用于追击。
 
 ![积分商城](screenshot/2.0/zh/shop.webp)
 
@@ -293,23 +315,45 @@ Minecraft `26.1–26.2`（2.0）· `1.21.1–1.21.11`（1.4.6）· Fabric · 22 
 | 决斗获胜 / 决斗落败 | 5 / 2 |
 | 逃亡者每存活 5 分钟 | 2 |
 
+同一名猎人在一局内击杀逃亡者，所得积分依次为 5、4、3，此后每次 3 分。人数较少的一方获得的积分乘以 1.5（四舍五入）。
+
 <details>
 <summary>商品列表</summary>
 
 | 商品 | 价格 | 每局上限 |
 | --- | --- | --- |
-| 钻石剑 | 25 | 1 |
-| 弓 | 18 | 1 |
-| 箭 ×16 | 6 | 2 |
-| 末影珍珠 | 8 | 3 |
-| 金苹果 ×2 | 10 | 8 |
-| 熟牛肉 ×16 | 5 | 4 |
-| 面包 ×16 | 3 | 4 |
-| 钻石头盔 / 胸甲 / 护腿 / 靴子 | 28 / 42 / 38 / 26 | 各 1 |
-| 钻石 ×4 | 20 | 4 |
-| 不死图腾（仅逃亡者） | 50 | 1 |
+| 面包 ×16 / 熟牛肉 ×16 | 2 / 4 | 各 4 |
+| 金苹果 | 8 | 3 |
+| 末影珍珠 ×2 | 6 | 3 |
+| 箭 ×16 / 弓 | 4 / 10 | 3 / 1 |
+| 铁剑 | 6 | 1 |
+| 铁头盔 / 胸甲 / 护腿 / 靴子 | 6 / 10 / 9 / 7 | 各 1 |
+| 逃脱迅捷药水（仅逃亡者，速度 I，3 分钟） | 8 | 2 |
+| 逃脱隐身药水（仅逃亡者，隐身，1 分钟） | 12 | 1 |
+| 追击迅捷药水（仅猎人，速度 II，90 秒） | 10 | 2 |
+| 追击抗火药水（仅猎人，抗火，3 分钟） | 8 | 2 |
+| 空投信号弹 | 20 | 1 |
+| 信号干扰器（仅逃亡者） | 15 | 2 |
+| 跨维度追踪器（仅猎人） | 15 | 1 |
+| 预知外卡（仅逃亡者） | 10 | 2 |
+| 重抽外卡 | 30 | 1 |
+| 提前触发外卡 | 20 | 1 |
+| 不死图腾（仅逃亡者） | 40 | 1 |
 
 </details>
+
+专属道具右键使用，只在购买它的那一局有效，下一局开始时自动删除：
+
+| 道具 | 效果 |
+| --- | --- |
+| 空投信号弹 | 在使用者附近呼叫一只补给空投，全体玩家提前 20 秒得知落点。 |
+| 信号干扰器 | 所有猎人的追踪指南针失去目标并旋转 30 秒，再次使用延长 30 秒；猎人的罗盘条显示剩余时间。 |
+| 跨维度追踪器 | 本局剩余时间内，目标逃亡者位于其他维度时，指南针指向其离开本维度的位置（通常为所经过的传送门）。 |
+| 预知外卡 | 告知使用者下一张外卡，该外卡随后必定被抽出。 |
+| 重抽外卡 | 外卡揭晓后 5 秒内使用，将其更换为另一张；每张外卡每局在全服至多被重抽一次。 |
+| 提前触发外卡 | 没有外卡生效时使用，下一张外卡立即开始。 |
+
+价格与分类可在 `config/hunterwildcard.json` 中调整：`shopPrices` 记录每件商品的价格（删除某一项即恢复默认价格），`shopCategories` 可关闭整个分类（food、weapon、armor、consumable、potion、gadget、wildcard、rare）。修改后在对局开始前执行 `/hw config reload` 生效。结算页的「本局购买」一栏列出每名玩家本局购买的商品。
 
 ## 决斗
 

@@ -4,6 +4,7 @@ import com.xiaoming.hunterwildcard.config.ModConfig;
 import com.xiaoming.hunterwildcard.game.GameContext;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.CompassTargetEntry;
+import com.xiaoming.hunterwildcard.shop.ShopEffects;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
 import com.xiaoming.hunterwildcard.util.PlayerUtil;
 import com.xiaoming.hunterwildcard.wildcard.WildcardRule;
@@ -34,6 +35,10 @@ import net.minecraft.world.phys.Vec3;
  * The hunters' tracking compass. Each hunter either follows the nearest runner (default) or a runner
  * they picked: sneak + right-click cycles through nearest / each runner, plain right-click opens a
  * selection menu. The item name always shows the current target and distance.
+ *
+ * <p>Shop effects: while a runner's Signal Jammer runs, every tracking compass spins with no target and the menu is
+ * unavailable. A hunter with a Rift Tracker sees a runner who is in another dimension at the spot where that runner
+ * left the hunter's dimension (usually the portal they took).</p>
  */
 public class CompassTracker {
     private static final String LEGACY_TRACKING_COMPASS_NAME = "追猎指南针";
@@ -45,11 +50,16 @@ public class CompassTracker {
 
     /** hunter -> chosen runner; absent means "nearest runner". */
     private final Map<UUID, UUID> selectedTargets = new HashMap<>();
-    /** runner -> where they were last tick. */
+    /** Each runner's position on the previous tick, to notice a change of dimension. */
     private final Map<UUID, GlobalPos> lastSeen = new HashMap<>();
-    /** runner -> dimension -> the last spot they stood on before leaving that dimension (usually a portal). */
+    /** runner -> dimension -> last position there before the runner left it. */
     private final Map<UUID, Map<ResourceKey<Level>, BlockPos>> exits = new HashMap<>();
+    private ShopEffects shopEffects = new ShopEffects();
     private int updateTicks;
+
+    public void setShopEffects(ShopEffects shopEffects) {
+        this.shopEffects = shopEffects;
+    }
 
     public void reset() {
         updateTicks = 0;
@@ -58,8 +68,17 @@ public class CompassTracker {
         exits.clear();
     }
 
+    /** Updates the compasses on the next tick, e.g. after a jammer started or a tracker was bought. */
+    public void refreshSoon() {
+        updateTicks = Math.min(updateTicks, 1);
+    }
+
     public void tick(GameContext context, WildcardRule activeRule) {
-        trackExits(context);
+        recordExits(context);
+        if (shopEffects.jammed(context.getServer())) {
+            // The countdown in the compass name changes every second.
+            updateTicks = Math.min(updateTicks, 20);
+        }
         updateTicks--;
         if (updateTicks > 0) {
             return;
@@ -72,23 +91,6 @@ public class CompassTracker {
     public static int interval(ModConfig config, WildcardRule activeRule) {
         int normal = config.getCompassUpdateTicks();
         return activeRule instanceof HunterRadarRule ? Math.min(normal, RADAR_UPDATE_TICKS) : normal;
-    }
-
-    /** Notes, every tick, the spot each runner stood on last in a dimension they have just left. */
-    private void trackExits(GameContext context) {
-        for (ServerPlayer runner : context.getRunners()) {
-            GlobalPos now = GlobalPos.of(runner.level().dimension(), runner.blockPosition());
-            GlobalPos before = lastSeen.put(runner.getUUID(), now);
-            if (before != null && before.dimension() != now.dimension() && !runner.isSpectator()) {
-                exits.computeIfAbsent(runner.getUUID(), id -> new HashMap<>()).put(before.dimension(), before.pos());
-            }
-        }
-    }
-
-    /** Where the runner last left {@code dimension}, or null when they never did this round. */
-    public BlockPos exitOf(UUID runner, ResourceKey<Level> dimension) {
-        Map<ResourceKey<Level>, BlockPos> byDimension = exits.get(runner);
-        return byDimension == null ? null : byDimension.get(dimension);
     }
 
     public void onConfigChanged(ModConfig config) {
@@ -169,8 +171,36 @@ public class CompassTracker {
         updateTicks = Math.min(updateTicks, 1);
     }
 
+    /**
+     * Remembers where each runner was last seen in every dimension they left. A runner waiting to respawn is a
+     * spectator and is skipped, so a death followed by a respawn elsewhere is not taken for a portal.
+     */
+    private void recordExits(GameContext context) {
+        for (ServerPlayer runner : context.getRunners()) {
+            if (runner.isSpectator()) {
+                lastSeen.remove(runner.getUUID());
+                continue;
+            }
+            GlobalPos now = GlobalPos.of(runner.level().dimension(), runner.blockPosition());
+            GlobalPos before = lastSeen.put(runner.getUUID(), now);
+            if (before != null && !before.dimension().equals(now.dimension())) {
+                exits.computeIfAbsent(runner.getUUID(), id -> new HashMap<>()).put(before.dimension(), before.pos());
+            }
+        }
+    }
+
+    /** Where {@code runner} left {@code dimension}, or null when they were never seen leaving it. */
+    public BlockPos exitOf(UUID runner, ResourceKey<Level> dimension) {
+        Map<ResourceKey<Level>, BlockPos> byDimension = exits.get(runner);
+        return byDimension == null ? null : byDimension.get(dimension);
+    }
+
     /** Right-click: opens the client-side selection menu. */
     public void openMenu(GameContext context, ServerPlayer hunter) {
+        if (shopEffects.jammed(context.getServer())) {
+            hunter.sendSystemMessage(HunterWildcardText.translatable("msg.compass.jammed").withStyle(ChatFormatting.LIGHT_PURPLE), true);
+            return;
+        }
         UUID selected = selectedTargets.get(hunter.getUUID());
         List<CompassTargetEntry> entries = new ArrayList<>();
         for (ServerPlayer runner : trackableRunners(context)) {
@@ -230,11 +260,18 @@ public class CompassTracker {
 
     private void updateHunterCompasses(GameContext context, WildcardRule activeRule) {
         List<ServerPlayer> runners = trackableRunners(context);
+        boolean jammed = shopEffects.jammed(context.getServer());
         for (ServerPlayer hunter : context.getHunters()) {
             if (hunter.isSpectator()) {
                 continue;
             }
             giveCompass(hunter);
+            if (jammed) {
+                // A tracker without a target makes the vanilla compass spin.
+                updateCompassStacks(hunter, new LodestoneTracker(Optional.empty(), false),
+                        HunterWildcardText.translatable("item.tracking_compass.jammed", shopEffects.jamSecondsLeft(context.getServer())));
+                continue;
+            }
             ServerPlayer runner = resolveTarget(context, hunter, runners);
             if (runner == null) {
                 updateCompassStacks(hunter, null, HunterWildcardText.translatable("item.tracking_compass.no_target"));
@@ -242,7 +279,9 @@ public class CompassTracker {
             }
 
             boolean sameDimension = runner.level() == hunter.level();
-            BlockPos exit = sameDimension || !(activeRule instanceof HunterRadarRule)
+            boolean riftTracker = shopEffects.hasRiftTracker(hunter.getUUID());
+            // Hunter Radar and a bought Rift Tracker point across dimensions: to where the runner left the hunter's dimension.
+            BlockPos exit = sameDimension || !(riftTracker || activeRule instanceof HunterRadarRule)
                     ? null : exitOf(runner.getUUID(), hunter.level().dimension());
             GlobalPos globalPos;
             Component name;
@@ -251,10 +290,9 @@ public class CompassTracker {
                 name = HunterWildcardText.translatable("item.tracking_compass.targeting", PlayerUtil.displayNameText(runner),
                         PlayerUtil.roundDistance(Math.sqrt(hunter.distanceToSqr(runner))));
             } else if (exit != null) {
-                // The radar points across dimensions: to where the runner left the hunter's dimension.
                 globalPos = GlobalPos.of(hunter.level().dimension(), exit);
-                name = HunterWildcardText.translatable("item.tracking_compass.targeting_exit", PlayerUtil.displayNameText(runner),
-                        PlayerUtil.roundDistance(Math.sqrt(hunter.distanceToSqr(Vec3.atCenterOf(exit)))));
+                name = HunterWildcardText.translatable(riftTracker ? "item.tracking_compass.targeting_portal" : "item.tracking_compass.targeting_exit",
+                        PlayerUtil.displayNameText(runner), PlayerUtil.roundDistance(Math.sqrt(hunter.distanceToSqr(Vec3.atCenterOf(exit)))));
             } else {
                 globalPos = GlobalPos.of(runner.level().dimension(), runner.blockPosition());
                 name = HunterWildcardText.translatable("item.tracking_compass.targeting_other_dimension", PlayerUtil.displayNameText(runner));
