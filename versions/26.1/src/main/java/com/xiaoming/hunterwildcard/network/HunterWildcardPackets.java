@@ -299,6 +299,9 @@ public class HunterWildcardPackets {
         }
     }
 
+    /** Feedback style of the "Space Shift" swap: the client plays the swap transition instead of a feed card. */
+    public static final String SWAP_STYLE = "swap";
+
     public static void sendHudFeedback(GameContext context, String title, String line1, String line2, String style) {
         sendHudFeedback(context.getServer(), title, line1, line2, style);
     }

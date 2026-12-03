@@ -69,6 +69,7 @@ public final class GameHud {
         GameStatusHud.reset();
         Banners.reset();
         DuelHud.reset();
+        SwapCross.reset();
         DeathWaitOverlay.reset();
         EffectPanels.reset();
         CombatFeed.clear();
@@ -94,6 +95,7 @@ public final class GameHud {
         GameStatusHud.render(f);
         WildcardDrawOverlay.renderCountdown(f);
         WildcardDrawOverlay.renderReveal(f);
+        SwapCross.render(f);
         TopRail.renderDropAlert(f);
         Banners.renderVersus(f);
         DuelHud.render(f);

@@ -3,6 +3,7 @@ package com.xiaoming.hunterwildcard.wildcard.rules;
 import com.xiaoming.hunterwildcard.wildcard.SafeSpots;
 import net.minecraft.core.BlockPos;
 import com.xiaoming.hunterwildcard.game.GameContext;
+import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
 import com.xiaoming.hunterwildcard.wildcard.WildcardRule;
 import java.util.ArrayList;
@@ -99,6 +100,9 @@ public class SpaceShiftRule implements WildcardRule {
             }
         }
 
+        if (shifted) {
+            HunterWildcardPackets.sendHudFeedback(context, "", "", "", HunterWildcardPackets.SWAP_STYLE);
+        }
         String key = shifted ? "msg.wildcard.space_shift.shifted" : "msg.wildcard.space_shift.nobody";
         for (ServerPlayer player : context.getParticipants()) {
             player.sendSystemMessage(HunterWildcardText.translatable(key).withStyle(ChatFormatting.LIGHT_PURPLE), true);

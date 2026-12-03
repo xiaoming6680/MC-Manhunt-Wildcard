@@ -73,12 +73,13 @@ public class HunterWildcardClient implements ClientModInitializer {
                         com.xiaoming.hunterwildcard.util.HunterWildcardText.key("common.environment").equals(payload.hunterName())
                 )));
         ClientPlayNetworking.registerGlobalReceiver(HunterWildcardPackets.S2C_HUD_FEEDBACK, (payload, context) ->
-                context.client().execute(() -> CombatFeed.notice(
-                        payload.title(),
-                        payload.line1(),
-                        payload.line2(),
-                        payload.style()
-                )));
+                context.client().execute(() -> {
+                    if (HunterWildcardPackets.SWAP_STYLE.equals(payload.style())) {
+                        com.xiaoming.hunterwildcard.client.hud.SwapCross.start();
+                    } else {
+                        CombatFeed.notice(payload.title(), payload.line1(), payload.line2(), payload.style());
+                    }
+                }));
         ClientPlayNetworking.registerGlobalReceiver(HunterWildcardPackets.S2C_OBJECTIVE_STATUS, (payload, context) ->
                 context.client().execute(() -> GameStatusHud.setObjective(
                         payload.visible(),
