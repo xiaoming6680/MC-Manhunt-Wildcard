@@ -230,6 +230,16 @@ public class WildcardManager {
         return startRandomRule(context);
     }
 
+    /**
+     * For the client tests: the card being revealed activates on the next tick instead of after the reveal delay,
+     * through the same path as when the delay runs out.
+     */
+    public void skipDrawDelay() {
+        if (pendingRule != null) {
+            pendingRuleDrawTicks = Math.min(pendingRuleDrawTicks, 1);
+        }
+    }
+
     public boolean startRuleByName(GameContext context, String ruleName) {
         if (activeRule != null) {
             stopActiveRule(context);

@@ -73,7 +73,7 @@ public final class DuelClientGameTest implements FabricClientGameTest {
                 hunter.set(TestBots.add(server, "Rival", PlayerRole.HUNTER, runner.position().add(40, 0, 0)));
                 manager.start(server.createCommandSourceStack());
             });
-            c.waitTicks(40);
+            TestWait.untilServer(c, world, server -> GameManager.getInstance().getState() == GameState.RUNNING, 100, "the round to run");
             world.getServer().runOnServer(server -> {
                 check(GameManager.getInstance().getState() == GameState.RUNNING, "Round is running");
                 ServerPlayer runner = player(server);
@@ -81,8 +81,10 @@ public final class DuelClientGameTest implements FabricClientGameTest {
                 runnerOrigin.set(runner.position());
                 hunterOrigin.set(hunter.get().position());
                 GameManager.getInstance().rollWildcard(server.createCommandSourceStack());
+                // Activate on the next tick instead of waiting out the 5 s reveal delay.
+                GameManager.getInstance().getWildcardManager().skipDrawDelay();
             });
-            c.waitTicks(105);
+            c.waitTicks(5);
             world.getServer().runOnServer(server -> {
                 check(WildcardIds.DUEL.equals(GameManager.getInstance().getWildcardManager().getActiveRuleName()), "The duel card is running");
                 check(Arena.isArenaLevel(player(server).level()) && Arena.isArenaLevel(hunter.get().level()), "Both fighters are in the arena");
@@ -93,7 +95,8 @@ public final class DuelClientGameTest implements FabricClientGameTest {
                 check(flatDistance(player(server).position(), Arena.spawnSpot(center, 1)) < 1.0,
                         "The runner stands on the east pad: " + player(server).position() + " centre " + center);
             });
-            c.waitTicks(30);
+            // The reveal of the card (1.75 s) is over by then; the countdown runs 5 s.
+            c.waitTicks(40);
             c.takeScreenshot("duel-countdown");
             c.waitTicks(90);
             c.takeScreenshot("duel-fight");

@@ -99,7 +99,7 @@ public final class WildcardHudClientGameTest implements FabricClientGameTest {
             world.getServer().runOnServer(server -> GameManager.getInstance().setDebugMenuEnabled(player(server), true));
             c.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
             testWildcard(world, "tiny_players");
-            c.waitTicks(110);
+            c.waitTicks(60); // reveal (1.75 s) and the card sliding in; the card is active after one tick
             world.getServer().runOnServer(server -> check(Math.abs(player(server).getAttribute(Attributes.SCALE).getValue() - 0.5D) < 0.01D, "Scale attribute halved"));
             c.runOnClient(client -> check(!com.xiaoming.hunterwildcard.client.hud.GameStatusHud.shouldRender(), "Lobby HUD hides while a wildcard runs"));
             clearChat(c);
@@ -111,7 +111,7 @@ public final class WildcardHudClientGameTest implements FabricClientGameTest {
 
             // ---- who are you ----
             testWildcard(world, "who_are_you");
-            c.waitTicks(110);
+            c.waitTicks(60); // reveal (1.75 s) and the card sliding in; the card is active after one tick
             world.getServer().runOnServer(server -> {
                 ServerPlayer player = player(server);
                 check(isAnonymous(player.getDisplayName()), "Display name is the anonymous placeholder");
@@ -135,7 +135,7 @@ public final class WildcardHudClientGameTest implements FabricClientGameTest {
                 HunterWildcardPackets.syncAll(server);
             });
             testWildcard(world, "stay_away");
-            c.waitTicks(110);
+            c.waitTicks(60); // reveal (1.75 s) and the card sliding in; the card is active after one tick
             world.getServer().runOnServer(server -> {
                 ServerPlayer player = player(server);
                 int slot = swordSlot(player);
@@ -159,7 +159,7 @@ public final class WildcardHudClientGameTest implements FabricClientGameTest {
             });
             float healthBefore = world.getServer().computeOnServer(server -> player(server).getHealth());
             testWildcard(world, "backrooms");
-            c.waitTicks(110); // draw animation + activation + fall/blackout
+            c.waitTicks(20); // the move itself is awaited below
             c.waitFor(client -> client.level != null && com.xiaoming.hunterwildcard.backrooms.BackroomsDimension.isBackrooms(client.level), 400);
             c.waitTicks(80); // blackout lifts, chunks render
             world.getServer().runOnServer(server -> check(com.xiaoming.hunterwildcard.backrooms.BackroomsDimension.isInBackrooms(player(server)), "Player is inside the Backrooms"));
@@ -220,6 +220,8 @@ public final class WildcardHudClientGameTest implements FabricClientGameTest {
             ServerPlayer player = player(server);
             GameManager.getInstance().testWildcard(player.createCommandSourceStack(), id, player);
             check(id.equals(GameManager.getInstance().getWildcardManager().getActiveRuleName()), "Wildcard " + id + " started");
+            // Test starts also wait out the 5 s reveal delay; activate on the next tick instead.
+            GameManager.getInstance().getWildcardManager().skipDrawDelay();
         });
     }
 

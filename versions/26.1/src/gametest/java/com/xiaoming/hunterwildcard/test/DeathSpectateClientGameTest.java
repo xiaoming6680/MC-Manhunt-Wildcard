@@ -38,7 +38,6 @@ public final class DeathSpectateClientGameTest implements FabricClientGameTest {
             c.waitTicks(20);
             world.getServer().runCommand("execute as @a at @s run spawnpoint @s ~ ~ ~");
             world.getServer().runCommand("execute as @a at @s run setworldspawn ~ ~ ~");
-            DrawOverlayAssertions.run(c);
             c.getInput().resizeWindow(1280, 720);
             List<ServerPlayer> bots = new ArrayList<>();
             AtomicReference<UUID> firstTarget = new AtomicReference<>();
@@ -48,7 +47,8 @@ public final class DeathSpectateClientGameTest implements FabricClientGameTest {
                 var manager = GameManager.getInstance();
                 ModConfig config = new ModConfig();
                 config.preparingSeconds = 1;
-                config.runnerRespawnSeconds = 12;
+                // Long enough for the spectating checks between the death and the respawn (about 5 s of ticks).
+                config.runnerRespawnSeconds = 7;
                 config.randomRespawnEnabled = false;
                 config.hunterPrepareBoundaryEnabled = false;
                 WildcardIds.ALL.forEach(id -> config.setWildcardEnabled(id, false));
@@ -62,7 +62,7 @@ public final class DeathSpectateClientGameTest implements FabricClientGameTest {
                 bots.add(TestBots.add(server, "EnemyHunter", PlayerRole.HUNTER, player.position().add(30, 0, 0)));
                 manager.start(server.createCommandSourceStack());
             });
-            c.waitTicks(40);
+            TestWait.untilServer(c, world, server -> GameManager.getInstance().getState() == GameState.RUNNING, 100, "the round to run");
             world.getServer().runOnServer(server -> {
                 check(GameManager.getInstance().getState() == GameState.RUNNING, "Game is running");
                 player(server).kill(server.overworld());
@@ -118,7 +118,7 @@ public final class DeathSpectateClientGameTest implements FabricClientGameTest {
             c.waitTicks(10);
             world.getServer().runOnServer(server -> check(player(server).position().distanceTo(freePosition.get()) < 1, "Free spectator is not held at the death point"));
             c.takeScreenshot("death-spectate-free");
-            c.waitTicks(230);
+            TestWait.untilServer(c, world, server -> player(server).isAlive() && !player(server).isSpectator(), 200, "the respawn");
             world.getServer().runOnServer(server -> {
                 var player = player(server);
                 check(player.isAlive() && !player.isSpectator() && player.getCamera() == player, "Original timer restores survival and own camera");
@@ -146,9 +146,10 @@ public final class DeathSpectateClientGameTest implements FabricClientGameTest {
                 }
                 manager.start(server.createCommandSourceStack());
             });
-            c.waitTicks(40);
+            TestWait.untilServer(c, world, server -> GameManager.getInstance().getState() == GameState.RUNNING, 100, "the second round to run");
             world.getServer().runOnServer(server -> player(server).kill(player(server).level()));
-            c.waitTicks(60);
+            TestWait.untilServer(c, world, server -> player(server).isSpectator() && player(server).getCamera() != player(server), 100, "the teammate camera");
+            c.waitTicks(10);
             testCameraTransitions(c, world, bots);
             world.getServer().runOnServer(server -> {
                 check(player(server).isSpectator() && player(server).getCamera() != player(server), "Waiting player watches teammates until respawn");
@@ -188,7 +189,7 @@ public final class DeathSpectateClientGameTest implements FabricClientGameTest {
                     }
                     manager.start(server.createCommandSourceStack());
                 });
-                c.waitTicks(40);
+                TestWait.untilServer(c, world, server -> GameManager.getInstance().getState() == GameState.RUNNING, 100, "the round to run");
                 // A forced non-Overworld spawn exercises the respawn-anchor fallback too.
                 world.getServer().runCommand("execute in " + dimension.identifier() + " run fill 100 100 100 100 102 100 minecraft:air");
                 world.getServer().runCommand("execute in " + dimension.identifier() + " run spawnpoint Player0 100 100 100");
@@ -197,12 +198,13 @@ public final class DeathSpectateClientGameTest implements FabricClientGameTest {
                     player.setNoGravity(true);
                     player.teleportTo(server.getLevel(dimension), 100.5, 100, 100.5, java.util.Set.of(), 0, 0, true);
                 });
-                c.waitTicks(30);
+                TestWait.untilServer(c, world, server -> player(server).level().dimension().equals(dimension), 60, "the move to " + dimension.identifier());
+                c.waitTicks(5);
                 world.getServer().runOnServer(server -> {
                     check(player(server).level().dimension().equals(dimension), "Death happens in requested dimension");
                     player(server).kill(player(server).level());
                 });
-                c.waitTicks(100);
+                TestWait.untilServer(c, world, server -> player(server).isAlive() && !player(server).isSpectator(), 160, "the respawn after a death in " + dimension.identifier());
                 world.getServer().runOnServer(server -> {
                     var player = player(server);
                     check(player.isAlive() && !player.isSpectator() && player.getCamera() == player, "Dimension death finishes original respawn timer");

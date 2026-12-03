@@ -269,12 +269,14 @@ public final class RuleDetailsClientGameTest implements FabricClientGameTest {
             rival.set(TestBots.add(server, "Rival", PlayerRole.RUNNER, player.position().add(40, 0, 0)));
             manager.start(server.createCommandSourceStack());
         });
-        c.waitTicks(40);
+        TestWait.untilServer(c, world, server -> GameManager.getInstance().getState() == GameState.RUNNING, 100, "the round to run");
         world.getServer().runOnServer(server -> {
             check(GameManager.getInstance().getState() == GameState.RUNNING, "Round is running");
             GameManager.getInstance().rollWildcard(server.createCommandSourceStack());
+            // Activate on the next tick instead of waiting out the 5 s reveal delay.
+            GameManager.getInstance().getWildcardManager().skipDrawDelay();
         });
-        c.waitTicks(105);
+        c.waitTicks(5);
         world.getServer().runOnServer(server -> {
             check(WildcardIds.DROP_BOMB.equals(GameManager.getInstance().getWildcardManager().getActiveRuleName()), "The drop bomb card is running");
             ServerPlayer player = player(server);
