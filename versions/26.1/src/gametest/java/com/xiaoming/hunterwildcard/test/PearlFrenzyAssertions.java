@@ -46,8 +46,10 @@ final class PearlFrenzyAssertions {
             other.setItemInHand(InteractionHand.OFF_HAND, granted.split(1));
             player.containerMenu.setCarried(expired.get().copy());
             player.getEnderChestInventory().setItem(0, expired.get().copy());
-            var dropped = new ItemEntity(player.level(), player.getX() + 20, player.getY(), player.getZ(), expired.get().copy());
-            var ordinaryDrop = new ItemEntity(player.level(), player.getX() + 20, player.getY(), player.getZ(), new ItemStack(Items.ENDER_PEARL, 5));
+            // In the player's own chunk: getAllEntities only sees loaded chunks, and right after a random respawn the
+            // chunk 20 blocks away sometimes was not loaded yet. Nothing ticks before onStop, so neither is picked up.
+            var dropped = new ItemEntity(player.level(), player.getX(), player.getY(), player.getZ(), expired.get().copy());
+            var ordinaryDrop = new ItemEntity(player.level(), player.getX(), player.getY(), player.getZ(), new ItemStack(Items.ENDER_PEARL, 5));
             player.level().addFreshEntity(dropped);
             player.level().addFreshEntity(ordinaryDrop);
             rule.onStop(context.get());
