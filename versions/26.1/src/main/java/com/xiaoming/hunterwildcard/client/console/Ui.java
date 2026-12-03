@@ -45,6 +45,8 @@ public final class Ui {
     public static final int HEART = 0xFFE0242A;
 
     public static final float FRAME_MS = 1000.0F / 60.0F;
+    /** Longest frame the one-frame markers stretch to; below 10 fps they may be missed again. */
+    private static final double MAX_FRAME_MS = 100.0;
     public static final float[] POP = {1.4F, 1.18F, 1.06F, 1.0F};
     public static final float[] POP_BIG = {1.9F, 1.45F, 1.18F, 1.06F, 1.0F};
     public static final float[] SHAKE = {3, -3, 2, -2, 1, 0};
@@ -111,22 +113,39 @@ public final class Ui {
         return values[Math.min(values.length - 1, index)];
     }
 
+    /**
+     * Length of one frame for the one-frame effects: 1/60 s, or the time the last frame really took when the game runs
+     * slower. With a fixed 16.7 ms window, at 30 fps about half of the inverted frames, afterimages, flash bands, pops
+     * and shakes were never drawn at all; now each is drawn on at least one real frame.
+     */
+    static double frameMs() {
+        Minecraft minecraft = Minecraft.getInstance();
+        double real = minecraft == null ? 0.0 : minecraft.getDeltaTracker().getRealtimeDeltaTicks() * 50.0;
+        return Math.clamp(real, FRAME_MS, MAX_FRAME_MS);
+    }
+
+    /** One value per real frame (at least 1/60 s each): the frame sequences that must show every value. */
+    private static float perFrame(long dt, float[] values) {
+        int index = (int) (dt / frameMs());
+        return values[Math.min(values.length - 1, Math.max(0, index))];
+    }
+
     /** Pop scale of an element hit {@code dt} ms ago: appears at its largest and drops back in steps. */
     public static float pop(long dt, float[] sequence) {
-        return dt < 0 || reduce() ? 1.0F : steps(dt, 1, sequence);
+        return dt < 0 || reduce() ? 1.0F : perFrame(dt, sequence);
     }
 
     /** Horizontal shake offset {@code dt} ms after a shake started; 0 outside it. */
     public static int shake(long dt) {
-        if (dt < 0 || reduce() || dt > SHAKE.length * FRAME_MS) {
+        if (dt < 0 || reduce() || dt > SHAKE.length * frameMs()) {
             return 0;
         }
-        return Math.round(steps(dt, 1, SHAKE));
+        return Math.round(perFrame(dt, SHAKE));
     }
 
     /** True during the first {@code frames} frames after an event (a one-frame marker). */
     public static boolean first(long dt, int frames) {
-        return flashes() && dt >= 0 && dt < frames * FRAME_MS;
+        return flashes() && dt >= 0 && dt < frames * frameMs();
     }
 
     public static boolean first(long dt) {
