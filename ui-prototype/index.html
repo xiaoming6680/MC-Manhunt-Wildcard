@@ -1,0 +1,2518 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>猎人外卡 2.0 界面动态原型</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #101014; color: #c9c7cf; font: 13px/1.5 "Segoe UI", "Microsoft YaHei", sans-serif; }
+  #stage { display: flex; justify-content: center; padding: 12px 12px 0; }
+  canvas { image-rendering: pixelated; display: block; max-width: 100%; height: auto; background: #000; outline: none; }
+  .panel { max-width: 1280px; margin: 0 auto; padding: 10px 12px 24px; display: grid; gap: 8px; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .row > b { min-width: 72px; color: #8c8a94; font-weight: 600; }
+  button, select { background: #1c1c24; color: #e6e4dd; border: 1px solid #34343f; padding: 4px 10px; font: inherit; cursor: pointer; }
+  button:hover { border-color: #d4ff2a; }
+  button.on { background: #d4ff2a; color: #0a0a10; border-color: #d4ff2a; }
+  label { display: inline-flex; gap: 4px; align-items: center; cursor: pointer; }
+  .note { color: #77757f; font-size: 12px; }
+  #info { color: #8c8a94; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c" tabindex="0"></canvas></div>
+<div class="panel">
+  <div class="row"><b>界面</b>
+    <button data-mode="hud" class="on">游戏内 HUD</button>
+    <button data-mode="gui">控制台（M）</button>
+    <button data-mode="shop">商城（B）</button>
+    <button data-mode="target">追踪目标（右键指南针）</button>
+    <span id="info"></span>
+  </div>
+  <div class="row"><b>身份</b>
+    <button data-role="hunter" class="on">猎人</button>
+    <button data-role="runner">逃亡者</button>
+    <button data-role="none">未加入阵营</button>
+    <label><input type="checkbox" id="op" checked>管理员</label>
+  </div>
+  <div class="row"><b>对局阶段</b>
+    <button data-phase="waiting">等待开始</button>
+    <button data-phase="preparing">准备阶段</button>
+    <button data-phase="running" class="on">进行中</button>
+    <button data-phase="ended">已结束</button>
+  </div>
+  <div class="row"><b>画面</b>
+    <select id="res">
+      <option value="854x480">854×480</option>
+      <option value="1280x720">1280×720</option>
+      <option value="1920x1080" selected>1920×1080</option>
+      <option value="2560x1440">2560×1440</option>
+    </select>
+    <select id="scale">
+      <option value="0" selected>GUI 缩放：自动</option>
+      <option value="2">GUI 缩放：2</option>
+      <option value="3">GUI 缩放：3</option>
+      <option value="4">GUI 缩放：4</option>
+    </select>
+    <select id="bg">
+      <option value="day">背景：白天草地</option>
+      <option value="night">背景：夜晚</option>
+      <option value="nether">背景：下界</option>
+    </select>
+    <label><input type="checkbox" id="fit" checked>适应窗口</label>
+  </div>
+  <div class="row"><b>HUD 事件</b>
+    <button data-ev="intro">开局</button>
+    <button data-ev="countdown">外卡倒计时 10 秒</button>
+    <button data-ev="reveal">立即抽取外卡</button>
+    <button data-ev="duel">外卡「决斗！」</button>
+    <button data-ev="drop">补给空投</button>
+    <button data-ev="kill">击杀</button>
+    <button data-ev="death">死亡等待复活</button>
+    <button data-ev="out">出局</button>
+    <button data-ev="points">积分 +5</button>
+    <button data-ev="result">结算</button>
+  </div>
+  <div class="row"><b>播放</b>
+    <label><input type="checkbox" id="auto" checked>自动演示（循环）</label>
+    <label><input type="checkbox" id="slow">慢放 ×0.25</label>
+    <label><input type="checkbox" id="reduce">减少动效</label>
+    <label><input type="checkbox" id="sound" checked>音效</label>
+  </div>
+  <div class="note">
+    原型只使用 Minecraft GUI 能画的东西：矩形填充、像素字、整体缩放与裁剪；按所选分辨率和 GUI 缩放在游戏的像素网格上渲染。
+    中文字形用系统宋体二值化近似 Unifont，英文与数字为手绘 5×7 像素字，玩家头像与物品图标为占位图。最终效果以游戏内截图为准。
+    对局页（对阵台）：加入或离开阵营；规则页（赛制编排台）：点赛制、胜负条件大字旁的 ▲▼ 或数字本身、目标图标牌（到达目标地点可选随机地点或我的位置）、心形生命与 ▲▼（超过 5 条时收拢为一颗心）、两栏各自的背包掉落、节奏分段与开关牌；外卡页（卡组）：单击卡牌加入或移出卡组，单击倾向条的某一段按倾向筛选，上方标签按分类筛选，悬停卡牌查看放大牌面；显示页右侧为实时预览。商城为 B 键打开的独立界面：单击商品进入确认，3 秒内再次单击购买。追踪目标：单击雷达光点或右侧名单选择目标。
+    键盘：M 开关控制台，B 开关商城，Tab 切换页面，Esc 关闭，T 打开追踪目标（游戏内为右键指南针）。积分来源、商城商品与「决斗！」规则均为待确认的草案。
+  </div>
+</div>
+
+<script>
+"use strict";
+/* =====================================================================
+ *  1. 渲染层：模拟 Minecraft GUI 的绘制原语
+ *     fill(x1,y1,x2,y2,argb)、text(str,x,y,argb,shadow)、push/pop/tr/sc、scissor
+ *     坐标均为 GUI 像素；每个 GUI 像素 = S 个物理像素
+ * ===================================================================== */
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+let W = 1920, H = 1080, S = 4, GW = 480, GH = 270;
+
+const P = { tx: 0, ty: 0, sx: 1, sy: 1, a: 1, st: [] };
+function push() { P.st.push([P.tx, P.ty, P.sx, P.sy, P.a]); }
+function pop() { [P.tx, P.ty, P.sx, P.sy, P.a] = P.st.pop(); }
+function tr(x, y) { P.tx += x * P.sx; P.ty += y * P.sy; }
+function sc(a, b) { if (b === undefined) b = a; P.sx *= a; P.sy *= b; }
+function px(x) { return Math.round((P.tx + x * P.sx) * S); }
+function py(y) { return Math.round((P.ty + y * P.sy) * S); }
+
+function A(c, a) { return Math.round(Math.max(0, Math.min(1, a)) * 255) * 16777216 + (c % 16777216); }
+function alphaOf(c) { return Math.floor(c / 16777216) / 255; }
+function css(c, mul) {
+  const a = alphaOf(c) * (mul === undefined ? 1 : mul), rgb = c % 16777216;
+  return `rgba(${Math.floor(rgb / 65536)},${Math.floor(rgb / 256) % 256},${rgb % 256},${a.toFixed(3)})`;
+}
+function shadowOf(c) {
+  const a = Math.floor(c / 16777216), rgb = c % 16777216;
+  return a * 16777216 + (Math.floor(rgb / 65536) >> 2) * 65536 + ((Math.floor(rgb / 256) % 256) >> 2) * 256 + ((rgb % 256) >> 2);
+}
+function fill(x1, y1, x2, y2, c) {
+  if (x2 < x1) [x1, x2] = [x2, x1];
+  if (y2 < y1) [y1, y2] = [y2, y1];
+  const X1 = px(x1), X2 = px(x2), Y1 = py(y1), Y2 = py(y2);
+  if (X2 <= X1 || Y2 <= Y1) return;
+  ctx.fillStyle = css(c, P.a);
+  ctx.fillRect(X1, Y1, X2 - X1, Y2 - Y1);
+}
+function scissor(x1, y1, x2, y2, fn) {
+  ctx.save(); ctx.beginPath();
+  ctx.rect(px(x1), py(y1), px(x2) - px(x1), py(y2) - py(y1));
+  ctx.clip(); fn(); ctx.restore();
+}
+
+/* ---- 像素字：ASCII 手绘 5×7（含下伸），其余字符走「宋体 16px 二值化」近似 Unifont ---- */
+const F = {
+'0':[".###.","#...#","#..##","#.#.#","##..#","#...#",".###."],'1':["..#..",".##..","..#..","..#..","..#..","..#..","#####"],
+'2':[".###.","#...#","....#","..##.",".#...","#....","#####"],'3':[".###.","#...#","....#","..##.","....#","#...#",".###."],
+'4':["...#.","..##.",".#.#.","#..#.","#####","...#.","...#."],'5':["#####","#....","####.","....#","....#","#...#",".###."],
+'6':["..##.",".#...","#....","####.","#...#","#...#",".###."],'7':["#####","#...#","....#","...#.","..#..","..#..","..#.."],
+'8':[".###.","#...#","#...#",".###.","#...#","#...#",".###."],'9':[".###.","#...#","#...#",".####","....#","...#.",".##.."],
+'A':[".###.","#...#","#####","#...#","#...#","#...#","#...#"],'B':["####.","#...#","####.","#...#","#...#","#...#","####."],
+'C':[".###.","#...#","#....","#....","#....","#...#",".###."],'D':["####.","#...#","#...#","#...#","#...#","#...#","####."],
+'E':["#####","#....","###..","#....","#....","#....","#####"],'F':["#####","#....","###..","#....","#....","#....","#...."],
+'G':[".####","#....","#..##","#...#","#...#","#...#",".###."],'H':["#...#","#...#","#####","#...#","#...#","#...#","#...#"],
+'I':["###",".#.",".#.",".#.",".#.",".#.","###"],'J':["....#","....#","....#","....#","#...#","#...#",".###."],
+'K':["#...#","#..#.","###..","#..#.","#...#","#...#","#...#"],'L':["#....","#....","#....","#....","#....","#....","#####"],
+'M':["#...#","##.##","#.#.#","#...#","#...#","#...#","#...#"],'N':["#...#","##..#","#.#.#","#..##","#...#","#...#","#...#"],
+'O':[".###.","#...#","#...#","#...#","#...#","#...#",".###."],'P':["####.","#...#","####.","#....","#....","#....","#...."],
+'Q':[".###.","#...#","#...#","#...#","#...#","#..#.",".##.#"],'R':["####.","#...#","####.","#...#","#...#","#...#","#...#"],
+'S':[".####","#....",".###.","....#","....#","#...#",".###."],'T':["#####","..#..","..#..","..#..","..#..","..#..","..#.."],
+'U':["#...#","#...#","#...#","#...#","#...#","#...#",".###."],'V':["#...#","#...#","#...#","#...#","#...#",".#.#.","..#.."],
+'W':["#...#","#...#","#...#","#...#","#.#.#","##.##","#...#"],'X':["#...#",".#.#.","..#..",".#.#.","#...#","#...#","#...#"],
+'Y':["#...#",".#.#.","..#..","..#..","..#..","..#..","..#.."],'Z':["#####","....#","...#.","..#..",".#...","#....","#####"],
+'a':[".....",".....",".###.","....#",".####","#...#",".####"],'b':["#....","#....","#.##.","##..#","#...#","#...#","####."],
+'c':[".....",".....",".###.","#...#","#....","#...#",".###."],'d':["....#","....#",".##.#","#..##","#...#","#...#",".####"],
+'e':[".....",".....",".###.","#...#","#####","#....",".####"],'f':["..##",".#..","####",".#..",".#..",".#..",".#.."],
+'g':[".....",".....",".####","#...#","#...#",".####","....#","####."],'h':["#....","#....","#.##.","##..#","#...#","#...#","#...#"],
+'i':["#",".","#","#","#","#","#"],'j':["....#",".....","....#","....#","....#","....#","#...#",".###."],
+'k':["#....","#....","#..#.","#.#..","##...","#.#..","#..#."],'l':["#.","#.","#.","#.","#.","#.",".#"],
+'m':[".....",".....","##.#.","#.#.#","#...#","#...#","#...#"],'n':[".....",".....","####.","#...#","#...#","#...#","#...#"],
+'o':[".....",".....",".###.","#...#","#...#","#...#",".###."],'p':[".....",".....","#.##.","##..#","#...#","####.","#....","#...."],
+'q':[".....",".....",".##.#","#..##","#...#",".####","....#","....#"],'r':[".....",".....","#.##.","##..#","#....","#....","#...."],
+'s':[".....",".....",".####","#....",".###.","....#","####."],'t':[".#..",".#..","####",".#..",".#..",".#..","..##"],
+'u':[".....",".....","#...#","#...#","#...#","#...#",".####"],'v':[".....",".....","#...#","#...#","#...#",".#.#.","..#.."],
+'w':[".....",".....","#...#","#...#","#.#.#","#.#.#",".####"],'x':[".....",".....","#...#",".#.#.","..#..",".#.#.","#...#"],
+'y':[".....",".....","#...#","#...#","#...#",".####","....#","####."],'z':[".....",".....","#####","...#.","..#..",".#...","#####"],
+'.':[".",".",".",".",".",".","#"],',':[".",".",".",".",".","#","#"],':':[".","#",".",".",".","#","."],
+';':[".","#",".",".",".","#","#"],'!':["#","#","#","#","#",".","#"],'?':[".###.","#...#","....#","...#.","..#..",".....","..#.."],
+'-':[".....",".....",".....","#####",".....",".....","....."],'+':[".....","..#..","..#..","#####","..#..","..#..","....."],
+'=':[".....",".....","#####",".....","#####",".....","....."],'/':["....#","...#.","...#.","..#..",".#...",".#...","#...."],
+'%':["#...#","#..#.","...#.","..#..",".#...",".#..#","#...#"],'(':["..#",".#.","#..","#..","#..",".#.","..#"],
+')':["#..",".#.","..#","..#","..#",".#.","#.."],'[':["###","#..","#..","#..","#..","#..","###"],
+']':["###","..#","..#","..#","..#","..#","###"],'<':["...#","..#.",".#..","#...",".#..","..#.","...#"],
+'>':["#...",".#..","..#.","...#","..#.",".#..","#..."],'|':["#","#","#","#","#","#","#"],
+'_':[".....",".....",".....",".....",".....",".....",".....","#####"],'#':[".#.#.",".#.#.","#####",".#.#.","#####",".#.#.",".#.#."],
+'*':[".....","#.#.#",".###.","#####",".###.","#.#.#","....."],"'":["#","#",".",".",".",".","."]
+};
+const glyphs = new Map(), tinted = new Map();
+function glyph(ch) {
+  let g = glyphs.get(ch);
+  if (g) return g;
+  if (ch === ' ') g = { adv: 4 };
+  else if (F[ch]) {
+    const rows = F[ch], w = rows[0].length, m = document.createElement('canvas');
+    m.width = w; m.height = 8;
+    const x = m.getContext('2d'); x.fillStyle = '#fff';
+    rows.forEach((r, ry) => { for (let i = 0; i < w; i++) if (r[i] === '#') x.fillRect(i, ry, 1, 1); });
+    g = { mask: m, unit: 1, ox: 0, oy: 0, adv: w + 1 };
+  } else {
+    const n = 20, m = document.createElement('canvas'); m.width = n; m.height = n;
+    const x = m.getContext('2d');
+    x.font = '16px "SimSun", "NSimSun", "SimHei", sans-serif'; x.textBaseline = 'top'; x.fillStyle = '#fff';
+    x.fillText(ch, 2, 1);
+    const d = x.getImageData(0, 0, n, n); let minX = n, maxX = -1;
+    for (let i = 0; i < n * n; i++) {
+      const on = d.data[i * 4 + 3] > 100;
+      d.data[i * 4] = d.data[i * 4 + 1] = d.data[i * 4 + 2] = 255; d.data[i * 4 + 3] = on ? 255 : 0;
+      if (on) { const cx = i % n; if (cx < minX) minX = cx; if (cx > maxX) maxX = cx; }
+    }
+    x.putImageData(d, 0, 0);
+    if (maxX < 0) g = { adv: ch === '　' ? 9 : 4 };
+    else g = { mask: m, unit: 0.5, ox: -minX, oy: -1, adv: Math.ceil((maxX - minX + 1) / 2) + 1 };
+  }
+  glyphs.set(ch, g);
+  return g;
+}
+function tint(ch, c) {
+  const key = ch + '|' + (c % 16777216);
+  let t = tinted.get(key);
+  if (t) return t;
+  const g = glyph(ch); t = document.createElement('canvas');
+  t.width = g.mask.width; t.height = g.mask.height;
+  const x = t.getContext('2d'); x.drawImage(g.mask, 0, 0);
+  x.globalCompositeOperation = 'source-in'; x.fillStyle = css(A(c, 1)); x.fillRect(0, 0, t.width, t.height);
+  tinted.set(key, t); return t;
+}
+function textW(s) { let w = 0; for (const ch of s) w += glyph(ch).adv; return Math.max(0, w - 1); }
+function drawStr(s, x, y, c) {
+  let cx = x;
+  for (const ch of s) {
+    const g = glyph(ch);
+    if (g.mask) {
+      const X1 = px(cx + g.ox * g.unit), Y1 = py(y + g.oy * g.unit);
+      const X2 = px(cx + (g.ox + g.mask.width) * g.unit), Y2 = py(y + (g.oy + g.mask.height) * g.unit);
+      ctx.globalAlpha = alphaOf(c) * P.a;
+      ctx.drawImage(tint(ch, c), X1, Y1, X2 - X1, Y2 - Y1);
+      ctx.globalAlpha = 1;
+    }
+    cx += g.adv;
+  }
+}
+function text(s, x, y, c, shadow) { if (shadow) drawStr(s, x + 1, y + 1, shadowOf(c)); drawStr(s, x, y, c); }
+function textC(s, cx, y, c, shadow) { text(s, Math.round(cx - textW(s) / 2), y, c, shadow); }
+function bigText(s, x, y, k, c, shadow) { push(); tr(x, y); sc(k); text(s, 0, 0, c, shadow); pop(); }
+function spaced(s, x, y, c, gap) { let cx = x; for (const ch of s) { text(ch, cx, y, c, false); cx += glyph(ch).adv + (gap || 1); } return cx; }
+function spacedW(s, gap) { let w = 0; for (const ch of s) w += glyph(ch).adv + (gap || 1); return w - 1 - (gap || 1); }
+// 文字装进框：超宽时截断并以省略号结尾（与模组 Ui.fit / firstFit / scaleToFit 一致）
+function fit(s, max) {
+  if (textW(s) <= max) return s;
+  const room = max - textW('…'); if (room <= 0) return '';
+  let out = ''; for (const ch of s) { if (textW(out + ch) > room) break; out += ch; }
+  return out + '…';
+}
+function firstFit(max, ...opts) { for (const o of opts) if (textW(o) <= max) return o; return fit(opts[opts.length - 1], max); }
+function scaleFit(s, pref, max) { let k = pref; while (k > 1 && textW(s) * k > max) k--; return k; }
+// 同一页的按钮用同一种指令写法：全部放得下才写完整指令，否则都只写子指令
+function commandsFit(max, subs) { return subs.every(s => textW('/playerswap ' + s) <= max); }
+function command(max, sub, full) { return full ? '/playerswap ' + sub : fit(sub, max); }
+// 短条目从左到右排，放不下就换行；返回占用高度
+function flow(items, x, y, maxW, c, draw) {
+  let cx = x, lines = 1;
+  for (const it of items) {
+    const iw = Math.min(textW(it), maxW);
+    if (cx > x && cx + iw > x + maxW) { cx = x; lines++; }
+    if (draw) text(fit(it, maxW), cx, y + (lines - 1) * 11, c, false);
+    cx += iw + 10;
+  }
+  return lines * 11;
+}
+
+/* ---- 图形小件：切角板、斜板、斜纹、菱形、箭头、位图 ---- */
+function plate(x, y, w, h, c, cut) {
+  cut = Math.min(cut === undefined ? 3 : cut, Math.floor(h / 2));
+  for (let i = 0; i < cut; i++) {
+    fill(x, y + i, x + w - (cut - i), y + i + 1, c);                 // 右上切角
+    fill(x + (cut - i), y + h - 1 - i, x + w, y + h - i, c);         // 左下切角
+  }
+  fill(x, y + cut, x + w, y + h - cut, c);
+}
+function frame1(x, y, w, h, c) {
+  fill(x, y, x + w, y + 1, c); fill(x, y + h - 1, x + w, y + h, c);
+  fill(x, y + 1, x + 1, y + h - 1, c); fill(x + w - 1, y + 1, x + w, y + h - 1, c);
+}
+function slab(x, y, w, h, c) {
+  for (let r = 0; r < h; r++) { const o = Math.floor((h - 1 - r) / 2); fill(x + o, y + r, x + w + o, y + r + 1, c); }
+}
+function stripes(x, y, w, h, c, phase) {
+  for (let r = 0; r < h; r++) for (let k = -h - 8; k < w; k += 8) {
+    const s = k + ((r + phase) % 8 + 8) % 8, a = Math.max(0, s), b = Math.min(w, s + 4);
+    if (b > a) fill(x + a, y + r, x + b, y + r + 1, c);
+  }
+}
+function diamond(cx, cy, r, c) { for (let i = -r; i <= r; i++) { const h = r - Math.abs(i); fill(cx - h, cy + i, cx + h + 1, cy + i + 1, c); } }
+function chevron(x, y, dir, c, h) {
+  h = h || 5; const mid = Math.floor(h / 2);
+  for (let i = 0; i < h; i++) { const d = Math.min(i, h - 1 - i), o = dir > 0 ? d : mid - d; fill(x + o, y + i, x + o + 2, y + i + 1, c); }
+}
+function bitmap(rows, x, y, pal, u) {
+  u = u || 1;
+  rows.forEach((r, ry) => { for (let i = 0; i < r.length; i++) { const k = r[i]; if (k !== '.' && pal[k] !== undefined) fill(x + i * u, y + ry * u, x + (i + 1) * u, y + (ry + 1) * u, pal[k]); } });
+}
+
+/* =====================================================================
+ *  2. 设计令牌：颜色预算与动效形状
+ * ===================================================================== */
+const C = {
+  INK: 0xFF0A0A10, PANEL: 0xFF15151C, PANEL2: 0xFF1D1D26,
+  PAPER: 0xFFEDEBE4, MUTED: 0xFF8C8A94, DIM: 0xFF4E4C57,
+  LIME: 0xFFD4FF2A, MAG: 0xFFFF2E7A
+};
+const FR = 1000 / 60;                     // 动效以 60 帧为参考时基，按时间计算，与实际帧率无关
+function remain(dt, k) {                    // 先快后慢：剩余量每帧乘 k
+  if (dt < 0) return 0; if (st.reduce) return 1;
+  return 1 - Math.pow(k === undefined ? 0.62 : k, dt / FR);
+}
+function steps(dt, vals, each) {            // 分步跳：没有中间帧
+  if (dt < 0) return vals[0]; if (st.reduce) return vals[vals.length - 1];
+  return vals[Math.min(vals.length - 1, Math.floor(dt / ((each || 1) * FR)))];
+}
+function first(dt, n) { return !st.reduce && PREF.flash !== false && dt >= 0 && dt < (n || 1) * FR; }  // 一帧标记
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const wrap180 = d => ((d % 360) + 540) % 360 - 180;
+const pad2 = n => (n < 10 ? '0' : '') + n;
+const mmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + pad2(s % 60); };
+const DIRS = ['南', '西南', '西', '西北', '北', '东北', '东', '东南'];
+const dirName = yaw => DIRS[((Math.round((((yaw % 360) + 360) % 360) / 45) % 8) + 8) % 8];
+
+/* ---- 音效：与模组内 assets/playerswap/sounds/ui/*.ogg 为同一批文件 ---- */
+const SFX = {};
+function sfx(name, vol) {
+  if (!document.getElementById('sound').checked) return;
+  if (!SFX[name]) SFX[name] = new Audio('sfx/' + name + '.ogg');
+  const a = SFX[name].cloneNode(); a.volume = vol === undefined ? 0.6 : vol; a.play().catch(() => {});
+}
+let lastHoverKey = null, lastHoverT = 0;
+function hoverSound(key) {
+  if (key && key !== lastHoverKey && performance.now() - lastHoverT > 60) { sfx('hover', 0.3); lastHoverT = performance.now(); }
+  lastHoverKey = key;
+}
+let lastCountDigit = -1, lastDuelDigit = -1, lastCell = -1;
+const IPAL = { c: 0xFF52EEDC, C: 0xFF2BA596, w: 0xFFEDEDED, b: 0xFF7A5230, g: 0xFFFFD83D, G: 0xFF3D8A2A, s: 0xFFB9B9B9,
+  p: 0xFF15705F, P: 0xFF2FD3B4, k: 0xFF1E1E1E, m: 0xFFB0472E, y: 0xFFE0AE66, Y: 0xFF9B6B33, t: 0xFFE6C84A, e: 0xFF2FBF5B, n: 0xFF4A3F45 };
+const ICONS = {
+  sword: ["......cc", ".....cwc", "....cwc.", "b..cwc..", ".bcwc...", "..bc....", ".b.bb...", "b......."],
+  bow: ["...bbb..", "..b..s..", ".b...s..", ".b...s..", ".b...s..", ".b...s..", "..b..s..", "...bbb.."],
+  arrow: [".....sss", "......ss", ".....b.s", "....b...", "...b....", "..b.....", "ww......", "ww......"],
+  pearl: ["..pppp..", ".pPPPPp.", "pPPkkPPp", "pPkPPkPp", "pPkPPkPp", "pPPkkPPp", ".pPPPPp.", "..pppp.."],
+  apple: ["...b....", "....G...", ".gggggg.", "ggwggggg", "gggggggg", "gggggggg", ".gggggg.", "..gggg.."],
+  beef: ["........", "..mmmm..", ".mmyymm.", "mmyyyymm", "mmyyyymm", ".mmmmmm.", "..wm....", "..w....."],
+  bread: ["........", "........", "..YYYY..", ".YyyyyY.", "YyYyYyyY", "YyyyyyyY", ".YYYYYY.", "........"],
+  helmet: ["........", "..cccc..", ".cCCCCc.", "cC....Cc", "cC....Cc", "cc....cc", "........", "........"],
+  chest: ["cc....cc", "cCc..cCc", "cCCccCCc", ".cCCCCc.", ".cCCCCc.", ".cCCCCc.", ".cCCCCc.", ".cccccc."],
+  legs: [".cccccc.", ".cCCCCc.", ".cC..Cc.", ".cC..Cc.", ".cC..Cc.", ".cC..Cc.", ".cc..cc.", "........"],
+  boots: ["........", "........", ".cc..cc.", ".cC..Cc.", ".cC..Cc.", "cCC.cCC.", "ccc.ccc.", "........"],
+  gem: ["........", "..cccc..", ".cwCCCc.", "cwCCCCCc", ".cCCCCc.", "..cCCc..", "...cc...", "........"],
+  totem: ["..tttt..", ".tkttkt.", ".tttttt.", "e.tttt.e", "..tttt..", "..tttt..", "..t..t..", "..t..t.."],
+  axe: ["..nnn...", ".nnnnb..", ".nnnb...", "..nb....", "...b....", "....b...", ".....b..", "......b."]
+};
+/* =====================================================================
+ *  4. 背景（模拟游戏画面，非设计内容）
+ * ===================================================================== */
+let bgCv = null, bgKey = '';
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function background() {
+  const key = W + 'x' + H + st.bg + st.bgSeed;
+  if (bgKey === key) return bgCv;
+  bgKey = key; bgCv = document.createElement('canvas'); bgCv.width = W; bgCv.height = H;
+  const x = bgCv.getContext('2d'), r = rng(st.bgSeed * 7919 + 3);
+  const pal = {
+    day: { sky: ['#6f9ff5', '#bcd6ff'], g: ['#5f9b37', '#6aa83e', '#578f33', '#74b445', '#4f8530'], hz: 0.46 },
+    night: { sky: ['#05070f', '#18224a'], g: ['#16260f', '#1b2e12', '#132110', '#20361a', '#0f1a0b'], hz: 0.5 },
+    nether: { sky: ['#1b0505', '#5a1a12'], g: ['#6e2420', '#7d2a24', '#5d1c19', '#8a3029', '#521714'], hz: 0.38 }
+  }[st.bg];
+  const hz = Math.round(H * (pal.hz + (st.bgSeed % 2 ? 0.0 : 0.05)));
+  const gr = x.createLinearGradient(0, 0, 0, hz); gr.addColorStop(0, pal.sky[0]); gr.addColorStop(1, pal.sky[1]);
+  x.fillStyle = gr; x.fillRect(0, 0, W, hz);
+  if (st.bg === 'night') { x.fillStyle = '#fff'; for (let i = 0; i < 90; i++) x.fillRect(Math.floor(r() * W), Math.floor(r() * hz), S, S); }
+  for (let y = hz; y < H;) {
+    const bs = Math.max(S * 2, Math.round(S * 1.5 + (y - hz) * 0.06));
+    for (let xx = 0; xx < W; xx += bs) { x.fillStyle = pal.g[Math.floor(r() * pal.g.length)]; x.fillRect(xx, y, bs, bs); }
+    y += bs;
+  }
+  if (st.bgSeed % 2 === 0) { // 交换后的另一处地形：远处一排树
+    for (let i = 0; i < 14; i++) {
+      const tx = Math.floor(r() * W), ts = S * (6 + Math.floor(r() * 6));
+      x.fillStyle = st.bg === 'nether' ? '#3b0f0d' : '#2f5f22'; x.fillRect(tx, hz - ts * 2, ts * 1.4, ts * 2);
+      x.fillStyle = '#5b3a1e'; x.fillRect(tx + ts * 0.55, hz - ts * 0.4, ts * 0.3, ts * 0.4);
+    }
+  }
+  return bgCv;
+}
+const HEART = [".##.##.", "#######", "#######", ".#####.", "..###..", "...#..."];
+const FOOD = ["..##...", ".####..", ".#####.", "..####.", "...##..", "....#.."];
+function vanillaHud() {
+  const cx = Math.floor(GW / 2), hx = cx - 91, hy = GH - 22;
+  fill(cx - 4, Math.floor(GH / 2), cx + 5, Math.floor(GH / 2) + 1, A(0xFFFFFF, 0.75));
+  fill(cx, Math.floor(GH / 2) - 4, cx + 1, Math.floor(GH / 2) + 5, A(0xFFFFFF, 0.75));
+  fill(hx, hy, hx + 182, hy + 22, 0xB0242424);
+  for (let i = 0; i < 9; i++) fill(hx + 3 + i * 20, hy + 3, hx + 19 + i * 20, hy + 19, 0x50000000);
+  frame1(hx, hy, 22, 22, 0xFFFFFFFF);
+  fill(hx, GH - 29, hx + 182, GH - 24, 0xFF151515); fill(hx + 1, GH - 28, hx + 64, GH - 25, 0xFF7EFC20);
+  for (let i = 0; i < 10; i++) bitmap(HEART, hx + i * 8, GH - 38, { '#': 0xFFE0242A });
+  for (let i = 0; i < 10; i++) bitmap(FOOD, hx + 175 - i * 8, GH - 38, { '#': 0xFFB5712D });
+}
+
+/* =====================================================================
+ *  2b. 猎人外卡 2.0：阵营色、头像、图标与通用小件
+ * ===================================================================== */
+C.HUNT = 0xFFFF4057; C.RUN = 0xFF3BB8FF;
+const TEAMC = t => t === 'hunter' ? C.HUNT : t === 'runner' ? C.RUN : C.MUTED;
+const TEAMN = { hunter: '猎人', runner: '逃亡者', none: '未加入阵营' };
+const TEAMM = { hunter: 'HUNTERS', runner: 'RUNNERS' };
+Object.assign(IPAL, { r: 0xFFC8283A, R: 0xFFFF5A5A, o: 0xFFFF9A2E, h: 0xFF4A3424, V: 0xFFE7B8FF });
+Object.assign(ICONS, {
+  heart: [".rr..rr.", "rRRrrRRr", "rRRRRRRr", "rRRRRRRr", ".rRRRRr.", "..rRRr..", "...rr...", "........"],
+  tnt: ["rrrrrrrr", "rRRrrRRr", "rrrrrrrr", "wwwwwwww", "wkwkkwkw", "wwwwwwww", "rrrrrrrr", "rRRrrRRr"],
+  key: ["..ggg...", ".g...g..", ".g...g..", "..ggg...", "...g....", "...gg...", "...g....", "...gg..."],
+  xsword: ["c......c", ".c....c.", "..c..c..", "...cc...", "...cc...", "..b..b..", ".b....b.", "b......b"],
+  gsword: ["......tt", ".....tgt", "....tgt.", "b..tgt..", ".btgt...", "..bt....", ".b.bb...", "b......."],
+  compass: ["..ssss..", ".s....s.", "s..R...s", "s..Rk..s", "s...k..s", "s......s", ".s....s.", "..ssss.."],
+  pick: ["cccccc..", ".b...cc.", "..b...c.", "...b....", "....b...", ".....b..", "......b.", "........"],
+  block: ["GGGGGGGG", "GeGGeGGG", "bbbbbbbb", "bYbbbYbb", "bbbbbbbb", "bbYbbbbY", "bbbbbbbb", "bbbbbbbb"],
+  chestbox: ["YYYYYYYY", "YyyyyyyY", "YyyyyyyY", "YYYggYYY", "YyyggyyY", "YyyyyyyY", "YyyyyyyY", "YYYYYYYY"],
+  feather: ["......ww", ".....wsw", "....wsw.", "...wsw..", "..wsw...", ".wsw....", "ws......", "s......."],
+  wind: ["........", ".cccc...", "c....c..", "...cc.c.", ".cc...c.", "c...cc..", ".ccc....", "........"],
+  eye: ["........", "..wwww..", ".wwccww.", "wwckkcww", "wwckkcww", ".wwccww.", "..wwww..", "........"],
+  ice: ["cCCCCCCc", "CccCCcCC", "CCcCCCcC", "CCCccCCC", "CcCCcCCC", "CCcCCCcC", "cCCCCcCC", "cCCCCCCc"],
+  portal: ["nnnnnnnn", "nppppppn", "npPPPPpn", "npPkkPpn", "npPkkPpn", "npPPPPpn", "nppppppn", "nnnnnnnn"],
+  swap: ["...g....", "..gg....", ".ggggggg", "..gg....", "....rr..", "rrrrrrr.", "....rr..", "....r..."],
+  ybox: ["tttttttt", "tYYYYYYt", "tYttttYt", "tYtYYtYt", "tYtYYtYt", "tYttttYt", "tYYYYYYt", "tttttttt"],
+  dragon: ["n......n", "nn....nn", "nnnnnnnn", "nVnnnnVn", "nnnnnnnn", "nwnnnnwn", "nnkkkknn", ".nnnnnn."],
+  clock: ["..gggg..", ".gyyyyg.", "gyykyyyg", "gyykyyyg", "gyykkkyg", "gyyyyyyg", ".gyyyyg.", "..gggg.."],
+  skull: [".wwwwww.", "wwwwwwww", "wkkwwkkw", "wkkwwkkw", "wwwkkwww", ".wwwwww.", ".w.ww.w.", "........"],
+  bheart: [".rr..rr.", "rRRrkRRr", "rRRRkRRr", "rRRkRRRr", ".rRRkRr.", "..rkRr..", "...rr...", "........"],
+  flag: ["bRRRR...", "bRRRRR..", "bRRRR...", "b.......", "b.......", "b.......", "b.......", "bb......"],
+  tiny: ["........", "........", "...yy...", "...yy...", "..cccc..", "...cc...", "...cc...", "..c..c.."],
+  glow: ["...t....", "t..t..t.", ".t.t.t..", "..ttt...", "ttt.ttt.", "..ttt...", ".t.t.t..", "t..t..t."],
+});
+const FACE = ["hhhhhhhh", "hhhhhhhh", "hyyyyyyh", "ywkyykwy", "yyyyyyyy", "yyymmyyy", "yymyymyy", "yyyyyyyy"];
+const SKIN = [0xFFE0AE66, 0xFFC58A5A, 0xFFF0C890, 0xFF8D5A3A], HAIR = [0xFF4A3424, 0xFF1E1A18, 0xFFC99A3A, 0xFF7A3A22, 0xFF3A3A44];
+function hash(s) { let h = 7; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; }
+function face(name, x, y, u) {
+  const h = hash(name);
+  bitmap(FACE, x, y, { h: HAIR[h % 5], y: SKIN[(h >> 3) % 4], w: 0xFFEDEDED, k: 0xFF3A5FD0, m: 0xFF6A3A2A }, u || 1);
+}
+// 按像素宽度换行，超过 max 行时末行以省略号结尾
+function wrapText(s, w, max) {
+  const out = []; let line = '';
+  for (const ch of s) { if (line && textW(line + ch) > w) { out.push(line); line = ''; } line += ch; }
+  if (line) out.push(line);
+  if (max && out.length > max) { out.length = max; out[max - 1] = fit(out[max - 1], w - textW('…')) + '…'; }
+  return out;
+}
+function scrollbar(x, y0, y1, total, scroll, max) {
+  if (max <= 0) return;
+  const th = Math.max(10, Math.round((y1 - y0) * (y1 - y0) / total)), ty = y0 + Math.round((y1 - y0 - th) * scroll / max);
+  fill(x, y0, x + 1, y1, A(C.PAPER, 0.08)); fill(x - 1, ty, x + 2, ty + th, acc(C.LIME));
+}
+function scanlines() { for (let y = 0; y < GH; y += 3) fill(0, y, GW, y + 1, A(0xFFFFFF, 0.022)); }
+
+/* =====================================================================
+ *  3. 模拟数据（规则字段与外卡清单对应 RuleFields / WildcardIds）
+ * ===================================================================== */
+const st = {
+  mode: 'hud', reduce: false, reduceBox: false, speed: 1, auto: true, op: true, fit: true, role: 'hunter', phase: 'running',
+  res: [1920, 1080], scaleSetting: 0, bg: 'day', bgSeed: 1,
+  t: 0, yaw: 0, mouse: { x: -1, y: -1, down: false },
+  points: 36, pointsPrev: 36, pointsT0: -1e9,
+  prepT0: 0, gameT0: -754000,
+  wild: { nextAt: 40000, revealAt: -1e9, id: null, cur: null, n: 0 }, forceWild: null, duelPending: 0,
+  target: { name: 'Alex', bearing: 62, dist: 412 },
+  drop: null, vs: null, death: null, result: null, feed: [], toasts: [],
+  rail: { shown: false, t0: -1e9 }, chipSeen: {},
+  gui: { t0: 0, tab: 'match', prevTab: 'match', tabT0: 0, wfilter: 'all', wcat: 'all', scroll: {}, focus: null, dd: null, tip: null,
+         confirm: null, status: null, hold: null, flash: null, drag: null, knob: {} },
+  bought: { diamond_sword: 1 }, hits: [], scrollAreas: [], clip: null, autoT0: 0, autoStep: 0
+};
+const YOU = { hunter: 'Steve_07', runner: 'Alex', none: '' };
+const MEMBERS = [
+  { n: 'Steve_07', team: 'hunter', kills: 3, deaths: 2, pts: 41 },
+  { n: 'Herobrine_x', team: 'hunter', kills: 1, deaths: 4, pts: 18, resp: true },
+  { n: 'Kirin', team: 'hunter', kills: 0, deaths: 1, pts: 9 },
+  { n: 'Alex', team: 'runner', lives: 2, kills: 1, deaths: 1, pts: 33, dist: 412, dim: '主世界' },
+  { n: 'Jeb_', team: 'runner', lives: 3, kills: 2, deaths: 0, pts: 27, dist: 1830, dim: '下界' },
+  { n: 'Notch', team: 'runner', lives: 0, kills: 0, deaths: 3, pts: 12, out: true, dim: '主世界' }
+];
+
+// 外卡清单（2.0 调整后 22 张）：lean = 倾向（hunter 利猎人 / runner 利逃亡者 / neutral 中立）；event = 大事件
+const WILD = [
+  ['blood_rage', '背水一战', 'combat', 'neutral', '被敌方玩家打到 3 颗心以下后，近战攻击玩家一击必杀；对其他生物无效。'],
+  ['weapon_overheat', '武器过热', 'combat', 'neutral', '连续攻击积累热量，热量满后须冷却方可继续攻击。'],
+  ['stay_away', '别过来！', 'combat', 'runner', '逃亡者获得锋利 255 的无限耐久金剑，不可丢弃，猎人无法拾取。'],
+  ['duel', '决斗！', 'combat', 'neutral', '选出一名猎人与一名逃亡者进入擂台单挑，其余玩家可前往观战。', 'event'],
+  ['flash', '闪电侠', 'mobility', 'neutral', '全体玩家获得速度 X。'],
+  ['shadow_step', '移形换影', 'mobility', 'runner', '受到伤害时被传送至 2～8 格外的安全位置。'],
+  ['space_shift', '空间波动', 'mobility', 'neutral', '定期随机重新分配同一维度内所有玩家的位置，只落在安全地点。'],
+  ['portal', '传送门', 'mobility', 'neutral', '玩家两两分组，各自附近生成一次性传送门，进入后传送至同组另一名玩家处。'],
+  ['pearl_frenzy', '珍珠狂潮', 'mobility', 'runner', '定期发放临时末影珍珠，投掷可能产生副作用；结束时回收剩余的发放珍珠。'],
+  ['wind_charge_brawl', '风弹乱斗', 'mobility', 'neutral', '定期发放风弹。'],
+  ['hunger_chase', '饥饿追逐', 'mobility', 'neutral', '食用任意食物后获得 10 秒速度 VI。'],
+  ['still_glow', '静止发光', 'vision', 'hunter', '原地静止超过 1 秒即发光，移动后发光消失。'],
+  ['sneak_freeze', '潜行冻结', 'vision', 'runner', '潜行时隐身且无敌，但无法移动；每次最多持续 5 秒，之后须冷却 10 秒。'],
+  ['hunter_radar', '猎人雷达', 'vision', 'hunter', '逃亡者持续发光；猎人进入警告距离时，逃亡者收到提示。'],
+  ['who_are_you', '你是谁？', 'vision', 'runner', '全体玩家显示为默认皮肤并隐藏名牌，名称统一显示为「玩家」。'],
+  ['tiny_players', '全体变小', 'vision', 'neutral', '所有玩家缩小至约一格高。'],
+  ['world_tilt', '地动山摇', 'vision', 'neutral', '倒计时 30 秒后，重力转向随机水平方向，结束后恢复。', 'event'],
+  ['supply_drop', '补给空投', 'world', 'neutral', '补给箱投放于双方之间，落地后由守卫看守，靠近读条 10 秒方可开启。'],
+  ['drop_bomb', '掉落物炸弹', 'world', 'neutral', '丢出的物品在 2 秒后爆炸，不破坏方块。'],
+  ['chain_mining', '连锁挖矿', 'world', 'runner', '挖掘方块时，前方 3×3×3 范围内可采集的方块一并破坏。'],
+  ['block_decay', '方块腐化', 'world', 'hunter', '新放置的方块在延迟后消失。'],
+  ['backrooms', '后室！', 'world', 'neutral', '全体玩家进入后室迷宫，踩中假地板即返回主世界。', 'event']
+].map(w => ({ id: w[0], name: w[1], cat: w[2], lean: w[3], desc: w[4], event: w[5] === 'event' }));
+const WILDBY = Object.fromEntries(WILD.map(w => [w.id, w]));
+const CATS = [['combat', '战斗', 'COMBAT'], ['mobility', '机动', 'MOBILITY'], ['vision', '视野', 'VISION'], ['world', '环境与道具', 'WORLD']];
+const LEAN = { hunter: ['利猎人', () => C.HUNT], runner: ['利逃亡者', () => C.RUN], neutral: ['中立', () => C.MUTED] };
+const EVENT_NOTE = '大事件：抽中概率较低，每局最多一次；末地与击败末影龙期间不出现。';
+const WICON = { blood_rage: 'heart', weapon_overheat: 'axe', stay_away: 'gsword', duel: 'xsword', flash: 'feather', shadow_step: 'pearl', space_shift: 'swap',
+  portal: 'portal', pearl_frenzy: 'pearl', wind_charge_brawl: 'wind', hunger_chase: 'bread', still_glow: 'glow', sneak_freeze: 'ice', hunter_radar: 'compass',
+  who_are_you: 'eye', tiny_players: 'tiny', world_tilt: 'swap', supply_drop: 'chestbox', drop_bomb: 'tnt', chain_mining: 'pick', block_decay: 'block', backrooms: 'ybox' };
+
+/* ---- 规则字段（2.0 精简为一页）：type 决定控件；live=对局中可改；dep=依赖条件；desc=悬停说明 ---- */
+const FIELD = {};
+function def(k, label, type, o) { FIELD[k] = Object.assign({ k, label, type, live: true }, o || {}); }
+const PACE = { RELAXED: ['舒缓', 240, 90], STANDARD: ['标准', 180, 120], INTENSE: ['密集', 90, 90], OFF: ['关闭', 0, 0] };
+def('runnerWin', '逃亡者目标', 'drop', { live: false, opts: [['DRAGON', '击败末影龙'], ['SURVIVE', '存活指定时间'], ['COLLECT', '收集指定物品'], ['REACH', '到达目标地点']],
+  desc: '逃亡者达成此目标即获胜。' });
+def('surviveTime', '存活时间', 'time', { min: 60, max: 7200, desc: '启用存活目标时，世界边界自动设为 500 格方形边界。' });
+def('item', '目标物品', 'item', { opts: [['minecraft:diamond', '钻石', 'gem'], ['minecraft:ender_pearl', '末影珍珠', 'pearl'], ['minecraft:golden_apple', '金苹果', 'apple'], ['minecraft:bread', '面包', 'bread']] });
+def('itemN', '目标数量', 'num', { unit: '个', min: 1, max: 2304 });
+def('reachMode', '目标地点', 'drop', { live: false, opts: [['RANDOM', '随机地点'], ['HERE', '我的位置']] });
+def('reachDist', '目标距离', 'num', { unit: '格', live: false, min: 200, max: 5000 });
+def('hunterWin', '猎人目标', 'drop', { live: false, opts: [['ALL', '逃亡者全部出局'], ['ANY', '任一逃亡者出局'], ['KILLS', '击杀指定次数']],
+  desc: '猎人达成此目标即获胜。' });
+def('killTarget', '击杀次数', 'num', { unit: '次', min: 1, max: 999 });
+def('runnerLives', '逃亡者生命', 'num', { unit: '条', live: false, min: 1, max: 99, desc: '设为 1 时逃亡者不可复活；复活等待 10 秒。' });
+def('hunterResp', '猎人复活', 'drop', { live: false, opts: [['INF', '无限复活'], ['LIM', '有限生命']],
+  desc: '复活等待 10 秒，每次死亡追加 3 秒，最多追加 60 秒。' });
+def('hunterLives', '猎人生命', 'num', { unit: '条', live: false, min: 1, max: 99 });
+def('preparing', '准备时间', 'time', { live: false, min: 10, max: 600, desc: '准备阶段内猎人须留在出生点 32 格范围内。' });
+def('wildPace', '外卡节奏', 'drop', { opts: Object.entries(PACE).map(([k, v]) => [k, v[0]]),
+  desc: '舒缓：间隔 4:00，每张持续 1:30。标准：间隔 3:00，持续 2:00。密集：间隔 1:30，持续 1:30。关闭：不抽取外卡。' });
+def('hunterDrop', '猎人背包', 'drop', { opts: [['DROP', '死亡掉落'], ['KEEP', '死亡保留']], desc: '猎人死亡时背包物品是否掉落；选择保留时，复活后物品仍在身上。' });
+def('runnerDrop', '逃亡者背包', 'drop', { opts: [['DROP', '死亡掉落'], ['KEEP', '死亡保留']], desc: '逃亡者死亡时背包物品是否掉落；选择保留时，复活后物品仍在身上。' });
+def('speedrunBoost', '速通掉率加成', 'bool', { desc: '猪灵交易末影珍珠的概率提高至 20%，烈焰人掉落烈焰棒的概率提高至 50%。' });
+def('shopOn', '积分商城', 'bool', { desc: '玩家按 B 键打开商城，用对局中获得的积分兑换物品；积分每局清零。' });
+const PREF = { hudScale: 100, opacity: 80, inset: 6, anim: true, flash: true, feedStay: 5, statusHud: true };
+const PREF0 = { ...PREF };
+def('hudScale', 'HUD 缩放', 'slider', { unit: '%', min: 50, max: 200, store: PREF });
+def('opacity', '背景不透明度', 'slider', { unit: '%', min: 20, max: 100, store: PREF });
+def('inset', '屏幕边距', 'slider', { unit: '像素', min: 0, max: 24, store: PREF });
+def('anim', '界面动效', 'bool', { store: PREF });
+def('flash', '闪白效果', 'bool', { store: PREF });
+def('feedStay', '击杀反馈停留', 'time', { min: 1, max: 30, store: PREF });
+def('statusHud', '对局状态卡', 'bool', { store: PREF, desc: '在屏幕左侧显示对局状态卡；游戏中可按 H 键随时切换。' });
+
+let BASE = {
+  runnerWin: 'SURVIVE', surviveTime: 900, item: 'minecraft:diamond', itemN: 16, reachMode: 'RANDOM', reachDist: 1000, tx: 0, ty: 64, tz: 0, tdim: '主世界',
+  hunterWin: 'ALL', killTarget: 10, runnerLives: 3, hunterResp: 'INF', hunterLives: 5,
+  preparing: 60, wildPace: 'STANDARD', hunterDrop: 'DROP', runnerDrop: 'DROP', speedrunBoost: true, shopOn: true,
+  wild: Object.fromEntries(WILD.map(w => [w.id, w.id !== 'backrooms']))
+};
+const copyCfg = c => ({ ...c, wild: { ...c.wild } });
+let D = copyCfg(BASE);
+const getV = k => (FIELD[k] && FIELD[k].store ? FIELD[k].store[k] : D[k]);
+function setV(k, v) { const f = FIELD[k]; if (f && f.store) f.store[k] = v; else D[k] = v; }
+const changedKey = k => FIELD[k] && !FIELD[k].store && D[k] !== BASE[k];
+function changes() {
+  let n = 0;
+  Object.keys(BASE).forEach(k => { if (k !== 'wild' && D[k] !== BASE[k]) n++; });
+  WILD.forEach(w => { if (D.wild[w.id] !== BASE.wild[w.id]) n++; });
+  return n;
+}
+const PRESETS = [
+  ['经典玩法', '逃亡者 1 条命，猎人无限复活，不抽取外卡，关闭积分商城与掉率加成，按原版规则追逃。',
+    d => Object.assign(d, { runnerWin: 'DRAGON', hunterWin: 'ALL', runnerLives: 1, hunterResp: 'INF', wildPace: 'OFF', hunterDrop: 'DROP', runnerDrop: 'DROP', speedrunBoost: false, shopOn: false })],
+  ['经典追龙', '逃亡者共 3 条命，以击败末影龙为目标；外卡节奏为标准。',
+    d => Object.assign(d, { runnerWin: 'DRAGON', hunterWin: 'ALL', runnerLives: 3, hunterResp: 'INF', wildPace: 'STANDARD', speedrunBoost: true, shopOn: true })],
+  ['限时生存', '逃亡者共 3 条命，存活 15 分钟即获胜，世界边界为 500 格。',
+    d => Object.assign(d, { runnerWin: 'SURVIVE', surviveTime: 900, hunterWin: 'ALL', runnerLives: 3, hunterResp: 'INF', wildPace: 'STANDARD', shopOn: true })],
+  ['收集竞赛', '逃亡者共 3 条命，收集 16 颗钻石即获胜。',
+    d => Object.assign(d, { runnerWin: 'COLLECT', item: 'minecraft:diamond', itemN: 16, hunterWin: 'ALL', runnerLives: 3, hunterResp: 'INF', wildPace: 'STANDARD', shopOn: true })]
+];
+const SHOP = [
+  { id: 'diamond_sword', n: '钻石剑', cat: '武器', cost: 25, max: 1, icon: 'sword' },
+  { id: 'bow', n: '弓', cat: '武器', cost: 18, max: 1, icon: 'bow' },
+  { id: 'arrows', n: '箭 ×16', cat: '武器', cost: 6, max: 2, icon: 'arrow' },
+  { id: 'ender_pearl', n: '末影珍珠', cat: '消耗品', cost: 8, max: 3, icon: 'pearl' },
+  { id: 'golden_apple', n: '金苹果 ×2', cat: '食物', cost: 10, max: 8, icon: 'apple' },
+  { id: 'cooked_beef', n: '熟牛肉 ×16', cat: '食物', cost: 5, max: 4, icon: 'beef' },
+  { id: 'bread', n: '面包 ×16', cat: '食物', cost: 3, max: 4, icon: 'bread' },
+  { id: 'diamond_helmet', n: '钻石头盔', cat: '防具', cost: 28, max: 1, icon: 'helmet' },
+  { id: 'diamond_chestplate', n: '钻石胸甲', cat: '防具', cost: 42, max: 1, icon: 'chest' },
+  { id: 'diamond_leggings', n: '钻石护腿', cat: '防具', cost: 38, max: 1, icon: 'legs' },
+  { id: 'diamond_boots', n: '钻石靴子', cat: '防具', cost: 26, max: 1, icon: 'boots' },
+  { id: 'diamond', n: '钻石 ×4', cat: '稀有', cost: 20, max: 4, icon: 'gem' },
+  { id: 'totem', n: '不死图腾', cat: '稀有', cost: 50, max: 1, icon: 'totem', team: 'runner' }
+];
+const EARN = [['击杀逃亡者', 5], ['击杀猎人', 3], ['完成成就', 1], ['开启补给空投', 5], ['决斗获胜', 5], ['决斗落败', 2], ['逃亡者每存活 5 分钟', 2]];
+
+/* ---- 值的显示与解析 ---- */
+function fmt(f, v) {
+  if (f.type === 'time') return Math.floor(v / 60) + ':' + pad2(v % 60);
+  if (f.type === 'pct') return v + '%';
+  if (f.type === 'mult') return String(+(v / 100).toFixed(2)) + '×';
+  return String(v);
+}
+function fmtEdit(f, v) { return f.type === 'mult' ? String(+(v / 100).toFixed(2)) : f.type === 'time' ? fmt(f, v) : String(v); }
+function parse(f, s) {
+  s = s.trim().replace('：', ':');
+  if (f.type === 'time') {
+    if (s.includes(':')) { const p = s.split(':'); if (p.length !== 2 || !/^\d+$/.test(p[0]) || !/^\d{1,2}$/.test(p[1]) || +p[1] > 59) return NaN; return +p[0] * 60 + +p[1]; }
+    return /^\d+$/.test(s) ? +s : NaN;
+  }
+  if (f.type === 'mult') { if (!/^\d+(\.\d{1,2})?$/.test(s)) return NaN; return Math.round(parseFloat(s) * 100); }
+  return /^-?\d+$/.test(s) ? +s : NaN;
+}
+const rangeMsg = f => `${f.label}须在 ${fmt(f, f.min)} 至 ${fmt(f, f.max)} 之间`;
+
+/* =====================================================================
+ *  5. HUD
+ * ===================================================================== */
+const RAIL_Y = 3, RAIL_H = 12;
+const railW = () => Math.round(clamp(GW * 0.42, 140, 220));
+const SLOT_Y = () => st.slotY || RAIL_Y + 36;
+const revealDur = 1750;
+const inGame = () => st.phase === 'running' || st.phase === 'preparing';
+const elapsed = () => st.t - st.gameT0;
+const prepLeft = () => { const d = BASE.preparing * 1000; return d - ((st.t - st.prepT0) % d); };
+
+function railMarker(bearing, label, c, ry, rx, RW, cx, ppd, mt) {
+  const rel = wrap180(bearing - st.yaw), mc = first(mt) ? C.PAPER : c;
+  if (!label) {
+    if (Math.abs(rel) <= 76) diamond(Math.round(cx + rel * ppd), ry + 6, 2, mc);
+    else chevron(rel > 0 ? rx + RW - 9 : rx + 4, ry + 4, rel > 0 ? 1 : -1, mc, 5);
+    return;
+  }
+  if (Math.abs(rel) <= 76) {
+    const x = Math.round(cx + rel * ppd);
+    diamond(x, ry + 6, 3, mc);
+    const tx = x + 6 + textW(label) < rx + RW - 3 ? x + 6 : x - 6 - textW(label);
+    fill(tx - 1, ry + 1, tx + textW(label) + 1, ry + 11, A(C.INK, 0.8)); text(label, tx, ry + 2, C.PAPER, false);
+  } else {
+    const right = rel > 0, ex = right ? rx + RW - 9 : rx + 4;
+    chevron(ex, ry + 4, right ? 1 : -1, mc, 5);
+    const tx = right ? ex - 4 - textW(label) : ex + 7;
+    fill(tx - 1, ry + 1, tx + textW(label) + 1, ry + 11, A(C.INK, 0.8)); text(label, tx, ry + 2, C.PAPER, false);
+  }
+}
+function drawRail() {
+  const want = inGame();
+  if (want !== st.rail.shown) { st.rail.shown = want; st.rail.t0 = st.t; }
+  const dt = st.t - st.rail.t0;
+  const f = st.rail.shown ? steps(dt, [0.25, 0.6, 1], 2) : steps(dt, [0.6, 0.25, 0], 2);
+  if (f <= 0) return;
+  const full = railW(), RW = Math.max(6, Math.round(full * f)), rx = Math.round((GW - RW) / 2), ry = RAIL_Y;
+  const cx = Math.floor(GW / 2), ppd = full / 160;
+  plate(rx, ry, RW, RAIL_H, A(C.INK, 0.74), 3);
+  scissor(rx + 2, ry, rx + RW - 2, ry + RAIL_H, () => {
+    for (let d = 0; d < 360; d += 15) {
+      const rel = wrap180(d - st.yaw), x = Math.round(cx + rel * ppd);
+      if (d % 90 === 0) textC({ 0: '南', 90: '西', 180: '北', 270: '东' }[d], x, ry + 2, Math.abs(rel) < 12 ? C.PAPER : C.MUTED, false);
+      else fill(x, ry + (d % 45 === 0 ? 4 : 7), x + 1, ry + RAIL_H - 2, A(C.PAPER, d % 45 === 0 ? 0.55 : 0.28));
+    }
+    // 主标记带距离；次要标记（猎人视角的空投）只在接近正前方时显示距离，避免数字叠在一起
+    const hunterTrack = st.role === 'hunter' && st.phase === 'running';
+    if (st.drop && st.t - st.drop.alertT0 > 2300) {
+      const near = Math.abs(wrap180(st.drop.bearing - st.yaw)) < 20;
+      railMarker(st.drop.bearing, !hunterTrack || near ? String(Math.round(st.drop.dist)) : '', C.LIME, ry, rx, RW, cx, ppd, st.t - st.drop.alertT0 - 2300);
+    }
+    if (hunterTrack) railMarker(st.target.bearing, String(Math.round(st.target.dist)), C.RUN, ry, rx, RW, cx, ppd, st.t - st.rail.t0);
+  });
+  if (f >= 1) fill(cx, ry + RAIL_H, cx + 1, ry + RAIL_H + 3, C.LIME);
+}
+function chip(key, y, parts, style, drawn) {
+  drawn.add(key);
+  if (st.chipSeen[key] === undefined) st.chipSeen[key] = st.t;
+  const dt = st.t - st.chipSeen[key];
+  let w = 8; parts.forEach(p => { w += textW(p[0]) + 5; }); w -= 5;
+  const x = Math.round(GW / 2 - w / 2), yy = y - steps(dt, [4, 2, 0], 1), inv = first(dt);
+  plate(x, yy, w, 11, inv ? C.PAPER : A(C.INK, 0.78), 2);
+  if (style && style !== 'ink' && !inv) fill(x + w - 3, yy + 2, x + w - 1, yy + 9, style);
+  let cx = x + 4;
+  parts.forEach(p => { text(p[0], cx, yy + 2, inv ? C.INK : p[1], !inv); cx += textW(p[0]) + 5; });
+  return 13;
+}
+function drawCountdownDigits() {
+  const rem = st.wild.nextAt - st.t;
+  if (st.phase !== 'running' || rem > 5000 || rem <= 0) return;
+  const n = Math.ceil(rem / 1000), dt = st.t - (st.wild.nextAt - n * 1000);
+  if (n !== lastCountDigit) { lastCountDigit = n; sfx(n === 1 ? 'tick_last' : 'tick'); }
+  const k = steps(dt, [5.2, 4.6, 4], 2), cx = GW / 2, y = SLOT_Y(), s = String(n);
+  if (first(dt, 3) && n < 5) { push(); tr(cx - (textW(String(n + 1)) * 4) / 2, y - 3); sc(4); text(String(n + 1), 0, 0, A(C.MAG, 0.9), false); pop(); }
+  push(); tr(cx - textW(s) * k / 2, y + (4 - k) * 3.5); sc(k);
+  text(s, 0.5, 0.5, C.LIME, false); text(s, 0, 0, C.PAPER, false); pop();
+  textC('外卡即将抽取', cx, y + 33, C.MUTED, true);
+}
+function drawReveal() {
+  const rt = st.t - st.wild.revealAt, w = WILDBY[st.wild.id];
+  if (!w || rt < 0 || rt > revealDur + 120) return;
+  const cw = Math.max(132, textW(w.name) * 2 + 40), ch = 40, cx = Math.round(GW / 2 - cw / 2), baseY = SLOT_Y();
+  if (first(rt)) fill(0, baseY - 6, GW, baseY + ch + 6, A(C.LIME, 0.22));
+  let y = Math.round(baseY - 26 * (1 - remain(rt))), sy = 1;
+  if (rt > revealDur) { sy = steps(rt - revealDur, [0.6, 0.3, 0.1, 0], 1); if (sy <= 0) return; y = Math.round(baseY - (1 - sy) * 30); }
+  if (first(rt, 4)) frame1(cx - 3, y - 4, cw, ch, C.MAG);
+  const fl = rt - 6 * FR, sx = fl < 0 ? 1 : steps(fl, [0.75, 0.42, 0.12, 0.12, 0.42, 0.75, 1], 1), face_ = fl >= 3 * FR || st.reduce;
+  push(); tr(GW / 2, y); sc(sx, sy); tr(-cw / 2, 0);
+  if (!face_) {
+    plate(0, 0, cw, ch, C.INK, 5); frame1(2, 2, cw - 4, ch - 4, C.LIME);
+    stripes(4, 4, cw - 8, ch - 8, A(C.LIME, 0.18), 0);
+    bigText('?', cw / 2 - 5, ch / 2 - 8, 2, C.LIME, false);
+  } else {
+    plate(0, 0, cw, ch, C.LIME, 5);
+    spaced('WILDCARD', 6, 5, A(C.INK, 0.7), 1);
+    const no = (w.event ? '大事件　' : '') + LEAN[w.lean][0]; text(no, cw - 6 - textW(no), 5, A(C.INK, 0.7), false);
+    bigText(w.name, Math.round(cw / 2 - textW(w.name)), 17, 2, C.INK, false);
+  }
+  pop();
+  if (face_ && rt <= revealDur) {
+    const lines = wrapText(w.desc, Math.min(GW - 40, 220), 2), dw = Math.max(...lines.map(textW)) + 10;
+    plate(Math.round(GW / 2 - dw / 2), y + ch + 3, dw, 2 + lines.length * 10, A(C.INK, 0.82), 2);
+    lines.forEach((l, i) => textC(l, GW / 2, y + ch + 5 + i * 10, C.PAPER, true));
+  }
+}
+// 左上：当前外卡，持续到外卡结束
+function drawWildCard() {
+  const cur = st.wild.cur; if (!cur || st.phase !== 'running') return;
+  const dt = st.t - cur.from, rem = cur.end - st.t;
+  if (dt < 0 || rem < -300) return;
+  // 卡片不得压住顶部罗盘条：宽度以罗盘条左端为界，放不下时移到罗盘条下方
+  const room = Math.round((GW - railW()) / 2) - PREF.inset - 6;
+  const w = WILDBY[cur.id], cw = room >= 108 ? Math.min(150, room) : 140, x0 = PREF.inset, y = room >= 108 ? PREF.inset : RAIL_Y + RAIL_H + 6;
+  const lines = wrapText(w.desc, cw - 12, 3), h = 26 + lines.length * 10 + 5;
+  let x = x0 - Math.round((cw + 10) * (1 - remain(dt, 0.7)));
+  if (rem < 0) x = x0 - steps(rem + 300, [0, 20, 60, 200], 1);
+  plate(x, y, cw, h, A(C.INK, PREF.opacity / 100), 3);
+  fill(x, y + 3, x + 2, y + h - 3, C.LIME);
+  spaced('WILDCARD', x + 7, y + 4, C.DIM, 1);
+  const r = mmss(Math.max(0, rem)); text(r, x + cw - 6 - textW(r), y + 4, rem < 10000 ? C.MAG : C.LIME, false);
+  text(fit(w.name, cw - 14), x + 7, y + 13, first(dt, 2) ? C.LIME : C.PAPER, true);
+  lines.forEach((l, i) => text(l, x + 7, y + 24 + i * 10, C.MUTED, false));
+  const total = cur.end - cur.from; fill(x + 7, y + h - 3, x + cw - 6, y + h - 2, A(C.PAPER, 0.12));
+  fill(x + 7, y + h - 3, x + 7 + Math.round((cw - 13) * clamp(rem / total, 0, 1)), y + h - 2, C.LIME);
+}
+// 左中：本局目标与自己的状态
+function drawObjective() {
+  if (!PREF.statusHud) return;
+  const w = 108, x = PREF.inset, rows = [];
+  if (st.phase === 'waiting') {
+    rows.push(['状态', '等待开始', C.PAPER], ['阵营', `猎人 3　逃亡者 3`, C.PAPER], ['我的阵营', TEAMN[st.role], TEAMC(st.role)], ['外卡', `已启用 ${WILD.filter(q => BASE.wild[q.id]).length} 张`, C.PAPER]);
+  } else if (st.phase === 'running') {
+    const rw = { DRAGON: '击败末影龙', SURVIVE: '存活 ' + mmss(BASE.surviveTime * 1000 - (elapsed() % (BASE.surviveTime * 1000))),
+      REACH: '目标点 412 格', COLLECT: `钻石 9 / ${BASE.itemN}` }[BASE.runnerWin];
+    rows.push(['逃亡者', rw, C.RUN]);
+    rows.push(['猎人', { KILLS: `击杀 4 / ${BASE.killTarget}`, ANY: '任一逃亡者出局', ALL: '逃亡者剩余 2 名' }[BASE.hunterWin], C.HUNT]);
+    if (st.role === 'runner') rows.push(['我的生命', 'HEARTS', C.PAPER]);
+    else if (st.role === 'hunter') rows.push(['我的击杀', '3', C.PAPER]);
+  } else return;
+  const h = 15 + rows.length * 11 + 3, y = Math.round(GH / 2 - h / 2) - 8;
+  plate(x, y, w, h, A(C.INK, PREF.opacity / 100), 3);
+  fill(x, y + 3, x + 2, y + h - 3, TEAMC(st.role));
+  text(st.phase === 'waiting' ? '大厅' : '本局目标', x + 7, y + 4, C.MUTED, false);
+  spaced(st.phase === 'waiting' ? 'LOBBY' : 'OBJECTIVE', x + w - 6 - spacedW(st.phase === 'waiting' ? 'LOBBY' : 'OBJECTIVE', 1), y + 4, C.DIM, 1);
+  rows.forEach((r, i) => {
+    const ry = y + 15 + i * 11;
+    text(r[0], x + 7, ry, r[2] === C.PAPER ? C.MUTED : r[2], false);
+    if (r[1] === 'HEARTS') {
+      const L = BASE.runnerLives;
+      if (L > 5) { const s = (L - 1) + ' / ' + L, sx = x + w - 6 - textW(s); text(s, sx, ry, C.PAPER, false); bitmap(HEART, sx - 9, ry + 1, { '#': 0xFFE0242A }); }
+      else for (let l = 0; l < L; l++) bitmap(HEART, x + w - 7 - (L - l) * 8, ry + 1, { '#': l < L - 1 ? 0xFFE0242A : A(C.PAPER, 0.2) });
+    }
+    else { const v = fit(r[1], w - 14 - textW(r[0]) - 6); text(v, x + w - 6 - textW(v), ry, C.PAPER, false); }
+  });
+  if (st.phase === 'running' && BASE.runnerWin === 'SURVIVE') {
+    const p = (elapsed() % (BASE.surviveTime * 1000)) / (BASE.surviveTime * 1000);
+    fill(x + 7, y + 24, x + w - 6, y + 25, A(C.PAPER, 0.12)); fill(x + 7, y + 24, x + 7 + Math.round((w - 13) * p), y + 25, C.RUN);
+  }
+}
+function drawDropAlert() {
+  if (!st.drop) return;
+  const at = st.t - st.drop.alertT0;
+  if (at < 0 || at > 2300) return;
+  const title = '补给空投已投放', sub = `方位 ${dirName(st.drop.bearing)}　距离 ${Math.round(st.drop.dist)} 格　20 秒后落地`;
+  const w = Math.max(textW(title) * 2, textW(sub)) + 30, h = 34, baseY = SLOT_Y();
+  const y = Math.round(baseY - 22 * (1 - remain(at)));
+  if (first(at)) fill(0, baseY - 6, GW, baseY + h + 6, A(C.LIME, 0.2));
+  const k = at > 2200 ? steps(at - 2200, [0.6, 0.25, 0.05], 1) : 1;
+  push(); tr(GW / 2, y); sc(k, 1); tr(-w / 2, 0);
+  if (first(at, 4)) frame1(-3, -3, w, h, C.LIME);
+  plate(0, 0, w, h, A(C.INK, 0.9), 4);
+  stripes(2, 2, 12, h - 4, C.LIME, st.reduce ? 0 : Math.floor(st.t / 100));
+  bigText(title, 20, 5, 2, C.PAPER, true);
+  text(sub, 20, 23, C.MUTED, false);
+  pop();
+}
+// 开局与「决斗！」共用：两条色带对穿 → VS → 倒计时 → 砸字；决斗随后收进顶栏
+function drawVersus() {
+  const v = st.vs; if (!v) return;
+  const dt = st.t - v.t0, bandY = Math.round(GH * 0.28), sw = Math.round(Math.min(GW * 0.36, 160)), sh = 22;
+  if (v.phase !== 'fight') {
+    fill(0, bandY - 16, GW, bandY + 16, A(C.INK, 0.6));
+    if (dt >= 120) { const mw = spacedW(v.micro, 1) + 8, mx = Math.round(GW / 2 - mw / 2); plate(mx, bandY - 29, mw, 11, A(C.INK, 0.85), 2); spaced(v.micro, mx + 4, bandY - 27, first(dt - 120) ? C.LIME : C.PAPER, 1); }
+    const ax0 = GW + 8, ax1 = Math.round(GW / 2 - sw - 30), bx0 = -sw - 20, bx1 = Math.round(GW / 2 + 20);
+    const ax = Math.round(ax0 + (ax1 - ax0) * remain(dt, 0.75)), bx = Math.round(bx0 + (bx1 - bx0) * remain(dt, 0.75));
+    slab(ax, bandY - sh / 2, sw, sh, v.ca); slab(bx, bandY - sh / 2, sw, sh, v.cb);
+    if (dt >= 200) {
+      const fa = fit(v.a, sw - 20), fb = fit(v.b, sw - 20), k = Math.min(scaleFit(fa, 2, sw - 20), scaleFit(fb, 2, sw - 20));
+      bigText(fa, ax + sw - 6 - textW(fa) * k, bandY - 4 * k + 1, k, C.INK, false);
+      bigText(fb, bx + 14, bandY - 4 * k + 1, k, C.INK, false);
+    }
+    const vt = dt - 260;
+    if (vt >= 0) {
+      if (first(vt)) plate(GW / 2 - 17, bandY - 13, 34, 26, C.PAPER, 3);
+      const vc = first(vt) ? C.INK : C.PAPER;
+      bigText('V', GW / 2 - 16, bandY - 13, 3, vc, !first(vt)); bigText('S', GW / 2 + 1, bandY - 8, 3, vc, !first(vt));
+      const left = v.count - dt, n = Math.ceil(left / 1000);
+      if (n >= 1) {
+        if (n !== lastDuelDigit) { if (lastDuelDigit > 0) sfx(n === 1 ? 'tick_last' : 'tick'); lastDuelDigit = n; }
+        const ldt = Math.min(dt - (v.count - n * 1000), vt), mark = first(ldt), k = steps(ldt, [4, 3.4, 3], 2), s = String(n);
+        const tw = 30, th = 26, tx = Math.round(GW / 2 - tw / 2), ty = bandY + 16;
+        plate(tx, ty, tw, th, mark ? C.PAPER : A(C.INK, 0.85), 3);
+        fill(tx, ty + 3, tx + 2, ty + th - 3, n === 1 ? C.MAG : C.LIME);
+        bigText(s, GW / 2 + 1 - (textW(s) - 1) * k / 2, ty + th / 2 - 3.5 * k, k, mark ? C.INK : n === 1 ? C.MAG : C.PAPER, !mark);
+        if (v.hint && textW(v.hint) < GW - 20) { const hw = textW(v.hint) + 10; plate(Math.round(GW / 2 - hw / 2), ty + th + 3, hw, 11, A(C.INK, 0.8), 2); textC(v.hint, GW / 2, ty + th + 5, C.PAPER, false); }
+      }
+    }
+    if (dt >= v.count) { v.phase = 'fight'; v.ft0 = st.t; lastDuelDigit = -1; sfx('fight', 0.7); if (v.onSlam) v.onSlam(); }
+    return;
+  }
+  const ft = st.t - v.ft0;
+  if (ft < 380) {
+    fill(0, bandY - 16, GW, bandY + 16, first(ft) ? C.PAPER : A(C.INK, 0.6));
+    const k = steps(ft, [4, 3.4, 3], 2);
+    push(); tr(GW / 2 - textW(v.slam) * k / 2, bandY - 4 * k); sc(k); text(v.slam, 0, 0, first(ft) ? C.INK : C.LIME, !first(ft)); pop();
+  }
+  if (!v.bar) { if (ft > 700) st.vs = null; return; }
+  const it = ft - 380;
+  if (it >= 0) {
+    const RW = railW(), rx = Math.round((GW - RW) / 2), y = Math.round(RAIL_Y + (bandY - RAIL_Y) * (1 - remain(it, 0.6)));
+    const left = Math.max(0, v.dur - ft), half = Math.round((RW - 36) / 2);
+    slab(rx, y, half, 12, v.ca); slab(rx + RW - half, y, half, 12, v.cb);
+    plate(rx + half + 2, y, 32, 12, C.INK, 2);
+    textC(mmss(left), rx + half + 18, y + 2, C.PAPER, false);
+    const na = fit(v.a, half - 12), nb = fit(v.b, half - 12);
+    text(na, rx + 8, y + 2, C.INK, false); text(nb, rx + RW - 6 - textW(nb), y + 2, C.INK, false);
+    fill(rx, y + 13, rx + Math.round(RW * left / v.dur), y + 14, A(C.PAPER, 0.5));
+  }
+  if (ft > v.dur) {
+    st.vs = null;
+    feed(v.a, 'hunter', v.b, 'runner', '决斗结束，' + v.a + ' 获胜');
+    if (st.role === 'hunter') toast(5, '决斗获胜'); else if (st.role === 'runner') toast(2, '决斗落败');
+  }
+}
+function feed(a, ta, b, tb, sub) { st.feed.push({ t0: st.t, a, ta, b, tb, sub }); sfx('blip', 0.5); }
+function drawFeed() {
+  const stay = PREF.feedStay * 1000;
+  st.feed = st.feed.filter(e => st.t - e.t0 < stay + 400).slice(-4);
+  const widthOf = e => Math.max(textW(e.a) + 18 + textW(e.b), textW(e.sub)) + 16;
+  const maxW = Math.max(0, ...st.feed.map(widthOf)), railRight = Math.round((GW + railW()) / 2);
+  let y = GW - PREF.inset - maxW >= railRight + 4 ? PREF.inset : RAIL_Y + RAIL_H + 6;   // 与罗盘条重叠时移到其下方
+  st.feed.forEach(e => {
+    const dt = st.t - e.t0, w = widthOf(e), h = 23;
+    let x = GW - PREF.inset - w + Math.round(40 * (1 - remain(dt)));
+    if (dt > stay) x += steps(dt - stay, [12, 30, 70, 200], 1);
+    plate(x, y, w, h, first(dt) ? C.PAPER : A(C.INK, PREF.opacity / 100 + 0.04), 3);
+    fill(x, y + 3, x + 2, y + h - 3, TEAMC(e.ta));
+    text(e.a, x + 7, y + 3, TEAMC(e.ta), true);
+    chevron(x + 11 + textW(e.a), y + 4, 1, C.PAPER, 5);
+    text(e.b, x + 7 + textW(e.a) + 18, y + 3, TEAMC(e.tb), true);
+    text(e.sub, x + 7, y + 13, C.MUTED, false);
+    y += h + 3;
+  });
+  st.feedBottom = y;
+}
+function toast(amount, reason) { sfx('points', 0.6); st.toasts.push({ t0: st.t, amount, reason }); st.pointsPrev = st.points; st.points += amount; st.pointsT0 = st.t; }
+function drawToasts() {
+  let y = Math.max(44, (st.feedBottom || 0) + 4);
+  st.toasts = st.toasts.filter(o => st.t - o.t0 < 2700);
+  st.toasts.forEach(o => {
+    const dt = st.t - o.t0, big = '+' + o.amount, w = Math.max(textW(big) * 2, textW(o.reason)) + 16;
+    let x = GW - PREF.inset - w + Math.round(40 * (1 - remain(dt)));
+    if (dt > 2500) x += steps(dt - 2500, [12, 30, 70], 1);
+    plate(x, y, w, 30, A(C.INK, 0.82), 3);
+    fill(x, y + 3, x + 2, y + 27, C.LIME);
+    bigText(big, x + 8, y + 4, 2, first(dt) ? C.PAPER : C.LIME, true);
+    text(o.reason, x + 8, y + 20, C.PAPER, false);
+    y += 34;
+  });
+}
+// 死亡：复活倒计时与观战；出局：自由观察
+function drawDeath() {
+  const d = st.death; if (!d) return;
+  const dt = st.t - d.t0, y = Math.round(GH * 0.3);
+  fill(0, y - 20, GW, y + 52, A(C.INK, 0.62));
+  if (d.out) {
+    const t = '已出局', k = 3;
+    if (first(dt, 3)) bigText(t, GW / 2 - textW(t) * k / 2 - 3, y - 12, k, A(C.PAPER, 0.8), false);
+    bigText(t, GW / 2 - textW(t) * k / 2, y - 12, k, C.MAG, true);
+    textC('本局生命已用尽，可自由观察全场', GW / 2, y + 18, C.PAPER, true);
+    textC('Z 上一位玩家　X 下一位玩家', GW / 2, y + 31, C.MUTED, true);
+    return;
+  }
+  const left = d.dur - dt, n = Math.ceil(left / 1000);
+  if (left <= -600) { st.death = null; return; }
+  if (left <= 0) { if (first(-left)) sfx('unlock', 0.7); textC('已复活', GW / 2, y + 4, first(-left, 2) ? C.PAPER : C.LIME, true); return; }
+  if (n !== d.last) { d.last = n; if (dt > 50) sfx(n === 1 ? 'tick_last' : 'tick', 0.5); }
+  textC('复活倒计时', GW / 2, y - 15, C.MUTED, false);
+  const s = String(n), ndt = dt - (d.dur - n * 1000), k = steps(ndt, [4.6, 4.2, 4], 2);
+  push(); tr(GW / 2 - textW(s) * k / 2, y - 4); sc(k); text(s, 0.5, 0.5, C.LIME, false); text(s, 0, 0, C.PAPER, false); pop();
+  const watch = '正在观察队友 ' + d.watch;
+  textC(watch, GW / 2, y + 30, C.PAPER, true);
+  textC('Z 上一位队友　X 下一位队友' + (d.lives === undefined ? '' : '　剩余生命 ' + d.lives), GW / 2, y + 42, C.MUTED, true);
+}
+function drawResultBanner() {
+  const r = st.result; if (!r) return;
+  const dt = st.t - r.t0, y = Math.round(GH * 0.3), c = TEAMC(r.winner), title = TEAMN[r.winner] + '胜利', k = 3;
+  fill(0, y - 22, GW, y + 42, A(C.INK, 0.6));
+  const bw = Math.round(Math.min(GW - 20, textW(title) * k + 80) * remain(dt, 0.7));
+  slab(Math.round(GW / 2 - bw / 2), y - 14, bw, 28, first(dt, 2) ? C.PAPER : c);
+  if (dt > 150) bigText(title, GW / 2 - textW(title) * k / 2, y - 12, k, C.INK, false);
+  if (dt > 420) textC(r.reason, GW / 2, y + 20, C.PAPER, true);
+  if (dt > 2400) textC('按 M 查看本局结果', GW / 2, y + 31, first(dt - 2400) ? C.LIME : C.MUTED, false);
+}
+function renderHUD() {
+  vanillaHud();
+  const drawn = new Set();
+  if (!(st.vs && st.vs.bar && st.vs.phase === 'fight' && st.t - st.vs.ft0 > 380)) drawRail();
+  let cy = RAIL_Y + RAIL_H + 5;
+  const rem = st.wild.nextAt - st.t, rt = st.t - st.wild.revealAt;
+  if (st.phase === 'waiting') cy += chip('wait', cy, [['等待开始', C.PAPER], ['按 M 打开控制台并加入阵营', C.MUTED]], 'ink', drawn);
+  if (st.phase === 'preparing' && !st.vs) cy += chip('prep', cy, [['准备阶段', C.MUTED], [mmss(prepLeft()), C.LIME], [st.role === 'hunter' ? '猎人须留在出生点边界内' : '逃亡者先行出发', C.MUTED]], 'ink', drawn);
+  if (st.phase === 'running') {
+    if (st.vs && st.vs.bar && st.vs.phase === 'fight' && st.t - st.vs.ft0 > 900) cy += chip('duel', cy, [['决斗进行中', C.LIME], ['按 V 前往观战', C.MUTED]], 'ink', drawn);
+    if (st.role === 'hunter') cy += chip('track', cy, [['追踪目标', C.MUTED], [st.target.name, C.RUN]], 'ink', drawn);
+    if (st.role === 'none') cy += chip('spec', cy, [['观战中', C.PAPER], ['按 M 加入阵营', C.MUTED]], 'ink', drawn);
+    if (BASE.wildPace !== 'OFF' && rem <= 30000 && rem > 5000 && rt > revealDur) cy += chip('wild', cy, [['下一张外卡', C.MUTED], [mmss(rem), rem <= 10000 ? C.LIME : C.PAPER]], 'ink', drawn);
+  }
+  Object.keys(st.chipSeen).forEach(k => { if (!drawn.has(k)) delete st.chipSeen[k]; });
+  st.slotY = Math.max(RAIL_Y + 36, cy + 6);
+  drawWildCard();
+  drawObjective();
+  drawCountdownDigits();
+  drawReveal();
+  drawDropAlert();
+  drawVersus();
+  drawDeath();
+  drawFeed();
+  drawToasts();
+  drawResultBanner();
+}
+
+/* =====================================================================
+ *  6. 控制台 GUI
+ * ===================================================================== */
+const LW = 122;
+const TABS = [
+  { id: 'result', num: '00', name: '结算', micro: 'RESULT', page: () => pageResult(), show: () => st.phase === 'ended' },
+  { id: 'match', num: '01', name: '对局', micro: 'MATCH', page: () => pageMatch() },
+  { id: 'rules', num: '02', name: '规则', micro: 'RULES', page: () => pageRules() },
+  { id: 'wild', num: '03', name: '外卡', micro: 'WILDCARDS', page: () => pageWild() },
+  { id: 'display', num: '04', name: '显示', micro: 'DISPLAY', page: () => pageDisplay() }
+];
+const tabs = () => TABS.filter(t => !t.show || t.show());
+function hit(x1, y1, x2, y2, on) {
+  if (st.clip) { y1 = Math.max(y1, st.clip[0]); y2 = Math.min(y2, st.clip[1]); if (y2 <= y1) return; }
+  st.hits.push({ x1, y1, x2, y2, ...on });
+}
+const mouseIn = (x1, y1, x2, y2) => st.mouse.x >= x1 && st.mouse.x < x2 && st.mouse.y >= y1 && st.mouse.y < y2 &&
+  (!st.clip || (st.mouse.y >= st.clip[0] && st.mouse.y < st.clip[1]));
+const guiT = () => st.t - st.gui.t0;
+const acc = c => (guiT() < 12 * FR && !st.reduce ? C.PAPER : c);
+function enterAt(base, i) { const d = st.t - base - (4 + i * 2) * FR; return { vis: d >= 0 || st.reduce, dx: Math.round(22 * (1 - remain(d))), d }; }
+const enter = i => enterAt(Math.max(st.gui.t0, st.gui.tabT0), i);
+function switchTab(id) {
+  const g = st.gui; if (id === g.tab) return;
+  sfx('tab', 0.5); g.prevTab = g.tab; g.tab = id; g.tabT0 = st.t; g.confirm = null; g.dd = null; g.focus = null;
+}
+function status(msg, c) { st.gui.status = { msg, c, t0: st.t }; sfx(c === C.MAG ? 'deny' : 'confirm', 0.6); }
+function tip(lines, x, y) { st.gui.tip = { lines, x, y }; }
+
+function renderGUI() {
+  const g = st.gui, ot = guiT(), list = tabs();
+  g.tip = null;
+  if (!list.some(t => t.id === g.tab)) g.tab = list[0].id;
+  fill(0, 0, GW, GH, A(C.INK, 0.88)); scanlines();
+  fill(LW, 10, LW + 1, 10 + Math.round((GH - 30) * steps(ot, [0.35, 0.7, 1], 1)), A(C.PAPER, 0.14));
+  if (ot >= 2 * FR || st.reduce) {
+    if (first(ot - 2 * FR, 3)) bigText('猎人外卡', 11, 14, 2, C.HUNT, false);
+    bigText('猎人外卡', 14, 14, 2, C.PAPER, true);
+    chevron(14, 33, 1, acc(C.LIME), 5); chevron(19, 33, 1, acc(C.LIME), 5);
+    text('MANHUNT WILDCARD', 27, 32, C.MUTED, false);
+  }
+  const ny0 = 54, nh = 18, ti = list.findIndex(t => t.id === g.tab), pi = Math.max(0, list.findIndex(t => t.id === g.prevTab)), tt = st.t - g.tabT0;
+  const barY = Math.round(ny0 + pi * nh + (ti - pi) * nh * remain(tt, 0.6));
+  list.forEach((tb, i) => {
+    const iy = ny0 + i * nh, at = ot - (3 + i) * FR;
+    if (at < 0 && !st.reduce) return;
+    const active = tb.id === g.tab, hov = mouseIn(8, iy - 4, LW - 6, iy + 13), inv = first(at) || (active && first(tt));
+    if (inv) fill(8, iy - 3, LW - 10, iy + 11, C.PAPER);
+    const hx = hov && !active ? 2 : 0, numC = tb.id === 'result' ? C.MAG : C.LIME;
+    text(tb.num, 14 + hx, iy, inv ? C.INK : active ? acc(numC) : C.DIM, false);
+    text(tb.name, 30 + hx, iy, inv ? C.INK : active || hov ? C.PAPER : C.MUTED, !inv);
+    if (active && LW - 14 - spacedW(tb.micro, 1) > 34 + textW(tb.name) + 6) spaced(tb.micro, LW - 12 - spacedW(tb.micro, 1), iy, C.DIM, 1);
+    if (hov && !active) fill(30 + hx, iy + 10, 30 + hx + textW(tb.name), iy + 11, C.MAG);
+    hit(8, iy - 4, LW - 6, iy + 13, { click: () => switchTab(tb.id) });
+  });
+  if (ot >= 3 * FR || st.reduce) fill(8, barY - 2, 10, barY + 10, acc(C.LIME));
+  // 身份与积分
+  const py0 = GH - 52;
+  if (py0 > ny0 + list.length * nh + 6) {
+    text(TEAMN[st.role], 14, py0 - 12, TEAMC(st.role), false);
+    text('积分', 14, py0, C.MUTED, false); spaced('POINTS', 14 + textW('积分') + 6, py0, C.DIM, 1);
+    const pdt = st.t - st.pointsT0;
+    if (first(pdt, 3)) bigText(String(st.pointsPrev), 14, py0 + 8, 3, A(C.MAG, 0.9), false);
+    bigText(String(st.points), 14, py0 + 11, 3, first(pdt) ? C.PAPER : acc(C.LIME), true);
+    const bx = 14 + textW(String(st.points)) * 3 + 6;
+    if (bx + textW('B 商城') < LW - 4) text('B 商城', bx, py0 + 26, C.DIM, false);
+  }
+  const hint = 'ESC 关闭　TAB 切换页面', hw = textW(hint), fy = GH - 11;
+  text(hint, GW - 12 - hw, fy, C.MUTED, false);
+  const tx1 = LW + 16, tx2 = GW - 22 - hw;
+  if (tx2 - tx1 > 40) scissor(tx1, fy - 1, tx2, fy + 9, () => {
+    const tick = 'X+00128 Z-00064 // X-01204 Z+00588 // X+00932 Z+01377 // X-00415 Z-00870 // ';
+    const tw = textW(tick) + 1, off = st.reduce ? 0 : Math.floor(st.t / 100) % tw;
+    for (let x = tx1 - off; x < tx2; x += tw) text(tick, x, fy, A(C.MUTED, 0.38), false);
+  });
+  const tab = list.find(t => t.id === g.tab); if (tab) tab.page();
+  // 底部状态（左侧），与草稿栏同一行
+  if (g.status && st.t - g.status.t0 < 2600) statusBar(CX0(), GH - 28, CW() - 96);
+  renderDropdown(); renderTip();
+}
+const statusShown = () => st.gui.status && st.t - st.gui.status.t0 < 2600;
+const CX0 = () => LW + 16, CW = () => GW - LW - 16 - 14;
+function pageHeader(num, title, micro, right) {
+  const e = enter(0); if (!e.vis) return;
+  const x = CX0() + e.dx, y = 14, cw = CW();
+  text(num, x, y, acc(num === '00' ? C.MAG : C.LIME), false);
+  text(title, x + 14, y, C.PAPER, true);
+  spaced(micro, x + 14 + textW(title) + 8, y, C.DIM, 1);
+  if (right) text(right[0], CX0() + cw - textW(right[0]), y, right[1], false);
+  fill(x, y + 11, x + cw, y + 12, A(C.PAPER, 0.12));
+}
+function panel(x, y, w, h, accent) {
+  plate(x, y, w, h, C.PANEL, 4);
+  fill(x, y, x + w - 4, y + 1, A(C.PAPER, 0.07));
+  if (accent) fill(x + 4, y + 3, x + 12, y + 5, accent);
+}
+// 小按钮：primary 亮色底；danger 按住 0.9 秒确认；disabled 不响应
+function btn(x, y, w, h, label, opt) {
+  opt = opt || {};
+  const dis = !!opt.disabled, hov = !dis && mouseIn(x, y, x + w, y + h), danger = opt.danger, col = opt.color;
+  const hold = st.gui.hold && st.gui.hold.id === label ? st.gui.hold : null, hp = hold ? clamp((st.t - hold.t0) / 900, 0, 1) : 0;
+  let base = opt.primary && !dis ? acc(C.LIME) : C.PANEL2;
+  if (hov && !danger) base = col || acc(C.LIME);
+  plate(x, y, w, h, base, 2);
+  if (col && !hov) fill(x, y + 2, x + 2, y + h - 2, col);
+  if (danger) { fill(x, y + 2, x + 2, y + h - 2, C.MAG); if (hp > 0) fill(x + 2, y + h - 2, x + 2 + Math.round((w - 4) * hp), y + h, C.MAG); }
+  const tc = dis ? C.DIM : (hov && !danger) || (opt.primary && !dis) ? C.INK : C.PAPER;
+  const lb = hold ? Math.round(hp * 100) + '%' : danger && hov ? '按住确认' : label;
+  textC(fit(lb, w - 8), x + w / 2, y + Math.floor((h - 8) / 2), danger && hov ? C.MAG : tc, false);
+  if (dis) return;
+  hit(x, y, x + w, y + h, danger ? { down: () => { st.gui.hold = { id: label, t0: st.t, act: opt.act }; } } : { click: () => { sfx('click', 0.5); if (opt.act) opt.act(); } });
+}
+function linkBtn(x, y, label, act, c) {
+  const w = textW(label), hov = mouseIn(x - 2, y - 2, x + w + 2, y + 10);
+  text(label, x, y, hov ? C.PAPER : c || C.MUTED, false);
+  fill(x, y + 9, x + w, y + 10, hov ? acc(C.LIME) : A(C.PAPER, 0.18));
+  hit(x - 2, y - 2, x + w + 2, y + 11, { click: () => { sfx('click', 0.5); act(); } });
+  return w;
+}
+
+/* ---- 表单：行、控件、下拉、弹层 ---- */
+const ROW = 16, GROUP = 14;
+// 行类型：'#标题|阵营' 分组标题；'~说明' 灰色注释；其余为字段
+const rowH = (k, cw) => k[0] === '#' ? GROUP : k[0] === '~' ? wrapText(k.slice(1), cw, 3).length * 10 + 8 : ROW;
+function formRows(keys, x0, y0, cw, y1, skey, base) {
+  const g = st.gui;
+  let total = 0; keys.forEach(k => total += rowH(k, cw));
+  const max = Math.max(0, total - (y1 - y0));
+  g.scroll[skey] = clamp(g.scroll[skey] || 0, 0, max);
+  st.scrollAreas.push({ key: skey, x1: x0 - 8, y1: y0, x2: x0 + cw + 6, y2: y1, max });
+  const ctrlW = Math.min(124, Math.floor(cw * 0.46));
+  const prevClip = st.clip; st.clip = [y0, y1];
+  scissor(x0 - 8, y0, x0 + cw + 2, y1, () => {
+    let y = y0 - g.scroll[skey], i = 0;
+    keys.forEach(k => {
+      if (k[0] === '#') {
+        const [label, team] = k.slice(1).split('|');
+        if (y + GROUP > y0 && y < y1) { text(label, x0, y + 4, team ? TEAMC(team) : C.MUTED, false); fill(x0 + textW(label) + 6, y + 8, x0 + cw, y + 9, A(C.PAPER, 0.08)); }
+        y += GROUP; return;
+      }
+      if (k[0] === '~') {
+        const lines = wrapText(k.slice(1), cw, 3);
+        if (y + rowH(k, cw) > y0 && y < y1) lines.forEach((l, j) => text(l, x0, y + 6 + j * 10, C.DIM, false));
+        y += rowH(k, cw); return;
+      }
+      const e = enterAt(base === undefined ? Math.max(g.t0, g.tabT0) : base, 3 + Math.min(i++, 8));
+      if (e.vis && y + ROW > y0 && y < y1) fieldRow(FIELD[k], x0 + e.dx, y, cw, ctrlW);
+      y += ROW;
+    });
+  });
+  st.clip = prevClip;
+  scrollbar(x0 + cw + 5, y0, y1, total, g.scroll[skey], max);
+}
+const lockedField = f => !f.store && (!st.op || (inGame() && !f.live));
+function fieldRow(f, x, y, cw, ctrlW) {
+  const dis = !!(f.dep && !f.dep()), locked = lockedField(f), hov = mouseIn(x - 6, y, x + cw, y + ROW);
+  if (hov && !dis) fill(x - 6, y, x + cw, y + ROW, A(C.PAPER, 0.035));
+  if (changedKey(f.k)) fill(x - 5, y + 6, x - 2, y + 9, acc(C.LIME));
+  const cx = x + cw - ctrlW;
+  push(); P.a = dis ? 0.38 : 1;
+  const lb = fit(f.label, cw - ctrlW - 22);
+  text(lb, x, y + 4, C.PAPER, false);
+  if (f.desc) { const ix = x + textW(lb) + 4; fill(ix, y + 5, ix + 1, y + 6, C.DIM); fill(ix, y + 7, ix + 1, y + 11, C.DIM); }   // 小 i：有悬停说明
+  if (locked && st.op && !dis) { const lx = cx - 9; fill(lx + 1, y + 4, lx + 5, y + 5, C.DIM); fill(lx, y + 5, lx + 1, y + 7, C.DIM); fill(lx + 5, y + 5, lx + 6, y + 7, C.DIM); fill(lx, y + 7, lx + 6, y + 11, C.DIM); }
+  control(f, cx, y + 2, ctrlW, 12, dis || locked);
+  pop();
+  const lockMsg = st.op ? '对局进行中，此项须在对局结束后修改' : '仅管理员可修改规则';
+  const descL = f.desc ? wrapText(f.desc, 180, 4) : [];
+  if (hov && locked && !dis) {
+    tip([lockMsg, ...descL], st.mouse.x + 8, st.mouse.y + 8);
+    hit(x - 6, y, x + cw, y + ROW, { click: () => status(lockMsg, C.MAG) });
+  } else if (descL.length && mouseIn(x - 6, y, cx - 2, y + ROW)) tip(descL, st.mouse.x + 8, st.mouse.y + 8);
+}
+function control(f, x, y, w, h, off) {
+  if (f.type === 'bool') return toggle(f.k, x, y, w, h, off);
+  if (f.type === 'drop' || f.type === 'item') return dropBox(f, x, y, w, h, off);
+  if (f.type === 'slider') return slider(f, x, y, w, h);
+  numBox(f, x, y, w, h, off);
+}
+function numBox(f, x, y, w, h, off, prefix, noUnit) {
+  const g = st.gui, foc = g.focus && g.focus.k === f.k, v = getV(f.k), hov = !off && mouseIn(x, y, x + w, y + h);
+  const kk = g.kick && g.kick[f.k], kd = kk ? st.t - kk.t0 : 1e9, koff = kd < 3 * FR && !st.reduce ? steps(kd, [3, 1, 0], 1) * kk.dir : 0, kinv = first(kd);
+  plate(x, y, w, h, kinv ? C.LIME : foc ? C.INK : hov ? 0xFF262631 : C.PANEL2, 2);
+  if (foc) frame1(x, y, w, h, g.focus.err ? C.MAG : acc(C.LIME));
+  const unit = noUnit ? '' : f.type === 'num' ? f.unit || '' : f.type === 'pct' ? '%' : f.type === 'mult' ? '×' : '', uw = unit ? textW(unit) + 4 : 0;
+  if (prefix) text(prefix, x + 3, y + 2, C.DIM, false);
+  if (unit) text(unit, x + w - 3 - textW(unit), y + 2, C.DIM, false);
+  if (foc) {
+    const s = g.focus.buf, sx = x + w - 4 - uw - textW(s);
+    if (g.focus.fresh && s) fill(sx - 1, y + 1, sx + textW(s) + 1, y + h - 1, A(C.LIME, 0.35));
+    text(s, sx, y + 2, C.PAPER, false);
+    if (Math.floor(st.t / 500) % 2 === 0) fill(x + w - 3 - uw, y + 2, x + w - 2 - uw, y + h - 2, C.LIME);
+  } else {
+    const s = fit(f.type === 'time' ? fmt(f, v) : fmtEdit(f, v), w - 8 - uw - (prefix ? 8 : 0));
+    scissor(x + 1, y + 1, x + w - 1, y + h - 1, () => text(s, x + w - 4 - uw - textW(s), y + 2 + koff, kinv ? C.INK : C.PAPER, false));
+  }
+  if (!off) hit(x, y, x + w, y + h, { focusKey: f.k, click: () => { if (!foc) { g.focus = { k: f.k, buf: fmtEdit(f, v), fresh: true }; g.dd = null; sfx('click', 0.4); } } });
+}
+function commitFocus(strict) {
+  const g = st.gui, fc = g.focus; if (!fc) return;
+  const f = FIELD[fc.k], v = parse(f, fc.buf);
+  if (!isNaN(v) && v >= f.min && v <= f.max) { setV(fc.k, v); g.focus = null; return; }
+  const msg = isNaN(v) ? (f.type === 'time' ? `${f.label}须填写秒数或 分:秒` : `${f.label}须为数字`) : rangeMsg(f);
+  if (strict) { fc.err = msg; status(msg, C.MAG); } else { g.focus = null; status(msg + '，已恢复原值', C.MAG); }
+}
+function toggle(k, x, y, w, h, off) {
+  const g = st.gui, on = !!getV(k), tw = 20, tx = x + w - tw, hov = !off && mouseIn(x, y, x + w, y + h);
+  const lb = on ? '启用' : '停用'; text(lb, tx - 5 - textW(lb), y + 2, on ? C.PAPER : C.MUTED, false);
+  plate(tx, y + 1, tw, 10, on ? acc(C.LIME) : hov ? 0xFF2C2C38 : C.PANEL2, 2);
+  const kn = g.knob[k], from = kn ? kn.from : (on ? 1 : 0), p = kn ? remain(st.t - kn.t0, 0.55) : 1, pos = from + ((on ? 1 : 0) - from) * p;
+  const kx = Math.round(tx + 2 + pos * (tw - 10));
+  fill(kx, y + 3, kx + 6, y + 9, on ? C.INK : C.MUTED);
+  if (!off) hit(x, y, x + w, y + h, { click: () => { g.knob[k] = { t0: st.t, from: on ? 1 : 0 }; setV(k, !on); sfx('click', 0.5); } });
+}
+function optLabel(f, val) { const o = f.opts.find(o => o[0] === val); return o ? o[1] : val; }
+function dropBox(f, x, y, w, h, off) {
+  const g = st.gui, open = g.dd && g.dd.k === f.k, hov = !off && mouseIn(x, y, x + w, y + h), v = getV(f.k);
+  plate(x, y, w, h, open ? C.INK : hov ? 0xFF262631 : C.PANEL2, 2);
+  if (open) frame1(x, y, w, h, acc(C.LIME));
+  let tx = x + 4;
+  if (f.type === 'item') { const o = f.opts.find(o => o[0] === v); if (o) { bitmap(ICONS[o[2]], x + 2, y + 2, IPAL, 1); tx += 9; } }
+  text(fit(optLabel(f, v), w - (tx - x) - 12), tx, y + 2, C.PAPER, false);
+  const cc = open ? C.LIME : C.MUTED, ax = x + w - 9;   // 向下的三角
+  fill(ax, y + 5, ax + 5, y + 6, cc); fill(ax + 1, y + 6, ax + 4, y + 7, cc); fill(ax + 2, y + 7, ax + 3, y + 8, cc);
+  if (!off) hit(x, y, x + w, y + h, { ddKey: f.k, click: () => { g.focus = null; g.dd = open ? null : { k: f.k, x, y, w, h, t0: st.t }; sfx('click', 0.4); } });
+}
+function renderDropdown() {
+  const g = st.gui, d = g.dd; if (!d) return;
+  const f = FIELD[d.k], n = f.opts.length, ih = 12, lh = n * ih + 4;
+  const below = d.y + d.h + 1 + lh <= GH - 4, ly = below ? d.y + d.h + 1 : d.y - 1 - lh;
+  hit(0, 0, GW, GH, { click: () => { g.dd = null; } });
+  const shown = steps(st.t - d.t0, [0.4, 1], 1), vh = Math.round(lh * shown);
+  plate(d.x, below ? ly : ly + lh - vh, d.w, vh, C.INK, 2); frame1(d.x, below ? ly : ly + lh - vh, d.w, vh, A(C.LIME, 0.6));
+  if (shown < 1) return;
+  f.opts.forEach((o, i) => {
+    const oy = ly + 2 + i * ih, sel = getV(d.k) === o[0], hov = mouseIn(d.x, oy, d.x + d.w, oy + ih);
+    if (hov) fill(d.x + 1, oy, d.x + d.w - 1, oy + ih, C.PANEL2);
+    if (sel) fill(d.x + 3, oy + 4, d.x + 6, oy + 7, C.LIME);
+    let tx = d.x + 9;
+    if (f.type === 'item') { bitmap(ICONS[o[2]], tx, oy + 2, IPAL, 1); tx += 10; }
+    text(fit(o[1], d.w - (tx - d.x) - 4), tx, oy + 2, sel ? C.LIME : hov ? C.PAPER : C.MUTED, false);
+    hit(d.x, oy, d.x + d.w, oy + ih, { click: () => { setV(d.k, o[0]); g.dd = null; sfx('click', 0.5); } });
+  });
+}
+function slider(f, x, y, w, h) {
+  const g = st.gui, v = getV(f.k), vs = v + f.unit, tw = w - textW(vs) - 8, tx = x, p = (v - f.min) / (f.max - f.min);
+  fill(tx, y + 5, tx + tw, y + 7, C.PANEL2); fill(tx, y + 5, tx + Math.round(tw * p), y + 7, acc(C.LIME));
+  const kx = tx + Math.round(tw * p); fill(kx - 1, y + 1, kx + 2, y + 11, g.drag && g.drag.k === f.k ? C.LIME : C.PAPER);
+  text(vs, x + w - textW(vs), y + 2, C.PAPER, false);
+  hit(tx - 2, y, tx + tw + 2, y + h, { down: () => { g.drag = { k: f.k, x1: tx, x2: tx + tw }; } });
+}
+function renderTip() {
+  const t = st.gui.tip; if (!t) return;
+  const w = Math.max(...t.lines.map(textW)) + 12, h = t.lines.length * 10 + 6;
+  const x = Math.min(t.x, GW - w - 4), y = Math.min(t.y, GH - h - 4);
+  plate(x, y, w, h, A(C.INK, 0.96), 2); fill(x, y + 2, x + 2, y + h - 2, C.LIME);
+  t.lines.forEach((l, i) => text(l, x + 7, y + 3 + i * 10, C.PAPER, false));
+}
+function draftBar() {
+  const x0 = CX0(), cw = CW(), y = GH - 28, n = changes();
+  if (!statusShown()) {
+    if (!st.op) text('规则由管理员设置，此处仅供查看', x0, y + 3, C.MUTED, false);
+    else text(n ? `已修改 ${n} 项，应用后生效` : '没有未应用的修改', x0, y + 3, n ? acc(C.LIME) : C.MUTED, false);
+  }
+  if (!st.op) return;
+  const aw = textW('应用') + 16, uw = textW('撤销修改') + 16;
+  btn(x0 + cw - aw, y, aw, 13, '应用', { primary: n > 0, disabled: n === 0, act: () => { commitFocus(false); BASE = copyCfg(D); status('规则已应用', C.LIME); } });
+  btn(x0 + cw - aw - 4 - uw, y, uw, 13, '撤销修改', { disabled: n === 0, act: () => { D = copyCfg(BASE); st.gui.focus = null; status('已撤销全部未应用的修改', C.LIME); } });
+}
+
+/* ---- 01 对局：对阵台 ----
+ * 猎人在左（红）、逃亡者在右（蓝），中间竖脊上一个 VS；顶部横幅用大字写出阶段与计时。
+ * 进场：两侧名单先快后慢地撞向中脊，撞上时 VS 出现即最大再回落；成员一帧一行盖上。
+ * 换阵营：一枚阵营色的标记从原来那一行（或下方的「未加入」位置）飞到新阵营自己那一行，落下时那一行反白并敲一下；
+ * 离开阵营时自己那一行碎掉，名单轻震。 */
+const PHASES = { waiting: ['等待开始', 'WAITING'], preparing: ['准备阶段', 'PREPARING'], running: ['进行中', 'RUNNING'], ended: ['已结束', 'ENDED'] };
+const phaseC = () => st.phase === 'ended' ? C.MAG : st.phase === 'waiting' ? C.MUTED : C.LIME;
+const runnerGoalText = () => ({ DRAGON: '击败末影龙即获胜', SURVIVE: '存活 ' + mmss(BASE.surviveTime * 1000) + ' 即获胜', COLLECT: '收集 ' + BASE.itemN + ' 个目标物品即获胜', REACH: '到达目标坐标即获胜' }[BASE.runnerWin]);
+const hunterGoalText = () => ({ ALL: '逃亡者全部出局即获胜', ANY: '任一逃亡者出局即获胜', KILLS: '击杀逃亡者 ' + BASE.killTarget + ' 次即获胜' }[BASE.hunterWin]);
+function joinTeam(team) {
+  const g = st.gui, prev = st.role;
+  if (prev === team) {
+    const p = g.youRowPos && g.youRowPos[team];
+    setRole('none'); status('已离开阵营', C.LIME); sfx('deny', 0.5); shake('roster:' + team);
+    if (p) for (let i = 0; i < 10; i++) fx({ type: 'shard', x: p.x - 36 + i * 8, y: p.y - 2 + (i % 2) * 4, vx: (i - 4.5) * 0.35, vy: -1.6 - (i % 3) * 0.5, s: i % 3 === 0 ? 3 : 2, c: TEAMC(team) });
+    return;
+  }
+  const from = prev !== 'none' && g.youRowPos ? g.youRowPos[prev] : g.benchPos, to = g.youRowPos && g.youRowPos[team];
+  setRole(team); status('已加入' + TEAMN[team], C.LIME); sfx('click', 0.5);
+  if (from && to && !st.reduce) {
+    fx({ type: 'token', x0: from.x, y0: from.y, x1: to.x, y1: to.y, arc: 18, c: TEAMC(team), onLand: () => { fx({ type: 'ring', x: to.x - to.w / 2, y: to.y - 10, w: to.w, h: 20, c: TEAMC(team) }); sfx('confirm', 0.55); } });
+    mark('row:' + team, 10 * FR);
+  } else mark('row:' + team);
+}
+function rosterColumn(team, x, y, w, h, ent, rowsBase) {
+  const g = st.gui, c = TEAMC(team), list = MEMBERS.filter(m => m.team === team);
+  x += shakeX('roster:' + team);
+  const contact = !st.reduce && ent.d >= 7 * FR && ent.d < 8 * FR;
+  slab(x, y, w, 14, contact ? C.PAPER : c);
+  text(TEAMN[team], x + 9, y + 3, C.INK, false);
+  const mi = team === 'hunter' ? 'HUNTERS' : 'RUNNERS'; if (x + 16 + textW(TEAMN[team]) + spacedW(mi, 1) < x + w - 30) spaced(mi, x + 15 + textW(TEAMN[team]), y + 3, A(C.INK, 0.55), 1);
+  const cnt = list.length + ' 人'; text(cnt, x + w - 10 - textW(cnt), y + 3, A(C.INK, 0.75), false);
+  text(fit(team === 'runner' ? runnerGoalText() : hunterGoalText(), w - 2), x + 2, y + 18, C.MUTED, false);
+  const rowH = 20, ry0 = y + 30, maxRows = Math.max(0, Math.floor((h - 30 - 17) / (rowH + 2)));
+  g.youRowPos = g.youRowPos || {};
+  const joinAt = markT('row:' + team);
+  list.forEach((m, i) => {
+    const ry = ry0 + i * (rowH + 2);
+    if (m.n === YOU[team]) g.youRowPos[team] = { x: Math.round(x + w / 2), y: ry + rowH / 2, w };
+    if (i >= maxRows) return;
+    const at = rowsBase + i * FR; if (st.t < at && !st.reduce) return;
+    const you = st.role === team && m.n === YOU[team] && st.t >= joinAt;
+    const inv = first(st.t - at) || (you && first(st.t - joinAt)), kk = you ? popK(joinAt, [1.12, 1.05, 1.02, 1]) : 1;
+    push(); tr(x + w / 2, ry + rowH / 2); sc(kk); tr(-w / 2, -rowH / 2);
+    plate(0, 0, w, rowH, inv ? C.PAPER : you ? A(c, 0.22) : C.PANEL, 3);
+    if (you && !inv) frame1(0, 0, w, rowH, c);
+    push(); P.a = m.out ? 0.45 : 1; face(m.n, 3, 2, 2); pop();
+    const nm = fit(m.n, w - 23 - (you ? 22 : 6)); text(nm, 23, 3, inv ? C.INK : m.out ? C.DIM : C.PAPER, !inv && !m.out);
+    if (m.out) fill(23, 7, 23 + textW(nm), 8, C.MAG);
+    if (you) { const tg = '你'; plate(w - 6 - textW(tg) - 4, 2, textW(tg) + 4, 9, c, 1); text(tg, w - 4 - textW(tg) - 4, 3, C.INK, false); }
+    if (team === 'runner') {
+      if (m.out) text('已出局', 23, 12, C.MAG, false);
+      else if (BASE.runnerLives > 5) { bitmap(HEART, 23, 12, { '#': 0xFFE0242A }); text(m.lives + ' / ' + BASE.runnerLives, 32, 12, C.PAPER, false); }
+      else for (let l = 0; l < BASE.runnerLives; l++) bitmap(HEART, 23 + l * 8, 12, { '#': l < m.lives ? 0xFFE0242A : A(C.PAPER, 0.18) });
+    } else if (m.resp) {
+      const left = 7000 - (st.t % 8000), secs = Math.max(0, Math.ceil(left / 1000)), s = '复活中 0:' + pad2(secs);
+      text(s, 23, 12, C.LIME, false);
+      const bx0 = 23 + textW(s) + 5, bx1 = w - 6;
+      if (bx1 - bx0 >= 12) { fill(bx0, 15, bx1, 16, A(C.LIME, 0.2)); fill(bx0, 15, bx0 + Math.round((bx1 - bx0) * clamp(left / 7000, 0, 1)), 16, C.LIME); }
+    } else text(st.phase === 'running' ? '追击中' : '待命', 23, 12, C.MUTED, false);
+    pop();
+  });
+  if (list.length > maxRows) text('另有 ' + (list.length - maxRows) + ' 人', x + 2, ry0 + maxRows * (rowH + 2), C.DIM, false);
+  const mine = st.role === team;
+  btn(x, y + h - 14, w, 14, mine ? '离开阵营' : '加入' + TEAMN[team], { color: mine ? null : c, act: () => joinTeam(team) });
+}
+function pageMatch() {
+  const g = st.gui, base = Math.max(g.t0, g.tabT0);
+  if (g.matchBase !== base) { g.matchBase = base; clearFX(); }
+  pageHeader('01', '对局', 'MATCH', [PHASES[st.phase][0], phaseC()]);
+  const x0 = CX0(), cw = CW(); let y = 30;
+  const e1 = enter(1);
+  if (e1.vis) {
+    const x = x0 + e1.dx, hN = MEMBERS.filter(m => m.team === 'hunter').length, rN = MEMBERS.filter(m => m.team === 'runner').length;
+    let label, segs, note, noteC = C.MUTED;
+    if (st.phase === 'waiting') { label = '等待开始'; segs = [[String(hN), C.HUNT], [' : ', C.PAPER], [String(rN), C.RUN]]; note = hN && rN ? '双方均有玩家，可开局' : '双方至少各 1 人方可开局'; noteC = hN && rN ? C.LIME : C.MAG; }
+    else if (st.phase === 'preparing') { label = '准备阶段剩余'; segs = [[mmss(prepLeft()), C.LIME]]; note = '逃亡者先行出发；猎人须留在出生点 32 格内'; }
+    else if (st.phase === 'running') { label = '对局时长'; segs = [[mmss(elapsed()), C.PAPER]]; }
+    else { label = '对局已结束'; segs = [['逃亡者胜利', C.RUN]]; note = '本局结果见「00 结算」'; }
+    text(label, x, y, C.MUTED, false);
+    let bx = x; segs.forEach(([s, c]) => { bigText(s, bx, y + 9, 2, c, true); bx += textW(s) * 2; });
+    const rx = Math.max(bx + 14, x0 + Math.round(cw * 0.42) + e1.dx);
+    if (st.phase === 'running') {
+      const cur = st.wild.cur && st.t < st.wild.cur.end ? WILDBY[st.wild.cur.id] : null;
+      text('当前外卡', rx, y, C.MUTED, false);
+      if (cur) { text(cur.name, rx, y + 10, acc(C.LIME), true); text('剩余 ' + mmss(st.wild.cur.end - st.t), rx + textW(cur.name) + 6, y + 10, C.PAPER, false); }
+      else text('无', rx, y + 10, C.MUTED, false);
+      text('下一张外卡　' + (BASE.wildPace === 'OFF' ? '已关闭' : mmss(Math.max(0, st.wild.nextAt - st.t))), rx, y + 21, C.MUTED, false);
+    } else if (note) wrapText(note, x0 + cw + e1.dx - rx, 2).forEach((l, i) => text(l, rx, y + 6 + i * 10, noteC, false));
+  }
+  y += 33;
+  const adminH = st.op ? 20 : 0, areaH = GH - 32 - adminH - y, colW = Math.floor((cw - 30) / 2), spineX = x0 + colW + 15;
+  const eL = enterFrom(2, -50), eR = enterFrom(2, 50), rowsBase = Math.max(g.t0, g.tabT0) + 11 * FR;
+  scissor(LW + 2, y - 2, GW, y + areaH + 2, () => {
+    if (eL.vis) rosterColumn('hunter', x0 + eL.dx, y, colW, areaH, eL, rowsBase);
+    if (eR.vis) rosterColumn('runner', x0 + colW + 30 + eR.dx, y, colW, areaH, eR, rowsBase);
+  });
+  // 中脊与 VS：两侧撞上的那一帧 VS 出现即最大，反白一帧后回落
+  const vd = eL.d - 7 * FR;
+  fill(spineX, y + 2, spineX + 1, y + areaH - 18, A(C.PAPER, 0.1));
+  if (vd >= 0 || st.reduce) {
+    const my = y + Math.round((areaH - 18) / 2), kk = popK(st.t - vd, POP_BIG), inv = first(vd);
+    push(); tr(spineX, my); sc(kk); if (inv) plate(-13, -10, 27, 20, C.PAPER, 3); bigText('V', -12, -9, 2, inv ? C.INK : C.PAPER, !inv); bigText('S', 1, -5, 2, inv ? C.INK : C.PAPER, !inv); pop();
+  }
+  g.benchPos = { x: spineX, y: y + areaH - 24 };
+  if (st.role === 'none' && (eL.d >= 7 * FR || st.reduce)) { const s = '未加入'; text(s, spineX - Math.floor(textW(s) / 2), y + areaH - 28, C.MUTED, false); }
+  const e4 = enter(4);
+  if (st.op && e4.vis) {
+    const by = GH - 32 - 14, bw = Math.floor((cw - 8) / 3), bx = x0 + e4.dx;
+    btn(bx, by, bw, 14, '开始对局', { primary: st.phase === 'waiting', disabled: st.phase !== 'waiting', act: () => { setPhase('preparing'); ev('intro'); status('对局已开始，进入准备阶段', C.LIME); } });
+    btn(bx + bw + 4, by, bw, 14, '立即抽取外卡', { disabled: st.phase !== 'running', act: () => { st.wild.nextAt = st.t; status('已抽取外卡', C.LIME); } });
+    btn(bx + (bw + 4) * 2, by, bw, 14, '停止对局', { danger: inGame(), disabled: !inGame(), act: () => { setPhase('waiting'); status('对局已停止', C.MAG); } });
+  }
+  drawFX();
+}
+
+/* =====================================================================
+ *  6c. 动效小件（规则页、外卡页共用）
+ *  到位只用三种形状：一帧到位、分步跳、先快后慢地停住；打击用「出现即最大再回落」，不用淡入与回弹。
+ *  闪只闪元件本身，不整屏闪；震动只震被操作的那一块，2–3 像素、5 帧以内。
+ * ===================================================================== */
+const FX = [];                                    // 叠在页面之上的瞬时效果
+function fx(o, delay) { o.t0 = st.t + (delay || 0); FX.push(o); }
+function clearFX() { FX.length = 0; }
+const POP = [1.4, 1.18, 1.06, 1], POP_BIG = [1.9, 1.45, 1.18, 1.06, 1];
+const popK = (t0, seq) => { const d = st.t - t0; return d < 0 || st.reduce ? 1 : steps(d, seq || POP, 1); };
+const SHAKE = [3, -3, 2, -2, 1, 0];
+function shake(key) { (st.gui.shake = st.gui.shake || {})[key] = st.t; }
+function shakeX(key) { const s = st.gui.shake && st.gui.shake[key]; if (s === undefined || st.reduce) return 0; const d = st.t - s; return d < 0 || d > SHAKE.length * FR ? 0 : steps(d, SHAKE, 1); }
+function mark(key, delay) { (st.gui.marks = st.gui.marks || {})[key] = st.t + (delay || 0); }
+const markT = key => (st.gui.marks && st.gui.marks[key] !== undefined ? st.gui.marks[key] : -1e9);
+const ease = (cur, target, k) => (st.reduce ? target : cur + (target - cur) * (1 - Math.pow(k, (st.frameDt || FR) / FR)));
+function springStep(o, target) {                  // 天平用：有一次过冲的阻尼摆动
+  if (st.reduce) { o.x = target; o.v = 0; return; }
+  let t = (st.frameDt || FR) / FR;
+  while (t > 0) { const h = Math.min(1, t); o.v += ((target - o.x) * 0.16 - o.v * 0.3) * h; o.x += o.v * h; t -= h; }
+}
+// 从 a 滚到 b 的数字（里程表）：每帧走一格
+function rollNum(key, target) {
+  const g = st.gui; g.rolls = g.rolls || {};
+  const r = g.rolls[key] || (g.rolls[key] = { v: target, t: st.t, k: -1e9 });
+  if (st.reduce) { r.v = target; return r; }
+  while (r.v !== target && st.t - r.t >= FR) { r.v += Math.sign(target - r.v); r.t += FR; r.k = st.t; }
+  if (r.v === target) r.t = st.t;
+  return r;
+}
+function drawFX() {
+  for (let i = FX.length - 1; i >= 0; i--) {
+    const e = FX[i], d = st.t - e.t0;
+    if (d < 0) continue;
+    const f = d / FR;
+    if (e.type === 'ring') {                      // 冲击框：4 帧向外扩，一帧一档
+      if (f > 4) { FX.splice(i, 1); continue; }
+      const k = Math.floor(f), g = 1 + k * 2;
+      frame1(e.x - g, e.y - g, e.w + g * 2, e.h + g * 2, A(e.c, 1 - k * 0.24));
+    } else if (e.type === 'shard') {              // 碎片：带重力
+      if (f > 16) { FX.splice(i, 1); continue; }
+      const x = Math.round(e.x + e.vx * f), y = Math.round(e.y + e.vy * f + 0.16 * f * f);
+      fill(x, y, x + e.s, y + e.s, A(e.c, Math.max(0, 1 - f / 16)));
+    } else if (e.type === 'drop') {               // 从因到果的竖线：2 帧伸到底，再 2 帧收走
+      if (f > 5) { FX.splice(i, 1); continue; }
+      const k = Math.floor(f), y1 = k === 0 ? e.y0 + (e.y1 - e.y0) / 2 : e.y1, y0 = k < 3 ? e.y0 : e.y0 + (e.y1 - e.y0) * (k - 2) / 3;
+      fill(e.x, Math.round(y0), e.x + 1, Math.round(y1), e.c);
+    } else if (e.type === 'token') {              // 砝码：沿弧线从起点跃到终点，先快后慢
+      const dur = 10;
+      if (f >= dur) { FX.splice(i, 1); if (e.onLand) e.onLand(); continue; }
+      const p = st.reduce ? 1 : 1 - Math.pow(0.66, f), arc = Math.sin(Math.min(1, p) * Math.PI) * e.arc;
+      for (let tr_ = 2; tr_ >= 0; tr_--) {        // 两帧残影
+        const pp = Math.max(0, 1 - Math.pow(0.66, Math.max(0, f - tr_))), aa = Math.sin(Math.min(1, pp) * Math.PI) * e.arc;
+        const x = Math.round(e.x0 + (e.x1 - e.x0) * pp), y = Math.round(e.y0 + (e.y1 - e.y0) * pp - aa), s = tr_ === 0 ? 4 : 2;
+        fill(x - s / 2, y - s / 2, x + s / 2, y + s / 2, tr_ === 0 ? e.c : A(e.c, 0.45 - tr_ * 0.15));
+      }
+    } else if (e.type === 'scan') {               // 应用：一条亮线从上扫到下
+      if (f > 9) { FX.splice(i, 1); continue; }
+      const y = Math.round(e.y0 + (e.y1 - e.y0) * (1 - Math.pow(0.62, f)));
+      fill(e.x0, y, e.x1, y + 1, C.PAPER); fill(e.x0, y - 3, e.x1, y, A(C.LIME, 0.35));
+    }
+  }
+}
+function heartBurst(cx, cy, delay) {              // 一颗心碎成六块
+  [[-1.2, -2.2], [1.1, -2.4], [-2, -0.8], [2.1, -1], [-0.6, -1.4], [0.7, -1.6]].forEach(([vx, vy], j) =>
+    fx({ type: 'shard', x: cx - 1 + (j % 3) * 2, y: cy - 1 + (j > 2 ? 2 : 0), vx, vy, s: j < 2 ? 3 : 2, c: 0xFFE0242A }, delay));
+}
+
+/* ---- 02 规则：赛制编排台 ----
+ * 左右两栏对立：逃亡者 / 猎人；目标用图标牌选择，选中后给出一句带控件的规则；生命直接点心设置。
+ * 下方为外卡节奏时间轴（前 20 分钟）与三张开关牌。
+ * 进场：两栏从两侧先快后慢地撞到位，落定那一帧色条反白，中缝迸一个菱形；图标牌一帧一张盖上，选中色最后到。 */
+const RW_TILES = [['DRAGON', 'dragon', '击败末影龙'], ['SURVIVE', 'clock', '存活指定时间'], ['COLLECT', 'gem', '收集指定物品'], ['REACH', 'flag', '到达目标地点']];
+const HW_TILES = [['ALL', 'skull', '逃亡者全部出局'], ['ANY', 'bheart', '任一逃亡者出局'], ['KILLS', 'sword', '击杀指定次数']];
+const ruleLocked = k => !st.op || (inGame() && !FIELD[k].live);
+function guardEdit(k, shakeKey) {
+  const msg = !st.op ? '仅管理员可修改规则' : inGame() && !FIELD[k].live ? '对局进行中，此项须在对局结束后修改' : null;
+  if (!msg) return true;
+  status(msg, C.MAG); shake(shakeKey || k); return false;
+}
+function changeDot(k, x, y) { if (changedKey(k)) fill(x, y, x + 3, y + 3, acc(C.LIME)); }
+function presetActive(p) { const c = copyCfg(D); p[2](c); return Object.keys(BASE).every(k => k === 'wild' || c[k] === D[k]); }
+const rulesBase = () => Math.max(st.gui.t0, st.gui.tabT0);
+// 进场位移：先快后慢，剩余量每帧乘 0.62；dist 为起始偏移
+function enterFrom(i, dist) { const d = st.t - rulesBase() - (3 + i * 2) * FR; return { vis: d >= 0 || st.reduce, dx: Math.round(dist * (1 - remain(d, 0.62))), d }; }
+// 图标牌：一帧盖上；选中时外框为阵营色、内底为墨色；被选中那一下出现即最大再回落，并扩一圈冲击框
+function iconTile(x, y, s, icon, sel, col, k, val, onPick, tipLines, appearAt) {
+  const off = ruleLocked(k), hov = mouseIn(x, y, x + s, y + s), mk = markT('tile:' + k + ':' + val);
+  if (st.t < appearAt && !st.reduce) return;
+  const inv = first(st.t - appearAt) || first(st.t - mk), kk = popK(mk, POP_BIG);
+  push(); tr(x + s / 2, y + s / 2); sc(kk); tr(-s / 2, -s / 2);
+  if (inv) plate(0, 0, s, s, C.PAPER, 3);
+  else if (sel) { plate(0, 0, s, s, acc(col), 3); plate(2, 2, s - 4, s - 4, C.INK, 2); }
+  else plate(0, 0, s, s, hov && !off ? 0xFF2C2C38 : C.PANEL2, 3);
+  if (!sel && hov && !off && !inv) frame1(0, 0, s, s, A(col, 0.8));
+  push(); P.a = sel || inv ? 1 : off ? 0.35 : 0.7;
+  bitmap(ICONS[icon], Math.round((s - 16) / 2), Math.round((s - 16) / 2), IPAL, 2);
+  pop(); pop();
+  if (hov && tipLines) tip(tipLines, st.mouse.x + 8, st.mouse.y + 10);
+  hit(x, y, x + s, y + s, { click: () => {
+    if (!guardEdit(k, 'col:' + (k === 'runnerWin' ? 'runner' : 'hunter'))) return;
+    if (sel) return;
+    onPick(); mark('tile:' + k + ':' + val); fx({ type: 'ring', x, y, w: s, h: s, c: col });
+    shake('col:' + (k === 'runnerWin' ? 'runner' : 'hunter'));
+    fx({ type: 'drop', x: x + Math.floor(s / 2), y0: y - 1, y1: y - 6, c: col });
+    mark('sent:' + k, 2 * FR); sfx('confirm', 0.55);
+  } });
+}
+// 步进器：[−] 数值框（可直接输入） [+]；数值变化时新值从变化方向踢进来，到界时整块左右抖动
+function stepper(k, x, y, vw, step) {
+  const f = FIELD[k], off = ruleLocked(k), sx = shakeX('num:' + k);
+  x += sx;
+  const sb = (bx, sign) => {
+    const hov = !off && mouseIn(bx, y, bx + 11, y + 12), pr = st.t - markT('btn:' + k + sign) < 2 * FR, c = hov ? C.INK : off ? C.DIM : C.PAPER;
+    const by = y + (pr ? 1 : 0);
+    plate(bx, by, 11, 12, pr ? C.PAPER : hov ? acc(C.LIME) : C.PANEL2, 1);
+    fill(bx + 3, by + 6, bx + 8, by + 7, pr ? C.INK : c); if (sign > 0) fill(bx + 5, by + 4, bx + 6, by + 9, pr ? C.INK : c);
+    hit(bx, y, bx + 11, y + 12, { click: () => {
+      if (!guardEdit(k, 'num:' + k)) return;
+      const v = getV(k), nv = clamp(v + sign * step, f.min, f.max);
+      mark('btn:' + k + sign);
+      if (nv === v) { shake('num:' + k); fx({ type: 'ring', x: x + 12, y, w: vw, h: 12, c: C.MAG }); sfx('deny', 0.4); return; }
+      setV(k, nv); st.gui.kick = st.gui.kick || {}; st.gui.kick[k] = { t0: st.t, dir: sign }; sfx('click', 0.45);
+    } });
+  };
+  sb(x, -1); numBox(f, x + 12, y, vw, 12, off, undefined, true); sb(x + 13 + vw, 1);
+  if (off) hit(x + 12, y, x + 12 + vw, y + 12, { click: () => guardEdit(k, 'num:' + k) });
+  return 24 + vw + 1;
+}
+// 分段选择：选中块先快后慢地滑到新位置，起步那一帧反白
+function segmented(k, x, y, w, h, opts) {
+  const g = st.gui, off = ruleLocked(k), n = opts.length, sw = Math.floor(w / n), sx = shakeX('seg:' + k);
+  x += sx;
+  const ti = Math.max(0, opts.findIndex(o => o[0] === getV(k)));
+  g.segPos = g.segPos || {};
+  g.segPos[k] = g.segPos[k] === undefined ? ti : ease(g.segPos[k], ti, 0.55);
+  opts.forEach(([v], i) => { const bx = x + i * sw, hov = !off && i !== ti && mouseIn(bx, y, bx + sw - 1, y + h); plate(bx, y, sw - 1, h, hov ? 0xFF2C2C38 : C.PANEL2, i === 0 ? 2 : 0); });
+  const bx = Math.round(x + g.segPos[k] * sw), inv = first(st.t - markT('seg:' + k));
+  plate(bx, y, sw - 1, h, inv ? C.PAPER : off ? C.MUTED : acc(C.LIME), 2);
+  opts.forEach(([v, lb], i) => {
+    const cx_ = x + i * sw, under = Math.abs(g.segPos[k] - i) < 0.5;
+    textC(fit(lb, sw - 4), cx_ + (sw - 1) / 2, y + Math.floor((h - 8) / 2), under ? C.INK : off ? C.DIM : C.PAPER, false);
+    hit(cx_, y, cx_ + sw - 1, y + h, { click: () => {
+      if (!guardEdit(k, 'seg:' + k)) return;
+      if (i === ti) return;
+      setV(k, v); mark('seg:' + k); sfx('click', 0.5);
+      if (k === 'wildPace') g.paceT0 = st.t + 2 * FR;
+    } });
+  });
+}
+// 心形槽：点第 i 颗心即设为 i+1；加命时逐颗点亮并敲一下，减命时从右往左逐颗碎掉
+function heartSlots(k, x, y, max) {
+  const g = st.gui, off = ruleLocked(k), v = getV(k), sx = shakeX('hearts:' + k); let hovI = -1;
+  x += sx;
+  for (let i = 0; i < max; i++) if (!off && mouseIn(x + i * 16 - 1, y - 1, x + i * 16 + 15, y + 13)) hovI = i;
+  g.heartAt = g.heartAt || {}; g.heartXY = g.heartXY || {}; g.heartXY[k] = { x, y };
+  for (let i = 0; i < max; i++) {
+    const hx = x + i * 16, at = g.heartAt[k + i], lit = i < v, d = at === undefined ? 1e9 : st.t - at;
+    const pending = d < 0;                         // 还没轮到这颗：保持旧状态
+    const on = pending ? !lit : lit, pre = hovI >= 0 && i <= hovI && !on;
+    const col = on ? (off ? A(0xFFE0242A, 0.45) : first(d) ? C.PAPER : 0xFFE0242A) : pre ? A(0xFFE0242A, 0.45) : A(C.PAPER, 0.14);
+    const kk = lit && !pending ? popK(at === undefined ? -1e9 : at, i === v - 1 ? POP_BIG : POP) : 1;
+    push(); tr(hx + 7, y + 6); sc(kk); tr(-7, -6); bitmap(HEART, 0, 0, { '#': col }, 2); pop();
+    hit(hx - 1, y - 1, hx + 15, y + 13, { click: () => {
+      if (!guardEdit(k, 'hearts:' + k)) return;
+      const nv = i + 1; if (v === nv) return;
+      setV(k, nv);
+      if (nv > v) { for (let j = v; j < nv; j++) g.heartAt[k + j] = st.t + (j - v) * 2 * FR; sfx('blip', 0.5); }
+      else {
+        for (let j = v - 1; j >= nv; j--) { const delay = (v - 1 - j) * 2 * FR; g.heartAt[k + j] = st.t + delay; heartBurst(x + j * 16 + 7, y + 6, delay); }
+        shake('hearts:' + k); sfx('deny', 0.45);
+      }
+    } });
+  }
+  if (hovI >= 0 || mouseIn(x, y, x + max * 16, y + 12)) tip([hovI >= 0 ? `设为 ${hovI + 1} 条生命` : `${v} 条生命`, hovI === 0 || (hovI < 0 && v === 1) ? '仅 1 条生命时不可复活' : '每次死亡消耗 1 条，复活等待 10 秒'], st.mouse.x + 8, st.mouse.y + 10);
+}
+// 小号数值：1 倍字，单击可直接输入；变化时新值从变化方向踢进来，第一帧反白
+function miniNum(k, x, y, col) {
+  const g = st.gui, f = FIELD[k], v = getV(k), off = ruleLocked(k), foc = g.focus && g.focus.k === k;
+  const s = foc ? g.focus.buf : String(v), w = Math.max(textW(s), 6);
+  const kk = g.kick && g.kick[k], kd = kk ? st.t - kk.t0 : 1e9, koff = kd < 3 * FR && !st.reduce ? steps(kd, [2, 1, 0], 1) * kk.dir : 0, kinv = first(kd);
+  if (foc) { plate(x - 2, y - 2, w + 4, 11, C.INK, 1); frame1(x - 2, y - 2, w + 4, 11, g.focus.err ? C.MAG : acc(C.LIME)); }
+  else if (kinv) plate(x - 1, y - 1, w + 2, 10, col, 1);
+  else if (!off && mouseIn(x - 1, y - 1, x + w + 1, y + 9)) fill(x, y + 8, x + w, y + 9, A(col, 0.6));
+  scissor(x - 1, y - 1, x + w + 1, y + 9, () => text(s, x, y + koff, foc ? C.PAPER : kinv ? C.INK : col, !foc && !kinv));
+  if (foc && Math.floor(st.t / 500) % 2 === 0) fill(x + w + 1, y, x + w + 2, y + 8, C.LIME);
+  hit(x - 1, y - 1, x + w + 1, y + 9, { focusKey: k, click: () => { if (!guardEdit(k, 'mini:' + k)) return; if (!foc) { g.focus = { k, buf: fmtEdit(f, v), fresh: true }; g.dd = null; sfx('click', 0.4); } } });
+  return w;
+}
+// 小号 ▲▼：上下叠放，共 9 像素高；onStep(k, 新值, 旧值) 可接管赋值
+function miniArrows(k, ax, y, step, onStep) {
+  const f = FIELD[k], off = ruleLocked(k);
+  [[1, y, y - 1, y + 4], [-1, y + 5, y + 4, y + 10]].forEach(([sign, ay, h1, h2]) => {
+    const hov = !off && mouseIn(ax - 1, h1, ax + 6, h2), pr = st.t - markT('btn:' + k + sign) < 2 * FR, c = pr ? C.PAPER : hov ? acc(C.LIME) : off ? C.DIM : C.MUTED;
+    for (let r = 0; r < 3; r++) { const yy = sign > 0 ? ay + r : ay + 2 - r; fill(ax + 2 - r, yy, ax + 3 + r, yy + 1, c); }
+    hit(ax - 1, h1, ax + 6, h2, { click: () => {
+      if (!guardEdit(k, 'mini:' + k)) return;
+      const v = getV(k), nv = clamp(v + sign * step, f.min, f.max); mark('btn:' + k + sign);
+      if (nv === v) { shake('mini:' + k); sfx('deny', 0.4); return; }
+      (onStep || setV)(k, nv, v); st.gui.kick = st.gui.kick || {}; st.gui.kick[k] = { t0: st.t, dir: sign }; sfx('click', 0.45);
+    } });
+  });
+  return 7;
+}
+// 生命：1–5 条用心形槽（点第几颗即设为几条，▲▼ 逐条加减）；加到 6 条时五颗心分三步收拢成一颗并盖出「×6」，减回 5 条时再分三步散开
+function livesStep(k, nv, v) {
+  const g = st.gui; setV(k, nv); g.heartAt = g.heartAt || {};
+  if (v <= 5 && nv > 5) g.livesMerge = { t0: st.t, dir: 1, from: v };
+  else if (v > 5 && nv <= 5) { g.livesMerge = { t0: st.t, dir: -1, from: v }; for (let j = 0; j < 5; j++) g.heartAt[k + j] = st.t + 3 * FR; }
+  else if (nv <= 5) {
+    if (nv > v) g.heartAt[k + v] = st.t;
+    else { const xy = g.heartXY && g.heartXY[k]; g.heartAt[k + nv] = st.t; if (xy) heartBurst(xy.x + nv * 16 + 7, xy.y + 6, 0); shake('hearts:' + k); }
+  }
+}
+function livesRow(x, y, w) {
+  const g = st.gui, k = 'runnerLives', v = D.runnerLives, lm = g.livesMerge, md = lm ? st.t - lm.t0 : 1e9, hx = x + 30;
+  text('生命', x + 6, y + 2, C.MUTED, false); changeDot(k, x + 2, y + 5);
+  const red = 0xFFE0242A;
+  if (lm && md < 3 * FR && !st.reduce) {
+    if (md < 0) { if (lm.dir < 0) { bitmap(HEART, hx, y, { '#': red }, 2); text('×' + lm.from, hx + 17, y + 2, C.PAPER, true); } else for (let i = 0; i < 5; i++) bitmap(HEART, hx + i * 16, y, { '#': i < lm.from ? red : A(C.PAPER, 0.14) }, 2); return; }
+    const f = steps(md, lm.dir > 0 ? [0.45, 0.85, 1] : [0.55, 0.15, 0], 1);   // 各颗心离自己槽位已走过的比例（朝第一颗）
+    for (let i = 4; i >= 0; i--) bitmap(HEART, Math.round(hx + i * 16 * (1 - f)), y, { '#': red }, 2);
+    return;
+  }
+  if (v > 5) {
+    const at = lm && lm.dir > 0 ? lm.t0 + 3 * FR : -1e9, kk = popK(at, POP_BIG), inv = first(st.t - at);
+    push(); tr(hx + 7, y + 6); sc(kk); tr(-7, -6); bitmap(HEART, 0, 0, { '#': inv ? C.PAPER : red }, 2); pop();
+    text('×', hx + 17, y + 2, C.MUTED, false);
+    const nx = hx + 17 + textW('×') + 2, nw = miniNum(k, nx, y + 2, C.PAPER);
+    const ax = nx + nw + 3; miniArrows(k, ax, y + 1, 1, livesStep);
+    if (ax + 10 + textW('条') <= x + w - 4) text('条', ax + 10, y + 2, C.MUTED, false);
+    if (mouseIn(hx, y - 1, ax + 7, y + 13)) tip([v + ' 条生命', '每次死亡消耗 1 条，复活等待 10 秒'], st.mouse.x + 8, st.mouse.y + 10);
+    return;
+  }
+  heartSlots(k, hx, y, 5);
+  const ax = hx + 81; miniArrows(k, ax, y + 1, 1, livesStep);
+  const cap = v === 1 ? '不可复活' : v + ' 条';
+  if (ax + 10 + textW(cap) <= x + w - 4) text(cap, ax + 10, y + 2, v === 1 ? C.MAG : C.PAPER, false);
+}
+// 到达目标地点：不再手动输入坐标。「随机地点」在开局时于出生点外指定距离随机选一处地表；「我的位置」记录管理员单击时所站的位置
+const MY_POS = [[932, 71, 1377, '主世界'], [-415, 68, -870, '主世界'], [128, 63, -64, '主世界']];
+function recordHere() {
+  const g = st.gui; g.posIdx = ((g.posIdx === undefined ? -1 : g.posIdx) + 1) % MY_POS.length;
+  const [px_, py, pz, dim] = MY_POS[g.posIdx];
+  D.tx = px_; D.ty = py; D.tz = pz; D.tdim = dim; mark('reachRec');
+  status(`已记录当前位置：X ${px_}，Z ${pz}（${dim}）`, C.LIME); sfx('confirm', 0.55);
+}
+function reachBlock(x, y, w, c) {
+  const g = st.gui, off = ruleLocked('reachMode'), modes = [['RANDOM', '随机地点'], ['HERE', '我的位置']], pos = [];
+  let mx = x; modes.forEach(([, lb]) => { pos.push([mx, textW(lb)]); mx += textW(lb) + 6; });
+  const si = Math.max(0, modes.findIndex(m => m[0] === D.reachMode));
+  g.reachBar = g.reachBar === undefined ? si : ease(g.reachBar, si, 0.5);
+  // 第一行：两个页签，下划线先快后慢地滑到选中项
+  modes.forEach(([m, lb], i) => {
+    const [px_, pw] = pos[i], act = i === si, hov = !off && !act && mouseIn(px_ - 1, y - 1, px_ + pw + 1, y + 9);
+    text(lb, px_, y, act ? acc(c) : hov ? C.PAPER : C.MUTED, false);
+    hit(px_ - 1, y - 1, px_ + pw + 1, y + 9, { click: () => {
+      if (!guardEdit('reachMode', 'col:runner') || act) return;
+      D.reachMode = m; mark('reach'); sfx('click', 0.5);
+      if (m === 'HERE') recordHere();
+    } });
+  });
+  const a = pos[0], b = pos[1], f = clamp(g.reachBar, 0, 1);
+  const ux = Math.round(a[0] + (b[0] - a[0]) * f), uw = Math.round(a[1] + (b[1] - a[1]) * f);
+  fill(ux, y + 9, ux + uw, y + 10, acc(c));
+  // 第二行：随机地点为距离，我的位置为已记录的坐标；切换时整行反白一帧
+  const ly = y + 12, inv = first(st.t - markT('reach'));
+  if (inv) plate(x - 1, ly - 1, w + 2, 10, c, 1);
+  const tc = inv ? C.INK : C.MUTED;
+  if (D.reachMode === 'RANDOM') {
+    text('出生点外', x, ly, tc, false);
+    let nx = x + textW('出生点外') + 4;
+    nx += miniNum('reachDist', nx, ly, inv ? C.INK : acc(c)) + 2;
+    text('格', nx, ly, tc, false); nx += textW('格') + 3;
+    miniArrows('reachDist', nx, ly - 1, 100);
+    if (mouseIn(x, ly - 1, nx + 7, ly + 9)) tip(['开局时在出生点外 ' + D.reachDist + ' 格处随机选定一处地表作为目标点', '逃亡者进入目标点 10 格范围内即获胜'], st.mouse.x + 8, st.mouse.y + 10);
+  } else {
+    // 记录时数字先乱跳三帧，再落定并反白一帧
+    const rd = st.t - markT('reachRec'), scr = rd >= 0 && rd < 3 * FR && !st.reduce, land = first(rd - 3 * FR);
+    const jumble = n => String(n).replace(/\d/g, (_, i) => String((Math.floor(rd / FR) * 7 + i * 3 + 5) % 10));
+    const sv = scr ? jumble(D.tx) + ', ' + jumble(D.tz) : D.tx + ', ' + D.tz, bw = textW('更新') + 6, sw = textW(sv);
+    if (land) plate(x - 1, ly - 1, sw + 2, 10, acc(c), 1);
+    text(fit(sv, w - bw - 4), x, ly, land || inv ? C.INK : scr ? acc(c) : C.PAPER, false);
+    const bx = x + Math.min(sw, w - bw - 4) + 4, hov = !off && mouseIn(bx, ly - 1, bx + bw, ly + 9), pr = st.t - markT('reachRec') < 2 * FR;
+    plate(bx, ly - 1, bw, 10, pr ? C.PAPER : hov ? acc(C.LIME) : C.PANEL2, 1);
+    text('更新', bx + 3, ly, pr || hov ? C.INK : off ? C.DIM : C.PAPER, false);
+    hit(bx, ly - 1, bx + bw, ly + 9, { click: () => { if (guardEdit('reachMode', 'col:runner')) recordHere(); } });
+    if (mouseIn(x, ly - 1, bx + bw, ly + 9)) tip([`已记录：X ${D.tx}　Y ${D.ty}　Z ${D.tz}（${D.tdim}）`, '走到新的地点后单击「更新」重新记录', '逃亡者进入目标点 10 格范围内即获胜'], st.mouse.x + 8, st.mouse.y + 10);
+  }
+}
+// 大字规则：每栏第一眼读到的胜负条件。关键数字用阵营色；▲▼ 调整，点数字可直接输入
+function bigNum(k, x, y, col, step) {
+  const g = st.gui, f = FIELD[k], v = getV(k), off = ruleLocked(k), foc = g.focus && g.focus.k === k;
+  const s = foc ? g.focus.buf : f.type === 'time' ? fmt(f, v) : String(v), w = Math.max(textW(s) * 2, 12);
+  const kk = g.kick && g.kick[k], kd = kk ? st.t - kk.t0 : 1e9, koff = kd < 3 * FR && !st.reduce ? steps(kd, [4, 2, 0], 1) * kk.dir : 0, kinv = first(kd);
+  if (foc) { plate(x - 2, y - 2, w + 4, 20, C.INK, 2); frame1(x - 2, y - 2, w + 4, 20, g.focus.err ? C.MAG : acc(C.LIME)); }
+  else if (kinv) plate(x - 2, y - 2, w + 4, 20, col, 2);
+  else if (!off && mouseIn(x - 2, y - 2, x + w + 2, y + 18)) fill(x, y + 17, x + w, y + 18, A(col, 0.6));
+  scissor(x - 2, y - 2, x + w + 2, y + 18, () => bigText(s, x, y + koff, 2, foc ? C.PAPER : kinv ? C.INK : col, !foc && !kinv));
+  if (foc && Math.floor(st.t / 500) % 2 === 0) fill(x + w + 1, y, x + w + 2, y + 16, C.LIME);
+  hit(x - 2, y - 2, x + w + 2, y + 18, { focusKey: k, click: () => { if (!guardEdit(k, 'big:' + k)) return; if (!foc) { g.focus = { k, buf: fmtEdit(f, v), fresh: true }; g.dd = null; sfx('click', 0.4); } } });
+  // ▲▼：上下各 7 像素
+  const ax = x + w + 4;
+  [[-1, y + 9], [1, y + 1]].forEach(([sign, ay]) => {
+    const hov = !off && mouseIn(ax - 1, ay - 1, ax + 8, ay + 7), pr = st.t - markT('btn:' + k + sign) < 2 * FR, c = pr ? C.PAPER : hov ? acc(C.LIME) : off ? C.DIM : C.MUTED;
+    for (let r = 0; r < 3; r++) { const yy = sign > 0 ? ay + 1 + r : ay + 3 - r; fill(ax + 3 - r, yy, ax + 4 + r, yy + 1, c); }
+    hit(ax - 1, ay - 1, ax + 8, ay + 7, { click: () => {
+      if (!guardEdit(k, 'big:' + k)) return;
+      const nv = clamp(getV(k) + sign * step, f.min, f.max); mark('btn:' + k + sign);
+      if (nv === getV(k)) { shake('big:' + k); fx({ type: 'ring', x: x - 2, y: y - 2, w: w + 4, h: 20, c: C.MAG }); sfx('deny', 0.4); return; }
+      setV(k, nv); g.kick = g.kick || {}; g.kick[k] = { t0: st.t, dir: sign }; sfx('click', 0.45);
+    } });
+  });
+  return w + 13;
+}
+// 一行大字：segs 为 [文字, 颜色, 字号]（字号 1 为小字，与大字底边对齐）或 { num: 字段 } / { item: true }
+function headline(segs, x, y) {
+  let cx = x;
+  segs.forEach(sg => {
+    if (sg.num) { cx += bigNum(sg.num, cx, y, sg.col, sg.step) + 2; return; }
+    if (sg.item) {
+      const o = FIELD.item.opts.find(o => o[0] === D.item) || FIELD.item.opts[0], off = ruleLocked('item'), hov = !off && mouseIn(cx - 1, y - 1, cx + 17, y + 17);
+      if (hov) frame1(cx - 1, y - 1, 18, 18, A(sg.col, 0.8));
+      bitmap(ICONS[o[2]], cx, y, IPAL, 2);
+      const ix = cx;
+      hit(cx - 1, y - 1, cx + 17, y + 17, { ddKey: 'item', click: () => { if (!guardEdit('item', 'big:item')) return; st.gui.focus = null; st.gui.dd = st.gui.dd && st.gui.dd.k === 'item' ? null : { k: 'item', x: ix - 2, y: y - 2, w: 70, h: 20, t0: st.t }; sfx('click', 0.4); } });
+      if (hov) tip(['目标物品：' + o[1], '单击更换'], st.mouse.x + 8, st.mouse.y + 10);
+      cx += 20; return;
+    }
+    const [s, c, size] = sg;
+    if (size === 1) { text(s, cx, y + 8, c, false); cx += textW(s) + 3; }
+    else { bigText(s, cx, y, 2, c, true); cx += textW(s) * 2 + 2; }
+  });
+  return cx - x;
+}
+// 胜负条件大字：选中新目标后先清空两帧，再原地盖印（出现即最大再回落，第一帧反白）
+function goalHeadline(team, x, y, w) {
+  const key = team === 'runner' ? 'runnerWin' : 'hunterWin', c = TEAMC(team), d = st.t - markT('sent:' + key);
+  if (d >= -2 * FR && d < 0 && !st.reduce) { fill(x, y + 15, x + Math.min(w, 60), y + 16, A(C.PAPER, 0.3)); return; }
+  const inv = first(d), kk = popK(markT('sent:' + key), [1.22, 1.08, 1.02, 1]);
+  let segs;
+  if (team === 'runner') {
+    segs = { DRAGON: [['击败', C.PAPER], ['末影龙', c]], SURVIVE: [['存活', C.PAPER], { num: 'surviveTime', col: c, step: 60 }],
+      COLLECT: [['收集', C.PAPER], { item: true, col: c }], REACH: [['到达', C.PAPER]] }[D.runnerWin];
+  } else {
+    segs = { ALL: [['逃亡者', C.MUTED, 1], ['全部出局', c]], ANY: [['逃亡者', C.MUTED, 1], ['任一出局', c]],
+      KILLS: [['击杀', C.PAPER], { num: 'killTarget', col: c, step: 1 }, ['次', C.PAPER, 1]] }[D.hunterWin];
+  }
+  push(); tr(x, y + 8); sc(kk); tr(-x, -(y + 8));
+  if (inv) plate(x - 3, y - 2, w + 6, 20, c, 2);
+  const used = headline(segs.map(sg => inv && Array.isArray(sg) ? [sg[0], C.INK, sg[2]] : sg), x, y);
+  pop();
+  // 附带参数：收集数量、到达坐标，放在大字右侧的同一行
+  if (team === 'runner' && D.runnerWin === 'COLLECT') { const sx = x + used + 1; text('×', sx, y + 8, C.MUTED, false); bigNum('itemN', sx + 8, y, c, 1); }
+  if (team === 'runner' && D.runnerWin === 'REACH') reachBlock(x + used + 2, y - 1, w - used - 2, c);
+}
+function teamColumn(team, x, y, w, h, ent) {
+  const g = st.gui, c = TEAMC(team), runner = team === 'runner', gkey = runner ? 'runnerWin' : 'hunterWin';
+  x += shakeX('col:' + team) + shakeX('big:' + (runner ? 'surviveTime' : 'killTarget'));
+  const landed = ent.d >= 7 * FR || st.reduce, contact = !st.reduce && ent.d >= 7 * FR && ent.d < 8 * FR;
+  plate(x, y, w, h, C.PANEL, 4); fill(x, y, x + w - 4, y + 2, contact ? C.PAPER : landed ? c : A(c, 0.5));
+  text(TEAMN[team] + '获胜条件', x + 6, y + 6, c, false);
+  const mi = runner ? 'RUNNERS' : 'HUNTERS', mw = spacedW(mi, 1); if (x + 12 + textW(TEAMN[team] + '获胜条件') + mw < x + w - 6) spaced(mi, x + w - 6 - mw, y + 6, C.DIM, 1);
+  changeDot(gkey, x + 2, y + 21);
+  goalHeadline(team, x + 6, y + 17, w - 12);
+  // 目标类型牌：第二层，一帧一张盖上；选中条先快后慢地滑到新牌
+  const tiles = runner ? RW_TILES : HW_TILES, ts = 18, t0 = rulesBase() + (runner ? 11 : 10) * FR, ty = y + 39;
+  const si = Math.max(0, tiles.findIndex(t => t[0] === D[gkey]));
+  g.selBar = g.selBar || {}; g.selBar[team] = g.selBar[team] === undefined ? si : ease(g.selBar[team], si, 0.5);
+  text('目标', x + 6, ty + 5, C.MUTED, false);
+  tiles.forEach((t, i) => iconTile(x + 30 + i * (ts + 3), ty, ts, t[1], D[gkey] === t[0], c, gkey, t[0], () => { D[gkey] = t[0]; }, [t[2]], t0 + i * FR));
+  if (st.t >= t0 + tiles.length * FR || st.reduce) { const bx = Math.round(x + 30 + g.selBar[team] * (ts + 3)); fill(bx, ty + ts + 1, bx + ts, ty + ts + 2, acc(c)); }
+  const ly = y + 62;
+  if (runner) livesRow(x, ly, w);
+  else {
+    text('复活', x + 6, ly + 2, C.MUTED, false); changeDot('hunterResp', x + 2, ly + 5);
+    segmented('hunterResp', x + 30, ly, 52, 12, [['INF', '无限'], ['LIM', '有限']]);
+    if (D.hunterResp === 'LIM') { stepper('hunterLives', x + 86, ly, 22, 1); changeDot('hunterLives', x + 84, ly - 3); }
+    else if (x + 86 + textW('等待 10 秒起') <= x + w - 4) text('等待 10 秒起', x + 86, ly + 2, C.DIM, false);
+    if (mouseIn(x + 6, ly - 2, x + 82, ly + 14)) tip(wrapText(FIELD.hunterResp.desc, 180, 3), st.mouse.x + 8, st.mouse.y + 10);
+  }
+  // 背包：死亡时掉落或保留，两个阵营分开设置
+  const dy = y + 78, dk = runner ? 'runnerDrop' : 'hunterDrop';
+  text('背包', x + 6, dy + 2, C.MUTED, false); changeDot(dk, x + 2, dy + 5);
+  segmented(dk, x + 30, dy, 52, 12, [['DROP', '掉落'], ['KEEP', '保留']]);
+  const dn = D[dk] === 'KEEP' ? '复活后物品仍在' : '死亡时物品掉落';
+  if (x + 86 + textW(dn) <= x + w - 4) text(dn, x + 86, dy + 2, C.DIM, false);
+  if (mouseIn(x + 6, dy - 2, x + 82, dy + 14)) tip(wrapText(FIELD[dk].desc, 180, 3), st.mouse.x + 8, st.mouse.y + 10);
+}
+// 外卡节奏时间轴：准备阶段（斜纹）+ 每轮「间歇 → 生效」的外卡块；换节奏时亮线从左扫过，扫到的块盖上一帧白
+function paceTimeline(x, y, w, h) {
+  const total = 20 * 60, sx = w / total, p = PACE[D.wildPace], g = st.gui, t0 = g.paceT0 === undefined ? -1e9 : g.paceT0;
+  fill(x, y + Math.floor(h / 2), x + w, y + Math.floor(h / 2) + 1, A(C.PAPER, 0.16));
+  const sweepAt = px_ => (px_ <= 0 ? 0 : FR * Math.log(1 - Math.min(0.999, px_ / w)) / Math.log(0.86));
+  const sweep = st.t < t0 ? 0 : clamp(remain(st.t - t0, 0.86), 0, 1), edge = Math.round(w * sweep);
+  let n = 0;
+  scissor(x, y - 1, x + Math.max(0, edge), y + h + 1, () => {
+    const pw = Math.max(2, Math.round(D.preparing * sx));
+    fill(x, y + 1, x + pw, y + h - 1, A(C.LIME, 0.14)); stripes(x, y + 1, pw, h - 2, A(C.LIME, 0.55), 0);
+    if (D.wildPace !== 'OFF') {
+      let t = D.preparing + p[1] + 5;
+      while (t < total) {
+        const bx = x + Math.round(t * sx), bw = Math.max(2, Math.round(p[2] * sx)), at = t0 + sweepAt(bx - x);
+        fill(bx, y, Math.min(x + w, bx + bw), y + h, first(st.t - at) ? C.PAPER : C.LIME); n++; t += p[2] + p[1] + 5;
+      }
+    } else { const tw = textW('不抽取外卡') + 8; fill(Math.round(x + w / 2 - tw / 2), y - 1, Math.round(x + w / 2 + tw / 2), y + h + 1, C.INK); textC('不抽取外卡', x + w / 2, y + 1, C.MAG, false); }
+  });
+  if (sweep > 0 && sweep < 0.995 && !st.reduce) fill(x + edge, y - 2, x + edge + 1, y + h + 2, C.PAPER);
+  for (let m = 0; m <= 20; m += 5) { const tx = x + Math.round(m * 60 * sx) - (m === 20 ? 1 : 0); fill(tx, y + h + 1, tx + 1, y + h + 3, C.DIM); }   // 刻度每 5 分钟一格，只标起点与终点
+  text('0', x, y + h + 4, C.DIM, false); text('20 分钟', x + w - textW('20 分钟'), y + h + 4, C.DIM, false);
+  if (mouseIn(x, y - 2, x + w, y + h + 12)) tip([paceText(D.wildPace), '斜纹为准备阶段；亮块为外卡生效时段，抽卡另需 5 秒'], st.mouse.x + 8, st.mouse.y + 10);
+  return n;
+}
+function paceSection(x, y, w) {
+  text('外卡节奏', x, y + 2, C.MUTED, false); changeDot('wildPace', x - 5, y + 4);
+  const sx = x + textW('外卡节奏') + 6, segW = Math.min(132, w - (sx - x) - 84);
+  segmented('wildPace', sx, y, segW, 12, Object.entries(PACE).map(([k, v]) => [k, v[0]]));
+  const px = x + w - 59 - textW('准备') - 3; text('准备', px, y + 2, C.MUTED, false); changeDot('preparing', px - 5, y + 4);
+  stepper('preparing', px + textW('准备') + 3, y, 34, 10);
+  const n = paceTimeline(x, y + 17, w, 9);
+  if (D.wildPace !== 'OFF') {   // 一整句说明节奏；张数滚动并踢一下
+    const p = PACE[D.wildPace], r = rollNum('pace', n), kick = !st.reduce && st.t - r.k < 2 * FR ? -1 : 0;
+    let parts = [['每 ', C.MUTED], [mmss(p[1] * 1000), C.PAPER], [' 抽一张，每张持续 ', C.MUTED], [mmss(p[2] * 1000), C.PAPER], ['，前 20 分钟约 ', C.MUTED], [String(r.v), 'N'], [' 张', C.MUTED]];
+    if (textW(parts.map(q => q[0]).join('')) > w - 2 * (textW('20 分钟') + 6)) parts = parts.slice(0, 4);   // 居中摆放，碰到两端刻度时只留前半句
+    let cx = Math.round(x + w / 2 - textW(parts.map(q => q[0]).join('')) / 2);
+    parts.forEach(([t, c]) => { if (c === 'N') text(t, cx, y + 30 + kick, first(st.t - r.k) ? C.PAPER : acc(C.LIME), false); else text(t, cx, y + 30, c, false); cx += textW(t); });
+  }
+}
+// 开关牌：图标 + 名称 + 当前状态；切换时整牌反白一帧、图标敲一下、状态字从下方两步顶上来
+function ruleChip(k, x, y, w, h, icon, title, state, on, onClick) {
+  const off = ruleLocked(k), hov = mouseIn(x, y, x + w, y + h), mk = markT('chip:' + k), inv = first(st.t - mk);
+  x += shakeX('chip:' + k);
+  plate(x, y, w, h, inv ? C.PAPER : hov && !off ? C.PANEL2 : C.PANEL, 3);
+  if (hov && !off && !inv) frame1(x, y, w, h, A(C.LIME, 0.6));
+  fill(x + 3, y + 3, x + 19, y + 19, 0xFF24242C);
+  const kk = popK(mk, POP_BIG);
+  push(); tr(x + 11, y + 11); sc(kk); tr(-8, -8); P.a = on ? 1 : 0.35; bitmap(ICONS[icon], 0, 0, IPAL, 2); pop();
+  text(fit(title, w - 26), x + 23, y + 3, inv ? C.INK : C.PAPER, false);
+  const dy = st.reduce ? 0 : steps(st.t - mk, [4, 2, 0], 1);
+  scissor(x + 22, y + 11, x + w - 2, y + 20, () => text(fit(state, w - 26), x + 23, y + 12 + dy, on ? acc(C.LIME) : C.MUTED, false));
+  changeDot(k, x + w - 5, y + 2);
+  if (hov && FIELD[k].desc) tip(wrapText(FIELD[k].desc, 180, 4), st.mouse.x + 8, st.mouse.y + 10);
+  hit(x, y, x + w, y + h, { click: () => { if (!guardEdit(k, 'chip:' + k)) return; onClick(); mark('chip:' + k); sfx('click', 0.5); } });
+}
+// 载入赛制：改动按自上而下的顺序逐项盖一帧白，读起来像赛制把规则一条条写进去
+function applyPreset(p) {
+  const before = copyCfg(D); p[2](D);
+  const order = [['runnerWin', () => mark('tile:runnerWin:' + D.runnerWin)], ['hunterWin', () => mark('tile:hunterWin:' + D.hunterWin)],
+    ['runnerLives', null], ['hunterResp', () => mark('seg:hunterResp')], ['wildPace', () => mark('seg:wildPace')], ['hunterDrop', null], ['runnerDrop', null],
+    ['speedrunBoost', () => mark('chip:speedrunBoost')], ['shopOn', () => mark('chip:shopOn')]];
+  let k = 0;
+  order.forEach(([key]) => {
+    if (before[key] === D[key]) return;
+    const delay = (2 + k * 3) * FR; k++;
+    if (key === 'runnerWin' || key === 'hunterWin') { mark('tile:' + key + ':' + D[key], delay); mark('sent:' + key, delay + 2 * FR); }
+    else if (key === 'runnerLives') {
+      const g = st.gui, xy = g.heartXY && g.heartXY.runnerLives, a = before.runnerLives, b = D.runnerLives; g.heartAt = g.heartAt || {};
+      if ((a > 5) !== (b > 5)) { g.livesMerge = { t0: st.t + delay, dir: b > 5 ? 1 : -1, from: a }; for (let j = 0; j < Math.min(5, b); j++) g.heartAt['runnerLives' + j] = st.t + delay + 3 * FR; }
+      else if (b <= 5) {
+        for (let j = 0; j < b; j++) g.heartAt['runnerLives' + j] = st.t + delay + j * FR;
+        for (let j = a - 1, n = 0; j >= b; j--, n++) { g.heartAt['runnerLives' + j] = st.t + delay + n * 2 * FR; if (xy) heartBurst(xy.x + j * 16 + 7, xy.y + 6, delay + n * 2 * FR); }
+      }
+    }
+    else if (key === 'hunterResp' || key === 'wildPace' || key === 'hunterDrop' || key === 'runnerDrop') { mark('seg:' + key, delay); if (key === 'wildPace') st.gui.paceT0 = st.t + delay; }
+    else mark('chip:' + key, delay);
+  });
+}
+function pageRules() {
+  const g = st.gui, base = rulesBase();
+  if (g.rulesBase !== base) { g.rulesBase = base; g.paceT0 = base + 14 * FR; g.selBar = {}; g.segPos = {}; clearFX(); }
+  pageHeader('02', '规则', 'RULES', st.op ? (inGame() ? ['对局中部分项目已锁定', C.MUTED] : null) : ['只读', C.MUTED]);
+  const x0 = CX0(), cw = CW(); let y = 31;
+  const e1 = enter(1);
+  if (e1.vis) {
+    const x = x0 + e1.dx; text('赛制', x, y + 3, C.MUTED, false);
+    let bx = x + textW('赛制') + 8;
+    const pw = Math.floor((x0 + cw - (bx - e1.dx) - 9) / 4);
+    PRESETS.forEach(p => {
+      const act = presetActive(p), off = !st.op || inGame(), hov = !off && mouseIn(bx, y, bx + pw, y + 13), inv = first(st.t - markT('preset:' + p[0]));
+      plate(bx, y, pw, 13, inv ? C.PAPER : act ? C.INK : hov ? 0xFF2C2C38 : C.PANEL2, 2);
+      if (act && !inv) frame1(bx, y, pw, 13, acc(C.LIME));
+      textC(fit(p[0], pw - 6), bx + pw / 2, y + 3, inv ? C.INK : act ? acc(C.LIME) : off ? C.DIM : C.PAPER, false);
+      if (mouseIn(bx, y, bx + pw, y + 13)) tip(wrapText(p[1], 180, 3), st.mouse.x + 8, st.mouse.y + 10);
+      const pbx = bx;
+      hit(bx, y, bx + pw, y + 13, { click: () => {
+        if (!st.op) { shake('presets'); return status('仅管理员可修改规则', C.MAG); }
+        if (inGame()) { shake('presets'); return status('对局进行中不可切换赛制', C.MAG); }
+        mark('preset:' + p[0]); fx({ type: 'ring', x: pbx, y, w: pw, h: 13, c: C.LIME }); applyPreset(p); sfx('confirm', 0.55);
+        status(`已载入赛制「${p[0]}」，应用后生效`, C.LIME);
+      } });
+      bx += pw + 3;
+    });
+  }
+  y += 18;
+  const colW = Math.floor((cw - 6) / 2), colH = 92;
+  const eR = enterFrom(2, -44), eH = enterFrom(2, 44);
+  scissor(LW + 2, y - 2, GW, y + colH + 2, () => {   // 进场时两栏不得越过左侧导航
+    if (eR.vis) teamColumn('hunter', x0 + eR.dx, y, colW, colH, eR);
+    if (eH.vis) teamColumn('runner', x0 + colW + 6 + eH.dx, y, colW, colH, eH);
+  });
+  // 两栏撞上的那一刻，中缝迸一个菱形：出现即最大，三帧收掉
+  const sd = eR.d - 7 * FR;
+  if (sd >= 0 && sd < 4 * FR && !st.reduce) { const r = steps(sd, [7, 4, 2, 0], 1); if (r) { diamond(x0 + colW + 3, y + 10, r, C.PAPER); diamond(x0 + colW + 3, y + 10, Math.max(0, r - 2), C.LIME); } }
+  y += colH + 5;
+  const e4 = enter(4);
+  if (e4.vis) paceSection(x0 + 5 + e4.dx, y, cw - 5);
+  y += 40;
+  const e5 = enter(5);
+  if (e5.vis) {
+    const chW = Math.floor((cw - 4) / 2), x = x0 + e5.dx;
+    ruleChip('speedrunBoost', x, y, chW, 22, 'pearl', '速通掉率加成', D.speedrunBoost ? '已启用' : '未启用', D.speedrunBoost, () => { D.speedrunBoost = !D.speedrunBoost; });
+    ruleChip('shopOn', x + chW + 4, y, chW, 22, 'gem', '积分商城', D.shopOn ? '已启用，B 键打开' : '未启用', D.shopOn, () => { D.shopOn = !D.shopOn; });
+  }
+  drawFX();
+  draftBar();
+}
+
+/* ---- 03 外卡：卡组 ----
+ * 22 张竖版卡牌（倾向色带：红 = 利猎人，蓝 = 利逃亡者，灰 = 中立；大事件为亮色外框），不在卡组的卡扣成背面。
+ * 进场像发牌：卡牌背面朝上从天平下方逐张飞到位，落定后翻面。
+ * 加入或移出卡组：卡牌翻面并敲一下，同时一枚倾向色的砝码在卡牌与天平托盘之间飞过，落下时托盘才下沉。
+ * 按倾向或分类筛选：留下的卡先快后慢地挪到新位置，离开的卡压扁消失。 */
+const filterHit = (w, f) => f === 'all' || (f === 'event' ? w.event : w.lean === f);
+function paceText(k) { const p = PACE[k]; return k === 'OFF' ? '关闭，不抽取外卡' : `${p[0]}，间隔 ${mmss(p[1] * 1000)}，每张持续 ${mmss(p[2] * 1000)}`; }
+const leanCounts = list => { const H = list.filter(q => q.lean === 'hunter').length, R = list.filter(q => q.lean === 'runner').length; return { H, R, N: list.length - H - R }; };
+function toggleCard(w, delay) {
+  const g = st.gui, on = !D.wild[w.id], cx = g.cardCenter && g.cardCenter[w.id], pan = g.panPos && g.panPos[w.lean];
+  D.wild[w.id] = on;
+  g.flips[w.id] = st.t + (delay || 0);
+  if (!cx || !pan) { g.balCounts = leanCounts(WILD.filter(q => D.wild[q.id])); return; }
+  const c = LEAN[w.lean][1]();
+  if (on) fx({ type: 'token', x0: cx.x, y0: cx.y, x1: pan.x, y1: pan.y, arc: 14, c, onLand: () => {
+    g.balCounts = leanCounts(WILD.filter(q => D.wild[q.id])); if (g.tiltSpring) g.tiltSpring.v += w.lean === 'runner' ? 0.12 : w.lean === 'hunter' ? -0.12 : 0;
+    mark('pan:' + w.lean); sfx('click', 0.35);
+  } }, (delay || 0) + 3 * FR);
+  else { g.balCounts = leanCounts(WILD.filter(q => D.wild[q.id])); if (g.tiltSpring) g.tiltSpring.v += w.lean === 'runner' ? -0.08 : w.lean === 'hunter' ? 0.08 : 0; mark('pan:' + w.lean, delay || 0); fx({ type: 'token', x0: pan.x, y0: pan.y, x1: cx.x, y1: cx.y, arc: 10, c }, delay || 0); }
+}
+function setWild(list, on) {
+  const ch = list.filter(w => !!D.wild[w.id] !== on);
+  ch.forEach((w, i) => toggleCard(w, i * FR));
+  if (ch.length) sfx(on ? 'confirm' : 'deny', 0.5);
+  status(on ? `已将 ${ch.length} 张外卡加入卡组，应用后生效` : `已从卡组移出 ${ch.length} 张外卡，应用后生效`, C.LIME);
+}
+// 倾向条：三段按张数分长短（红 = 利猎人，灰 = 中立，蓝 = 利逃亡者），段内写张数；上方指针标出整体偏向，中线为均衡。
+// 只用横平竖直的矩形，在像素网格上不出锯齿；砝码落下时这一段先反白一帧，段长先快后慢地伸到位，指针带一次过冲摆过去。
+function balance(x, y, w) {
+  const g = st.gui;
+  if (!g.balCounts || !FX.some(e => e.type === 'token')) g.balCounts = leanCounts(WILD.filter(q => D.wild[q.id]));   // 砝码在飞时保持旧读数，落下才更新
+  const cnt = g.balCounts;
+  g.seg = g.seg || { H: cnt.H, N: cnt.N, R: cnt.R };
+  ['H', 'N', 'R'].forEach(k => { g.seg[k] = ease(g.seg[k], cnt[k], 0.6); });
+  const sT = Math.max(1, g.seg.H + g.seg.N + g.seg.R), barY = y + 8, bh = 10;
+  const wH = Math.round(w * g.seg.H / sT), wR = Math.round(w * g.seg.R / sT), wN = w - wH - wR;
+  const segs = [['hunter', x, wH, C.HUNT, cnt.H, '利猎人'], ['neutral', x + wH, wN, C.MUTED, cnt.N, '中立'], ['runner', x + wH + wN, wR, C.RUN, cnt.R, '利逃亡者']];
+  g.panPos = {};
+  fill(x - 1, barY - 1, x + w + 1, barY + bh + 1, C.INK);
+  segs.forEach(([id, sx, sw, c, n, label]) => {
+    g.panPos[id] = { x: Math.round(sx + sw / 2), y: barY + 2 };
+    if (sw <= 0) return;
+    const act = g.wfilter === id, hov = mouseIn(sx, barY - 3, sx + sw, barY + bh + 3), inv = first(st.t - markT('pan:' + id));
+    const x1 = sx + (sx > x ? 1 : 0);
+    fill(x1, barY, sx + sw, barY + bh, inv ? C.PAPER : c);
+    if (hov && !inv) fill(x1, barY, sx + sw, barY + 2, A(C.PAPER, 0.5));
+    if (act) frame1(x1 - 1, barY - 2, sx + sw - x1 + 2, bh + 4, C.LIME);
+    const r = rollNum('pan:' + id, n), s = String(r.v), kk = popK(r.k);
+    if (sw >= textW(s) + 4) { push(); tr(sx + sw / 2, barY + bh / 2); sc(kk); text(s, -Math.floor(textW(s) / 2), -4, C.INK, false); pop(); }
+    if (hov) tip([`${label} ${n} 张`, act ? '单击取消筛选' : '单击只看这一类'], st.mouse.x + 8, st.mouse.y + 10);
+    hit(sx, barY - 3, sx + sw, barY + bh + 3, { click: () => { g.wfilter = act ? 'all' : id; mark('pan:' + id); sfx('tab', 0.45); } });
+  });
+  const cx = Math.round(x + w / 2);
+  fill(cx, barY - 3, cx + 1, barY, A(C.PAPER, 0.45)); fill(cx, barY + bh, cx + 1, barY + bh + 3, A(C.PAPER, 0.45));
+  const target = clamp((cnt.R - cnt.H) / Math.max(1, cnt.H + cnt.R), -1, 1);
+  g.tiltSpring = g.tiltSpring || { x: target, v: 0 };
+  springStep(g.tiltSpring, target);
+  const nx = Math.round(cx + clamp(g.tiltSpring.x, -1.15, 1.15) * (w / 2 - 4));
+  for (let r = 0; r < 4; r++) fill(nx - 3 + r, barY - 7 + r, nx + 4 - r, barY - 6 + r, C.PAPER);   // 向下的指针
+  text('利猎人', x, barY + bh + 3, C.HUNT, false);
+  text('均衡', cx - Math.floor(textW('均衡') / 2), barY + bh + 3, C.DIM, false);
+  text('利逃亡者', x + w - textW('利逃亡者'), barY + bh + 3, C.RUN, false);
+  return cnt.R - cnt.H;
+}
+function wildCard(w, x, y, cw_, ch, landed) {
+  const g = st.gui, on = !!D.wild[w.id], hov = landed && mouseIn(x, y, x + cw_, y + ch), lean = LEAN[w.lean], lc = lean[1]();
+  const ft = g.flips[w.id], fl = ft === undefined ? 1e9 : st.t - ft;
+  const flipping = fl >= 0 && fl < 7 * FR && !st.reduce;
+  const sx = flipping ? steps(fl, [0.75, 0.42, 0.12, 0.12, 0.42, 0.75, 1], 1) : 1;
+  const faceNow = landed && on, face = flipping && fl < 3 * FR ? !faceNow : faceNow;
+  const hitK = fl >= 3 * FR && fl < 7 * FR && faceNow && !st.reduce ? steps(fl - 3 * FR, [1.16, 1.08, 1.03, 1], 1) : 1;
+  const inv = faceNow && !st.reduce && fl >= 3 * FR && fl < 4 * FR, lift = hov ? 2 : 0;
+  push(); tr(x + cw_ / 2, y - lift + ch / 2); sc(sx * hitK, hitK); tr(-cw_ / 2, -ch / 2);
+  if (face) {
+    plate(0, 0, cw_, ch, inv ? C.PAPER : C.PANEL2, 4);
+    if (w.event) { frame1(0, 0, cw_, ch, C.LIME); diamond(cw_ - 6, 6, 2, C.LIME); }
+    fill(cw_ / 2 - 12, 5, cw_ / 2 + 12, 27, 0xFF1A1A22);
+    bitmap(ICONS[WICON[w.id]] || ICONS.gem, Math.round(cw_ / 2 - 8), 8, IPAL, 2);
+    textC(fit(w.name, cw_ - 4), cw_ / 2, 31, inv ? C.INK : C.PAPER, false);
+    fill(3, ch - 12, cw_ - 3, ch - 3, lc);
+    textC(lean[0], cw_ / 2, ch - 12, C.INK, false);
+  } else {
+    plate(0, 0, cw_, ch, C.INK, 4); frame1(2, 2, cw_ - 4, ch - 4, A(C.PAPER, 0.1));
+    stripes(4, 4, cw_ - 8, ch - 18, A(C.PAPER, 0.05), 0);
+    diamond(cw_ / 2, 18, 5, A(C.PAPER, 0.16)); diamond(cw_ / 2, 18, 2, C.INK);
+    if (landed) textC(fit(w.name, cw_ - 4), cw_ / 2, ch - 13, C.DIM, false);
+  }
+  pop();
+  if (!landed) return;
+  if (hov && st.op) frame1(x - 1, y - 1 - lift, cw_ + 2, ch + 2, C.LIME);
+  if (D.wild[w.id] !== BASE.wild[w.id]) fill(x + 3, y + 3 - lift, x + 6, y + 6 - lift, acc(C.LIME));
+  g.cardCenter[w.id] = { x: Math.round(x + cw_ / 2), y: Math.round(y + 18) };
+  if (hov) g.cardHover = { w, x, y: y - lift, cw: cw_ };
+  hit(x, y, x + cw_, y + ch, { click: () => {
+    if (!st.op) { status('仅管理员可调整卡组', C.MAG); return; }
+    toggleCard(w, 0); sfx(on ? 'deny' : 'confirm', 0.45);
+  } });
+}
+// 放大牌面：与游戏内外卡揭晓卡同一样式；固定在网格的另一半，换卡时原地替换并反白一帧
+function cardPreview(gx0, gx1, gy) {
+  const g = st.gui, h = g.cardHover;
+  if (!h) { g.prevId = null; return; }
+  const w = h.w, lean = LEAN[w.lean], on = !!D.wild[w.id], pw = 124;
+  if (g.prevId !== w.id) { if (!g.prevId) g.prevIn = st.t; g.prevId = w.id; g.prevSwap = st.t; }
+  const lines = wrapText(w.desc, pw - 16, 5), noteL = w.event ? wrapText(EVENT_NOTE, pw - 16, 3) : [];
+  const state = st.op ? (on ? '在卡组中，单击移出' : '不在卡组中，单击加入') : (on ? '在卡组中' : '不在卡组中');
+  const ph = 42 + 8 + lines.length * 10 + (noteL.length ? 4 + noteL.length * 10 : 0) + 14;
+  const leftHalf = h.x + h.cw / 2 < (gx0 + gx1) / 2;
+  const slide = st.reduce ? 0 : Math.round(8 * (1 - remain(st.t - g.prevIn, 0.6)));
+  const px_ = leftHalf ? gx1 - pw + slide : gx0 - slide, py_ = clamp(gy, 4, GH - ph - 4);
+  const kk = popK(g.prevIn, [1.12, 1.05, 1]), inv = first(st.t - g.prevSwap);
+  push(); tr(px_ + pw / 2, py_); sc(kk); tr(-pw / 2, 0);
+  plate(0, 0, pw, 40, inv ? C.PAPER : on ? C.LIME : C.MUTED, 5);
+  spaced('WILDCARD', 6, 5, A(C.INK, 0.7), 1);
+  const tg = (w.event ? '大事件　' : '') + lean[0]; text(tg, pw - 6 - textW(tg), 5, A(C.INK, 0.75), false);
+  const k = textW(w.name) * 2 <= pw - 12 ? 2 : 1;
+  bigText(w.name, Math.round(pw / 2 - textW(w.name) * k / 2), k === 2 ? 18 : 22, k, C.INK, false);
+  plate(0, 42, pw, ph - 42, A(C.INK, 0.96), 3); fill(0, 45, 2, ph - 3, lean[1]());
+  let ly = 48;
+  lines.forEach(l => { text(l, 8, ly, C.PAPER, false); ly += 10; });
+  if (noteL.length) { ly += 4; noteL.forEach(l => { text(l, 8, ly, acc(C.LIME), false); ly += 10; }); }
+  text(state, 8, ph - 12, C.DIM, false);
+  pop();
+}
+function pageWild() {
+  const g = st.gui, base = Math.max(g.t0, g.tabT0);
+  if (g.wildBase !== base) {                        // 每次进入外卡页都重新发牌
+    g.wildBase = base; g.cardPos = {}; g.landed = {}; g.flips = {}; g.leaving = {}; g.prevList = null;
+    g.balCounts = leanCounts(WILD.filter(q => D.wild[q.id])); g.tiltSpring = null; g.seg = null; g.dealT0 = base + 8 * FR; clearFX();
+  }
+  g.cardHover = null; g.cardCenter = {};
+  const enN = WILD.filter(w => D.wild[w.id]).length;
+  pageHeader('03', '外卡', 'WILDCARDS', ['节奏　' + PACE[D.wildPace][0], D.wildPace === 'OFF' ? C.MAG : C.MUTED]);
+  const x0 = CX0(), cw = CW(); let y = 31;
+  const e1 = enter(1);
+  let deck = { x: x0 + 60, y: y + 20 };
+  if (e1.vis) {
+    const x = x0 + e1.dx, bw = Math.min(130, Math.round(cw * 0.44));
+    const tiltN = balance(x, y, bw); deck = { x: x + bw / 2, y: y + 20 };
+    const sx = x + bw + 10, r = rollNum('deck', enN), cnt = String(r.v), kk = popK(r.k);
+    push(); tr(sx, y + 9); sc(kk); bigText(cnt, 0, -8, 2, first(st.t - r.k) ? C.PAPER : acc(C.LIME), true); pop();
+    text('/ ' + WILD.length + ' 张在卡组中', sx + textW(cnt) * 2 + 4, y + 7, C.PAPER, false);
+    const verdict = tiltN >= 2 ? ['整体偏向逃亡者', C.RUN] : tiltN <= -2 ? ['整体偏向猎人', C.HUNT] : ['整体均衡', C.PAPER];
+    text(verdict[0], sx, y + 19, verdict[1], false);
+    const evN = WILD.filter(w => w.event && D.wild[w.id]).length; const evS = `　大事件 ${evN} 张`;
+    if (sx + textW(verdict[0] + evS) < x0 + cw) text(evS, sx + textW(verdict[0]), y + 19, C.DIM, false);
+  }
+  y += 34;
+  const e2 = enter(2);
+  if (e2.vis) {
+    let tx = x0 + e2.dx; const tabsX = {};
+    [['all', '全部'], ...CATS].forEach(([id, name]) => {
+      const list = WILD.filter(w => id === 'all' || w.cat === id), onN = list.filter(w => D.wild[w.id]).length;
+      const act = (g.wcat || 'all') === id, lb = name + ' ' + onN + '/' + list.length, w = textW(lb), hov = mouseIn(tx - 2, y - 1, tx + w + 2, y + 11);
+      text(lb, tx, y, act || hov ? C.PAPER : C.MUTED, act); tabsX[id] = [tx, w];
+      hit(tx - 2, y - 1, tx + w + 2, y + 11, { click: () => { if (g.wcat !== id) { g.wcat = id; g.scroll.wild = 0; sfx('tab', 0.45); } } });
+      tx += w + 9;
+    });
+    // 下划线：先快后慢地从旧标签滑到新标签
+    const [ux, uw] = tabsX[g.wcat || 'all']; g.tabU = g.tabU || { x: ux, w: uw };
+    g.tabU.x = ease(g.tabU.x, ux, 0.55); g.tabU.w = ease(g.tabU.w, uw, 0.55);
+    fill(Math.round(g.tabU.x), y + 9, Math.round(g.tabU.x + g.tabU.w), y + 10, acc(C.LIME));
+    if (st.op) {
+      const visible = WILD.filter(w => ((g.wcat || 'all') === 'all' || w.cat === g.wcat) && filterHit(w, g.wfilter || 'all'));
+      const l2 = '全部移出', l1 = '全部加入', lx2 = x0 + cw + e2.dx - textW(l2), lx1 = lx2 - 8 - textW(l1);
+      if (lx1 > tx) { linkBtn(lx1, y, l1, () => setWild(visible, true)); linkBtn(lx2, y, l2, () => setWild(visible, false)); }
+    }
+  }
+  y += 15;
+  const list = WILD.filter(w => ((g.wcat || 'all') === 'all' || w.cat === g.wcat) && filterHit(w, g.wfilter || 'all'));
+  const y1 = GH - 32, gap = 5, cardW = 48, cardH = 54, cols = Math.max(1, Math.floor((cw + gap) / (cardW + gap)));
+  const gx = x0 + Math.floor((cw - (cols * (cardW + gap) - gap)) / 2), rows = Math.ceil(list.length / cols);
+  const total = rows * (cardH + gap) + 2, max = Math.max(0, total - (y1 - y));
+  g.scroll.wild = clamp(g.scroll.wild || 0, 0, max);
+  const sc_ = g.scroll.wild;
+  st.scrollAreas.push({ key: 'wild', x1: x0, y1: y, x2: x0 + cw + 6, y2: y1, max });
+  // 离开的卡：记下最后位置，压扁三帧后移除
+  const ids = new Set(list.map(w => w.id));
+  if (g.prevList) g.prevList.forEach(id => { if (!ids.has(id) && g.cardPos[id]) { g.leaving[id] = { t0: st.t, x: g.cardPos[id].x, y: g.cardPos[id].y }; delete g.landed[id]; } });
+  g.prevList = list.map(w => w.id);
+  const prevClip = st.clip; st.clip = [y, y1];
+  scissor(x0 - 3, y, x0 + cw + 3, y1, () => {
+    Object.entries(g.leaving).forEach(([id, L]) => {
+      const d = st.t - L.t0; if (d > 3 * FR || ids.has(id) || st.reduce) { delete g.leaving[id]; delete g.cardPos[id]; return; }
+      const k = steps(d, [0.66, 0.33, 0.08], 1);
+      push(); tr(L.x + cardW / 2, L.y - sc_ + cardH); sc(1, k); tr(-cardW / 2, -cardH); plate(0, 0, cardW, cardH, C.INK, 4); frame1(2, 2, cardW - 4, cardH - 4, A(C.PAPER, 0.2)); pop();
+    });
+    if (!list.length) textC('没有符合条件的外卡', x0 + cw / 2, y + 20, C.MUTED, false);
+    list.forEach((w, i) => {
+      const tx = gx + (i % cols) * (cardW + gap), ty = y + 3 + Math.floor(i / cols) * (cardH + gap);
+      const launch = g.dealT0 + i * FR;
+      if (st.t < launch && !st.reduce) return;
+      let p = g.cardPos[w.id];
+      if (!p) p = g.cardPos[w.id] = { x: deck.x - cardW / 2, y: deck.y + sc_ - 20 };   // 从天平下方发出
+      p.x = ease(p.x, tx, 0.62); p.y = ease(p.y, ty, 0.62);
+      if (Math.abs(p.x - tx) < 0.6 && Math.abs(p.y - ty) < 0.6) { p.x = tx; p.y = ty; }
+      const landed = p.x === tx && p.y === ty;
+      if (landed && !g.landed[w.id]) { g.landed[w.id] = true; if (D.wild[w.id]) g.flips[w.id] = st.t; if (i % 4 === 0) sfx('blip', 0.25); }
+      const dy = p.y - sc_;
+      if (dy + cardH < y - 30 || dy > y1) return;
+      wildCard(w, Math.round(p.x), Math.round(dy), cardW, cardH, !!g.landed[w.id]);
+    });
+  });
+  st.clip = prevClip;
+  scrollbar(x0 + cw + 5, y, y1, total, g.scroll.wild, max);
+  drawFX();
+  cardPreview(x0, x0 + cw, y + 2);
+  draftBar();
+}
+
+/* ---- 商城：B 键打开的独立界面（沿用位置交换：单击进入确认，3 秒内再次单击购买） ---- */
+function renderShop() {
+  const g = st.gui, t = st.t - g.t0;
+  g.tip = null;
+  fill(0, 0, GW, GH, A(C.INK, 0.86)); scanlines();
+  const cw = Math.min(GW - 32, 400), x0 = Math.floor((GW - cw) / 2);
+  spaced('SHOP', x0, 12, C.DIM, 1);
+  if (first(t, 3)) bigText('商城', x0 - 3, 23, 2, C.LIME, false);
+  bigText('商城', x0, 23, 2, C.PAPER, true);
+  const who = st.role === 'none' ? '未加入阵营，不可购买' : '当前身份　' + TEAMN[st.role];
+  text(who, x0 + textW('商城') * 2 + 10, 30, st.role === 'none' ? C.MAG : TEAMC(st.role), false);
+  const ps = String(st.points), pk = 3, pdt = st.t - st.pointsT0, px_ = x0 + cw - textW(ps) * pk;
+  if (first(pdt, 3)) bigText(String(st.pointsPrev), px_ - 3, 14, pk, A(C.MAG, 0.9), false);
+  bigText(ps, px_, 14, pk, first(pdt) ? C.PAPER : acc(C.LIME), true);
+  text('积分', px_ - 5 - textW('积分'), 30, C.MUTED, false);
+  const grow = steps(t, [0.3, 0.7, 1], 1);
+  fill(x0, 44, x0 + Math.round(cw * grow), 45, A(C.PAPER, 0.12));
+  shopBody(x0, cw, 50, GH - 20);
+  if (g.status && st.t - g.status.t0 < 2600) statusBar(x0, GH - 15, cw);
+  else text('B 或 ESC 关闭　单击商品后 3 秒内再次单击即完成购买', x0, GH - 13, C.MUTED, false);
+}
+function statusBar(x, y, maxW) {
+  const s = st.gui.status, msg = fit(s.msg, maxW - 12), w = textW(msg) + 12, inv = first(st.t - s.t0);
+  plate(x, y, w, 12, inv ? C.PAPER : A(C.INK, 0.95), 2);
+  fill(x, y + 2, x + 2, y + 10, s.c);
+  text(msg, x + 7, y + 2, inv ? C.INK : C.PAPER, false);
+}
+function shopBody(x0, cw, fy, gy1) {
+  const g = st.gui;
+  if (g.confirm && st.t - g.confirm.t0 > 3000) g.confirm = null;
+  const e1 = enter(1);
+  const earnH = flow(EARN.map(e => e[0] + ' +' + e[1]), x0 + 8, fy + 15, cw - 16, C.MUTED, false);
+  const fh = 18 + earnH;
+  if (e1.vis) {
+    const x = x0 + e1.dx;
+    panel(x, fy, cw, fh, null);
+    text('积分来源', x + 8, fy + 4, C.PAPER, false); spaced('EARN', x + 14 + textW('积分来源'), fy + 4, C.DIM, 1);
+    const note = '每局开始时清零'; text(note, x + cw - 8 - textW(note), fy + 4, C.DIM, false);
+    let cx = x + 8, ly = fy + 15;
+    EARN.forEach(e => {
+      const a = e[0] + ' ', b = '+' + e[1], iw = textW(a + b);
+      if (cx > x + 8 && cx + iw > x + cw - 8) { cx = x + 8; ly += 11; }
+      text(a, cx, ly, C.MUTED, false); text(b, cx + textW(a), ly, acc(C.LIME), false); cx += iw + 10;
+    });
+  }
+  const gy0 = fy + fh + 6, gap = 5, minW = 74, ch = 46;
+  const cols = Math.max(1, Math.floor((cw + gap) / (minW + gap))), cwid = Math.floor((cw - gap * (cols - 1)) / cols);
+  const rows = Math.ceil(SHOP.length / cols), contentH = rows * (ch + gap) - gap, maxScroll = Math.max(0, contentH - (gy1 - gy0));
+  g.scroll.shop = clamp(g.scroll.shop || 0, 0, maxScroll);
+  st.scrollAreas.push({ key: 'shop', x1: x0, y1: gy0, x2: x0 + cw + 8, y2: gy1, max: maxScroll });
+  const prevClip = st.clip; st.clip = [gy0, gy1];
+  scissor(x0 - 4, gy0, x0 + cw + 4, gy1, () => {
+    SHOP.forEach((it, i) => {
+      const col = i % cols, row = Math.floor(i / cols), e = enter(2 + row);
+      if (!e.vis) return;
+      const x = x0 + col * (cwid + gap) + e.dx, y = gy0 + row * (ch + gap) - g.scroll.shop;
+      if (y > gy1 || y + ch < gy0) return;
+      const owned = st.bought[it.id] || 0, full = owned >= it.max, afford = st.points >= it.cost, barred = it.team && it.team !== st.role;
+      const hov = mouseIn(x, y, x + cwid, y + ch), conf = g.confirm && g.confirm.id === it.id, fl = g.flash && g.flash.id === it.id && first(st.t - g.flash.t0);
+      plate(x, y, cwid, ch, fl ? C.PAPER : hov && !full && !barred ? C.PANEL2 : C.PANEL, 4);
+      if ((!afford || barred) && !full) stripes(x + 1, y + 1, cwid - 2, ch - 2, A(C.PAPER, 0.035), 0);
+      push(); P.a = full || barred ? 0.4 : 1;
+      fill(x + 5, y + 5, x + 21, y + 21, 0xFF24242C); bitmap(ICONS[it.icon], x + 5, y + 5, IPAL, 2);
+      text(fit(it.n, cwid - 30), x + 25, y + 5, fl ? C.INK : C.PAPER, !fl);
+      text(it.team ? '仅' + TEAMN[it.team] : it.cat, x + 25, y + 15, it.team ? TEAMC(it.team) : C.DIM, false);
+      bigText(String(it.cost), x + 5, y + 26, 2, afford ? acc(C.LIME) : C.MAG, true);
+      text('分', x + 7 + textW(String(it.cost)) * 2, y + 33, C.MUTED, false);
+      if (it.max <= 6) for (let p = 0; p < it.max; p++) { const qx = x + cwid - 6 - (it.max - p) * 5; fill(qx, y + 36, qx + 3, y + 40, p < owned ? C.PAPER : A(C.PAPER, 0.2)); }
+      pop();
+      if (full) text('已达上限', x + cwid - 6 - textW('已达上限'), y + 26, C.MUTED, false);
+      else if (barred && hov) { const why = st.role === 'none' ? '未加入阵营' : '阵营不符'; text(why, x + cwid - 6 - textW(why), y + 26, C.MAG, false); }
+      else if (!afford && hov) text('还差 ' + (it.cost - st.points), x + cwid - 6 - textW('还差 ' + (it.cost - st.points)), y + 26, C.MAG, false);
+      if (hov && !full && !barred && !conf) frame1(x, y, cwid, ch, A(C.LIME, 0.7));
+      if (conf) {
+        const left = 1 - (st.t - g.confirm.t0) / 3000;
+        frame1(x, y, cwid, ch, C.LIME);
+        fill(x + 1, y + ch - 11, x + 1 + Math.round((cwid - 2) * left), y + ch - 1, C.LIME);
+        text('再次点击以确认', x + 5, y + ch - 10, C.INK, false);
+      }
+      hit(x, y, x + cwid, y + ch, { click: () => buy(it) });
+    });
+  });
+  st.clip = prevClip;
+  scrollbar(x0 + cw + 6, gy0, gy1, contentH, g.scroll.shop, maxScroll);
+}
+function buy(it) {
+  const g = st.gui, owned = st.bought[it.id] || 0;
+  if (st.role === 'none') { status('须先加入阵营方可购买', C.MAG); return; }
+  if (it.team && it.team !== st.role) { status(it.n + ' 仅限' + TEAMN[it.team] + '购买', C.MAG); return; }
+  if (owned >= it.max) { status(it.n + ' 已达购买上限', C.MAG); return; }
+  if (st.points < it.cost) { status('积分不足，还需 ' + (it.cost - st.points) + ' 积分', C.MAG); return; }
+  if (g.confirm && g.confirm.id === it.id && st.t - g.confirm.t0 <= 3000) {
+    st.pointsPrev = st.points; st.points -= it.cost; st.pointsT0 = st.t;
+    st.bought[it.id] = owned + 1; g.confirm = null; g.flash = { id: it.id, t0: st.t };
+    status('已购买 ' + it.n + '，剩余 ' + st.points + ' 积分', C.LIME);
+  } else { g.confirm = { id: it.id, t0: st.t }; sfx('click', 0.6); }
+}
+
+/* ---- 04 显示：设置 + 实时预览 ----
+ * 左侧为本机偏好，右侧是一块缩小的游戏画面，外卡卡片、目标卡与击杀反馈按当前设置实时摆放；任何一项改动时预览框反白一帧。 */
+function hudPreview(x, y, w, h) {
+  const g = st.gui, snap = JSON.stringify(PREF);
+  if (g.prefSnap !== snap) { if (g.prefSnap) mark('pv'); g.prefSnap = snap; }
+  const inv = first(st.t - markT('pv'));
+  plate(x - 2, y - 2, w + 4, h + 4, inv ? C.PAPER : C.PANEL2, 2);
+  scissor(x, y, x + w, y + h, () => {
+    fill(x, y, x + w, y + Math.round(h * 0.55), 0xFF7FA8F0); fill(x, y + Math.round(h * 0.55), x + w, y + h, 0xFF5F9B37);
+    const k = w / GW, s = PREF.hudScale / 100, op = PREF.opacity / 100, ins = Math.round(PREF.inset * k);
+    const box = (bx, by, bw, bh, strip) => { fill(bx, by, bx + bw, by + bh, A(C.INK, op)); fill(bx, by + 1, bx + 1, by + bh - 1, strip); fill(bx + 3, by + 2, bx + Math.round(bw * 0.6), by + 3, A(C.PAPER, 0.8)); fill(bx + 3, by + 5, bx + Math.round(bw * 0.8), by + 6, A(C.PAPER, 0.45)); };
+    const cw_ = Math.max(8, Math.round(130 * k * s)), ch_ = Math.max(6, Math.round(44 * k * s));
+    box(x + ins, y + ins, cw_, ch_, C.LIME);                                            // 外卡卡片
+    if (PREF.statusHud) box(x + ins, y + Math.round(h / 2 - 30 * k * s), Math.round(108 * k * s), Math.round(56 * k * s), C.HUNT);   // 目标卡
+    const cyc = (PREF.feedStay + 1.5) * 1000, ph = st.t % cyc, fw = Math.round(120 * k * s), fh = Math.max(5, Math.round(23 * k * s));
+    if (ph < PREF.feedStay * 1000) {                                                    // 击杀反馈：停留 feedStay 秒后滑出
+      const slide = PREF.anim ? Math.round(12 * (1 - remain(ph, 0.62))) : 0, fl = PREF.flash && ph < FR;
+      box(x + w - ins - fw + slide, y + ins, fw, fh, fl ? C.PAPER : C.HUNT);
+    }
+    fill(x + w / 2 - 2, y + h / 2, x + w / 2 + 3, y + h / 2 + 1, A(C.PAPER, 0.8)); fill(x + w / 2, y + h / 2 - 2, x + w / 2 + 1, y + h / 2 + 3, A(C.PAPER, 0.8));
+    fill(x + w / 2 - 24, y + h - 6, x + w / 2 + 24, y + h - 1, 0xB0242424);           // 快捷栏
+  });
+  textC('实时预览', x + w / 2, y + h + 5, C.DIM, false);
+}
+function pageDisplay() {
+  pageHeader('04', '显示', 'DISPLAY', ['仅本机', C.MUTED]);
+  const x0 = CX0(), cw = CW(), formW = Math.floor(cw * 0.56), pvX = x0 + formW + 10, pvW = cw - formW - 12, pvH = Math.round(pvW * 9 / 16), e1 = enter(1);
+  if (e1.vis) wrapText('以下设置仅保存在本机，修改后立即生效，不影响服务器规则。', formW - 4, 2).forEach((l, i) => text(l, x0 + e1.dx, 31 + i * 10, C.MUTED, false));
+  formRows(['hudScale', 'opacity', 'inset', 'feedStay', '#开关', 'anim', 'flash', 'statusHud'], x0 + 6, 54, formW - 10, GH - 32, 'display');
+  const e2 = enterFrom(2, 30);
+  if (e2.vis) hudPreview(pvX + e2.dx, 34, pvW, pvH);
+  btn(x0 + cw - 56, GH - 28, 56, 13, '恢复默认', { act: () => { Object.assign(PREF, PREF0); status('显示设置已恢复默认', C.LIME); } });
+}
+
+/* ---- 00 结算：战报 ----
+ * 胜方横幅从中间向两侧展开并盖印；下方时间轴由亮线从左扫过，扫到的事件逐个弹出（外卡为亮色菱形，击杀为红色叉，出局为品红方块）；
+ * 最佳玩家头像敲一下；每人的击杀条依次伸长。 */
+const EVENTS = [[240, 'wild', '小心翼翼'], [410, 'kill', 'Steve_07', 'Notch'], [520, 'kill', 'Steve_07', 'Notch'], [700, 'wild', '空间波动'], [890, 'kill', 'Jeb_', 'Herobrine_x'],
+  [1010, 'out', '', 'Notch'], [1160, 'wild', '决斗！'], [1300, 'kill', 'Kirin', 'Alex'], [1500, 'wild', '猎人雷达'], [1700, 'kill', 'Steve_07', 'Alex']];
+const MATCH_LEN = 1935;
+function pageResult() {
+  const g = st.gui, base = Math.max(g.t0, g.tabT0), r = st.result || { winner: 'runner', reason: '逃亡者达成存活目标', t0: st.t };
+  pageHeader('00', '本局结果', 'RESULT');
+  const x0 = CX0(), cw = CW(); let y = 31;
+  const d1 = st.t - base - 4 * FR, c = TEAMC(r.winner);
+  if (d1 >= 0 || st.reduce) {
+    const bw = Math.round((cw - 12) * (st.reduce ? 1 : remain(d1, 0.6))), bx = Math.round(x0 + (cw - 12) / 2 - bw / 2), land = d1 >= 6 * FR || st.reduce;
+    slab(bx, y, bw, 24, first(d1 - 6 * FR) ? C.PAPER : acc(c));
+    if (land) {
+      const title = TEAMN[r.winner] + '胜利', kk = popK(base + 10 * FR, POP_BIG);
+      push(); tr(x0 + 10, y + 12); sc(kk); bigText(title, 0, -8, 2, C.INK, false); pop();
+      const dur = '对局时长 ' + mmss(MATCH_LEN * 1000); text(dur, x0 + cw - 26 - textW(dur), y + 8, A(C.INK, 0.75), false);
+    }
+  }
+  y += 28;
+  if (st.t > base + 9 * FR || st.reduce) text(r.reason, x0, y, C.PAPER, false);
+  y += 16;
+  // 时间轴
+  const tx0 = x0 + 2, tw = cw - 4, ty = y + 8, sweepT0 = base + 12 * FR, sw = st.t < sweepT0 ? 0 : clamp(remain(st.t - sweepT0, 0.9), 0, 1), edge = Math.round(tw * sw);
+  fill(tx0, ty, tx0 + tw, ty + 1, A(C.PAPER, 0.14));
+  fill(tx0, ty, tx0 + edge, ty + 1, A(C.PAPER, 0.5));
+  if (sw > 0 && sw < 0.995 && !st.reduce) fill(tx0 + edge, ty - 6, tx0 + edge + 1, ty + 7, C.PAPER);
+  const atOf = px_ => sweepT0 + (px_ <= 0 ? 0 : FR * Math.log(1 - Math.min(0.999, px_ / tw)) / Math.log(0.9));
+  EVENTS.forEach(([t, type, a, b]) => {
+    const ex = tx0 + Math.round(tw * t / MATCH_LEN), at = atOf(ex - tx0); if (ex > tx0 + edge && !st.reduce) return;
+    const kk = popK(at, POP_BIG), inv = first(st.t - at);
+    push(); tr(ex, ty); sc(kk);
+    if (type === 'wild') diamond(0, -5, 2, inv ? C.PAPER : C.LIME);
+    else if (type === 'kill') { const cc = inv ? C.PAPER : C.HUNT; for (let i = -2; i <= 2; i++) { fill(i, 3 + i + 2, i + 1, 4 + i + 2, cc); fill(i, 3 - i + 2, i + 1, 4 - i + 2, cc); } }
+    else fill(-2, 3, 3, 8, inv ? C.PAPER : C.MAG);
+    pop();
+    if (mouseIn(ex - 4, ty - 9, ex + 5, ty + 10)) tip([mmss(t * 1000) + '　' + (type === 'wild' ? '外卡「' + a + '」' : type === 'kill' ? a + ' 击杀 ' + b : b + ' 出局')], st.mouse.x + 8, st.mouse.y + 10);
+  });
+  text('0:00', tx0, ty + 10, C.DIM, false); const endS = mmss(MATCH_LEN * 1000); text(endS, tx0 + tw - textW(endS), ty + 10, C.DIM, false);
+  const leg = '外卡　击杀　出局', lx = Math.round(tx0 + tw / 2 - textW(leg) / 2);
+  diamond(lx - 5, ty + 14, 1, C.LIME); text('外卡', lx, ty + 10, C.DIM, false); { const kx = lx + textW('外卡　') - 4; for (let i = -1; i <= 1; i++) { fill(kx + i, ty + 14 + i, kx + i + 1, ty + 15 + i, C.HUNT); fill(kx + i, ty + 14 - i, kx + i + 1, ty + 15 - i, C.HUNT); } }
+  text('击杀', lx + textW('外卡　'), ty + 10, C.DIM, false); fill(lx + textW('外卡　击杀　') - 5, ty + 13, lx + textW('外卡　击杀　') - 2, ty + 16, C.MAG); text('出局', lx + textW('外卡　击杀　'), ty + 10, C.DIM, false);
+  y = ty + 24;
+  // 最佳玩家与各人数据
+  const sorted = [...MEMBERS].sort((p, q) => q.pts - p.pts), mvp = sorted[0], md = st.t - base - 16 * FR, mvpW = 74, y1 = GH - 32 - (st.op ? 18 : 0);
+  if (md >= 0 || st.reduce) {
+    const kk = popK(base + 16 * FR, POP_BIG), inv = first(md);
+    plate(x0, y, mvpW, y1 - y, inv ? C.PAPER : C.PANEL, 4); fill(x0, y + 4, x0 + 2, y1 - 4, TEAMC(mvp.team));
+    push(); tr(x0 + mvpW / 2, y + 20); sc(kk); fill(-14, -14, 14, 14, 0xFF16161C); face(mvp.n, -12, -12, 3); pop();
+    plate(x0 + mvpW / 2 - 13, y + 36, 26, 10, C.LIME, 1); textC('最佳', x0 + mvpW / 2, y + 37, C.INK, false);
+    textC(fit(mvp.n, mvpW - 6), x0 + mvpW / 2, y + 50, inv ? C.INK : C.PAPER, !inv);
+    textC('击杀 ' + mvp.kills + '　积分 ' + mvp.pts, x0 + mvpW / 2, y + 62, C.MUTED, false);
+  }
+  const rx = x0 + mvpW + 8, rw = cw - mvpW - 8, maxK = Math.max(1, ...MEMBERS.map(m => m.kills)), rowH = clamp(Math.floor((y1 - y - 12) / sorted.length), 10, 13);
+  const kx0 = Math.round(rw * 0.62), bwMax = clamp(Math.round(rw * 0.84) - kx0 - textW('00') - textW(String(maxK)) - 6, 6, Math.round(rw * 0.16));
+  const cap = Math.floor((y1 - y - 22) / rowH) + 1, shown = cap >= sorted.length ? sorted.length : Math.max(0, cap - 1);
+  [['玩家', 0, 'l'], ['击杀', 0.62, 'l'], ['死亡', 0.84, 'r'], ['积分', 1, 'r']].forEach(([h_, p, al]) => { const hx = rx + Math.round(rw * p); text(h_, al === 'r' ? hx - textW(h_) : hx, y, C.DIM, false); });
+  sorted.forEach((m, i) => {
+    const ry = y + 12 + i * rowH, at = base + (18 + i * 2) * FR; if (i >= shown || (st.t < at && !st.reduce)) return;
+    const you = m.n === YOU[st.role] && st.role !== 'none';
+    if (you) fill(rx - 2, ry - 1, rx + rw, ry + 10, A(C.PAPER, 0.05));
+    fill(rx, ry + 1, rx + 2, ry + 8, TEAMC(m.team));
+    text(fit(m.n, Math.round(rw * 0.6) - 8), rx + 5, ry, m.out ? C.MUTED : C.PAPER, false);
+    const bx = rx + kx0, g_ = st.reduce ? 1 : remain(st.t - at, 0.7), bw = Math.max(1, Math.round(bwMax * m.kills / maxK * g_));
+    fill(bx, ry + 2, bx + bw, ry + 7, TEAMC(m.team)); text(String(m.kills), bx + bw + 2, ry, C.PAPER, false);
+    const ds = String(m.deaths), ps = String(m.pts);
+    text(ds, rx + Math.round(rw * 0.84) - textW(ds), ry, C.MUTED, false); text(ps, rx + rw - textW(ps), ry, acc(C.LIME), false);
+  });
+  if (shown < sorted.length) text('另有 ' + (sorted.length - shown) + ' 人', rx + 5, y + 12 + shown * rowH, C.DIM, false);
+  if (st.op) btn(x0 + cw - 64, GH - 32 - 14, 64, 14, '返回大厅', { primary: true, act: () => { setPhase('waiting'); switchTab('match'); status('已返回大厅，可开始新一局', C.LIME); } });
+}
+
+/* =====================================================================
+ *  6b. 追踪目标：雷达（游戏内为右键指南针）
+ *  以自己为中心、上方为前方；逃亡者按方位和距离显示为光点，不在同一维度的贴在雷达边缘并标出维度。
+ *  打开时三圈由内向外逐圈出现，扫描线转过光点时光点闪一下；选定目标时四角锁定框从外向内三步收紧，落定那一帧反白。
+ * ===================================================================== */
+const TG = { t0: 0, sel: 'Alex', selT0: -1e9, pings: {}, pos: {} };
+const RADAR_MAX = 600;
+function radarPts(cx, cy, r, step, cb) { for (let a = 0; a < 360; a += step) { const rad = a * Math.PI / 180; cb(Math.round(cx + Math.sin(rad) * r), Math.round(cy - Math.cos(rad) * r), a); } }
+function radarBlip(m, cx, cy, R) {
+  if (m.out) return null;
+  const rel = ((m.id === 'Alex' ? st.target.bearing : 140) - st.yaw) * Math.PI / 180;
+  const far = m.dim !== '主世界', r = far ? R - 2 : Math.min(R - 6, (m.dist || 0) / RADAR_MAX * R);
+  return { x: Math.round(cx + Math.sin(rel) * r), y: Math.round(cy - Math.cos(rel) * r), rel, far };
+}
+function selectTarget(id) { if (TG.sel === id) return; TG.sel = id; TG.selT0 = st.t; st.target.name = id === 'nearest' ? 'Alex' : id; sfx('confirm', 0.6); }
+function renderTarget() {
+  const t = st.t - TG.t0;
+  fill(0, 0, GW, GH, A(C.INK, 0.84)); scanlines();
+  const cw = Math.min(GW - 32, 400), x0 = Math.floor((GW - cw) / 2);
+  spaced('COMPASS TARGET', x0, 12, C.DIM, 1);
+  if (first(t, 3)) bigText('追踪目标', x0 - 3, 23, 2, C.RUN, false);
+  bigText('追踪目标', x0, 23, 2, C.PAPER, true);
+  const cur = TG.sel === 'nearest' ? '最近' : TG.sel, ck = popK(TG.selT0, [1.2, 1.06, 1]);
+  text('当前', x0 + cw - textW(cur) * 2 - 6 - textW('当前'), 30, C.MUTED, false);
+  push(); tr(x0 + cw - textW(cur), 31); sc(ck); bigText(cur, -textW(cur), -8, 2, first(st.t - TG.selT0) ? C.PAPER : C.RUN, true); pop();
+  fill(x0, 44, x0 + Math.round(cw * steps(t, [0.3, 0.7, 1], 1)), 45, A(C.PAPER, 0.12));
+  const top = 50, bottom = GH - 20, R = Math.max(36, Math.min(72, Math.floor((bottom - top) / 2) - 6)), cx = x0 + R + 4, cy = top + Math.floor((bottom - top) / 2);
+  // 底盘：逐行横条（Java 实装时烘成一张贴图，只算一个元素）
+  for (let dy = -R; dy <= R; dy++) { const h = Math.floor(Math.sqrt(R * R - dy * dy)); fill(cx - h, cy + dy, cx + h + 1, cy + dy + 1, 0xE0101A16); }
+  [1 / 3, 2 / 3, 1].forEach((f, i) => {
+    const at = TG.t0 + (3 + i * 3) * FR; if (st.t < at && !st.reduce) return;
+    const col = first(st.t - at) ? C.PAPER : A(C.RUN, i === 2 ? 0.55 : 0.28);
+    radarPts(cx, cy, Math.round(R * f), i === 2 ? 3 : 6, (x, y) => fill(x, y, x + 1, y + 1, col));
+    if (i < 2) { const s = String(Math.round(RADAR_MAX * f)); text(s, cx + 2, cy - Math.round(R * f) + 1, C.DIM, false); }
+  });
+  fill(cx - R, cy, cx + R + 1, cy + 1, A(C.PAPER, 0.06)); fill(cx, cy - R, cx + 1, cy + R + 1, A(C.PAPER, 0.06));
+  textC('前方', cx, cy - R - 10, C.MUTED, false); text('格', cx + 2 + textW(String(RADAR_MAX / 3)) + 2, cy - Math.round(R / 3) + 1, C.DIM, false);
+  // 扫描线：三条，越往后越暗
+  const ang = st.reduce ? 0 : (st.t / 2400 * 360) % 360;
+  for (let k = 0; k < 3; k++) { const a = (ang - k * 5) * Math.PI / 180; for (let r = 4; r < R; r += 2) { const x = Math.round(cx + Math.sin(a) * r), y = Math.round(cy - Math.cos(a) * r); fill(x, y, x + 1, y + 1, A(C.LIME, 0.7 - k * 0.25)); } }
+  face(YOU.hunter, cx - 4, cy - 4, 1);
+  // 光点
+  const runners = MEMBERS.filter(m => m.team === 'runner').map(m => ({ ...m, id: m.n }));
+  TG.pos = {};
+  let hovered = null;
+  runners.forEach(m => {
+    const b = radarBlip(m, cx, cy, R); if (!b) return;
+    TG.pos[m.id] = b;
+    const deg = ((b.rel * 180 / Math.PI) % 360 + 360) % 360, diff = ((ang - deg) % 360 + 360) % 360;
+    if (diff < 10 && (!TG.pings[m.id] || st.t - TG.pings[m.id] > 600)) TG.pings[m.id] = st.t;
+    const pd = TG.pings[m.id] ? st.t - TG.pings[m.id] : 1e9;
+    if (pd < 5 * FR && !st.reduce) { const k = Math.floor(pd / FR), gq = 3 + k * 2; frame1(b.x - gq, b.y - gq, gq * 2 + 1, gq * 2 + 1, A(C.RUN, 0.8 - k * 0.15)); }
+    diamond(b.x, b.y, pd < FR ? 3 : 2, pd < FR ? C.PAPER : C.RUN);
+    const off = (TG.sel === 'nearest' ? 'Alex' : TG.sel) === m.id ? 9 : 5, lb = b.far ? m.n + '（' + m.dim + '）' : m.n, lx = b.x + off + textW(lb) > cx + R + 30 ? b.x - off - textW(lb) : b.x + off;
+    fill(lx - 1, b.y - 4, lx + textW(lb) + 1, b.y + 5, A(C.INK, 0.7)); text(lb, lx, b.y - 3, b.far ? C.MUTED : C.PAPER, false);
+    const hv = mouseIn(b.x - 6, b.y - 6, b.x + 7, b.y + 7); if (hv) hovered = m.id;
+    if (hv) tip([m.n, b.far ? '位于' + m.dim + '，暂无距离' : m.dist + ' 格'], st.mouse.x + 8, st.mouse.y + 10);
+    hit(b.x - 6, b.y - 6, b.x + 7, b.y + 7, { click: () => selectTarget(m.id) });
+  });
+  // 锁定框
+  const selId = TG.sel === 'nearest' ? 'Alex' : TG.sel, sp = TG.pos[selId];
+  if (sp) {
+    const d = st.t - TG.selT0, gq = st.reduce ? 5 : steps(d, [14, 9, 6, 5], 1), col = first(d) ? C.PAPER : C.LIME;
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sy]) => { const ex = sp.x + sx * gq, ey = sp.y + sy * gq; fill(Math.min(ex, ex - sx * 3), ey, Math.max(ex, ex - sx * 3) + 1, ey + 1, col); fill(ex, Math.min(ey, ey - sy * 3), ex + 1, Math.max(ey, ey - sy * 3) + 1, col); });
+    for (let i = 6; i < 200; i += 3) { const p = i / Math.hypot(sp.x - cx, sp.y - cy); if (p >= 1) break; const x = Math.round(cx + (sp.x - cx) * p), y = Math.round(cy + (sp.y - cy) * p); fill(x, y, x + 1, y + 1, A(C.LIME, 0.45)); }
+  }
+  // 右侧名单
+  const lx0 = cx + R + 14, lw = x0 + cw - lx0, entries = [{ id: 'nearest', n: '最近的逃亡者', sub: '自动追踪同一维度内最近的逃亡者' }]
+    .concat(runners.map(m => ({ id: m.id, n: m.n, m, sub: m.out ? '已出局' : m.dim === '主世界' ? m.dist + ' 格　' + m.dim : '位于' + m.dim + '，暂无距离' })));
+  entries.forEach((en, i) => {
+    const at = TG.t0 + (4 + i * 2) * FR; if (st.t < at && !st.reduce) return;
+    const y = top + i * 30, dis = en.m && en.m.out, sel = TG.sel === en.id, hov = !dis && (mouseIn(lx0, y, lx0 + lw, y + 26) || hovered === en.id), fl = sel && first(st.t - TG.selT0);
+    const dx = st.reduce ? 0 : Math.round(16 * (1 - remain(st.t - at, 0.62)));
+    plate(lx0 + dx, y, lw, 26, fl ? C.PAPER : sel ? C.LIME : hov ? C.PANEL2 : C.PANEL, 3);
+    if (!sel) fill(lx0 + dx, y + 3, lx0 + dx + 2, y + 23, dis ? C.DIM : C.RUN);
+    push(); P.a = dis ? 0.4 : 1;
+    fill(lx0 + dx + 5, y + 4, lx0 + dx + 23, y + 22, sel ? C.INK : 0xFF24242C);
+    if (en.m) face(en.n, lx0 + dx + 6, y + 5, 2); else bitmap(ICONS.compass, lx0 + dx + 6, y + 5, IPAL, 2);
+    text(fit(en.n, lw - 34), lx0 + dx + 28, y + 4, sel || fl ? C.INK : C.PAPER, !(sel || fl));
+    text(fit(en.sub, lw - 34), lx0 + dx + 28, y + 15, sel ? A(C.INK, 0.7) : C.MUTED, false);
+    pop();
+    if (!dis) hit(lx0, y, lx0 + lw, y + 26, { click: () => selectTarget(en.id) });
+  });
+  hoverSound(hovered);
+  text('ESC 关闭　单击光点或右侧名单选择目标；潜行并右键指南针可循环切换', x0, GH - 13, C.MUTED, false);
+}
+
+/* =====================================================================
+ *  7. 主循环、事件与自动演示
+ * ===================================================================== */
+function computeScale() {
+  [W, H] = st.res;
+  let s = 1;
+  while ((st.scaleSetting === 0 || s < st.scaleSetting) && W / (s + 1) >= 320 && H / (s + 1) >= 240) s++;
+  S = s; GW = Math.ceil(W / S); GH = Math.ceil(H / S);
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  cv.style.width = st.fit ? '' : W + 'px';
+  document.getElementById('info').textContent = `GUI ${GW}×${GH}　缩放 ${S}`;
+}
+function setPhase(p) {
+  st.phase = p;
+  if (p === 'preparing') st.prepT0 = st.t;
+  if (p === 'running') { st.gameT0 = st.t - 754000; st.wild.nextAt = st.t + 40000; }
+  if (p === 'ended') { if (!st.result) st.result = { t0: st.t, winner: 'runner', reason: '逃亡者达成存活目标' }; }
+  else st.result = null;
+  if (p !== 'running') { st.wild.cur = null; st.vs = p === 'preparing' ? st.vs : null; st.death = null; st.drop = null; }
+  document.querySelectorAll('[data-phase]').forEach(b => b.classList.toggle('on', b.dataset.phase === p));
+}
+function setRole(r) { st.role = r; document.querySelectorAll('[data-role]').forEach(b => b.classList.toggle('on', b.dataset.role === r)); }
+const DEMO_WILD = ['stay_away', 'still_glow', 'pearl_frenzy', 'world_tilt', 'hunter_radar'];
+function ev(name) {
+  const t = st.t;
+  if (name !== 'intro' && name !== 'result' && st.phase !== 'running') setPhase('running');
+  if (name === 'intro') {
+    if (st.phase !== 'preparing') setPhase('preparing');
+    st.vs = { t0: t, a: '猎人 ×3', b: '逃亡者 ×3', ca: C.HUNT, cb: C.RUN, count: 5000, slam: '追猎开始', micro: 'MANHUNT', hint: '准备阶段：逃亡者先行出发', onSlam: () => setPhase('running') };
+    sfx('vs', 0.8);
+  }
+  if (name === 'countdown') { st.wild.nextAt = t + 10000; st.wild.revealAt = -1e9; }
+  if (name === 'reveal') st.wild.nextAt = t;
+  if (name === 'duel') { st.forceWild = 'duel'; st.wild.nextAt = t; }
+  if (name === 'drop') { st.drop = { alertT0: t, bearing: 128 + Math.random() * 40, dist: 640 }; sfx('alert'); }
+  if (name === 'kill') {
+    if (st.role === 'runner') feed('Kirin', 'hunter', 'Alex', 'runner', '逃亡者 Alex 剩余 1 条生命');
+    else { feed('Steve_07', 'hunter', 'Alex', 'runner', '逃亡者 Alex 剩余 1 条生命'); if (st.role === 'hunter') toast(5, '击杀逃亡者'); }
+  }
+  if (name === 'death') { st.death = { t0: t, dur: 8000, watch: st.role === 'runner' ? 'Jeb_' : 'Kirin', lives: st.role === 'runner' ? 1 : undefined, last: -1 }; sfx('deny', 0.6); }
+  if (name === 'out') { st.death = { t0: t, out: true }; sfx('end', 0.5); }
+  if (name === 'points') toast(5, '开启补给空投');
+  if (name === 'result') { st.result = null; setPhase('ended'); st.result.t0 = t; sfx('end', 0.7); }
+}
+const SCRIPT = [
+  [0, () => { setPhase('waiting'); }], [1500, () => ev('intro')],
+  [9000, () => ev('countdown')], [25000, () => ev('kill')], [28500, () => ev('drop')], [32000, () => ev('death')],
+  [42000, () => ev('duel')], [65000, () => ev('result')], [74000, null]
+];
+function update(dt) {
+  st.t += dt * st.speed; st.frameDt = dt * st.speed;
+  st.reduce = st.reduceBox || !PREF.anim;
+  st.yaw = 38 * Math.sin(st.t / 4300) + 22 * Math.sin(st.t / 1900 + 1);
+  st.target.bearing = 62 + 20 * Math.sin(st.t / 5200); st.target.dist = 412 - 60 * Math.sin(st.t / 7000);
+  if (st.phase === 'running' && (BASE.wildPace !== 'OFF' || st.forceWild) && st.wild.nextAt <= st.t && st.t - st.wild.revealAt > revealDur) {
+    const id = st.forceWild || DEMO_WILD[st.wild.n % DEMO_WILD.length]; st.forceWild = null;
+    st.wild.revealAt = st.wild.nextAt; st.wild.id = id; st.wild.n++;
+    st.wild.cur = { id, from: st.wild.revealAt + revealDur, end: st.wild.revealAt + revealDur + (id === 'duel' ? 20000 : 45000) };
+    st.wild.nextAt = st.wild.revealAt + 60000;
+    sfx('reveal', 0.7); lastCountDigit = -1;
+    if (id === 'duel') st.duelPending = st.wild.revealAt + revealDur + 200;
+  }
+  if (st.duelPending && st.t >= st.duelPending) {
+    st.duelPending = 0;
+    st.vs = { t0: st.t, a: 'Steve_07', b: 'Alex', ca: C.HUNT, cb: C.RUN, count: 5000, slam: '交战', micro: 'DUEL', bar: true, dur: 12000, hint: '败方失去 1 条生命' };
+    sfx('vs', 0.8);
+  }
+  if (st.drop && st.t - st.drop.alertT0 > 14000) st.drop = null;
+  const g = st.gui;
+  if (g.hold && st.t - g.hold.t0 >= 900) { if (g.hold.act) g.hold.act(); g.hold = null; }
+  if (g.drag) {
+    if (!st.mouse.down) g.drag = null;
+    else { const f = FIELD[g.drag.k], p = clamp((st.mouse.x - g.drag.x1) / (g.drag.x2 - g.drag.x1), 0, 1); setV(f.k, Math.round(f.min + p * (f.max - f.min))); }
+  }
+  if (st.auto && st.mode === 'hud') {
+    const at = st.t - st.autoT0;
+    while (st.autoStep < SCRIPT.length && at >= SCRIPT[st.autoStep][0]) {
+      const f = SCRIPT[st.autoStep][1];
+      if (f) f(); else { st.autoT0 = st.t; st.autoStep = -1; }
+      st.autoStep++;
+    }
+  }
+}
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(100, now - last); last = now;
+  if (!st.hold) update(dt);
+  renderFrame();
+  requestAnimationFrame(loop);
+}
+// 截图脚本用：停住实时推进，按固定帧长逐帧步进，便于逐帧检查动效
+window.protoStep = n => { st.hold = true; for (let i = 0; i < (n || 1); i++) { update(FR); renderFrame(); } };
+function renderFrame() {
+  computeScale();
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(background(), 0, 0);
+  st.hits = []; st.scrollAreas = []; st.clip = null;
+  if (st.mode === 'gui') { vanillaHud(); renderGUI(); }
+  else if (st.mode === 'shop') { vanillaHud(); renderShop(); }
+  else if (st.mode === 'target') { vanillaHud(); renderTarget(); }
+  else renderHUD();
+  if (st.mode === 'gui' || st.mode === 'shop') { const h = topHit(); hoverSound(h && !h.bg ? h.x1 + ',' + h.y1 : null); }
+}
+function setMode(m) {
+  st.mode = m; const g = st.gui;
+  if (m === 'gui') { g.t0 = st.t; g.tabT0 = -1e9; g.dd = null; g.focus = null; if (st.phase === 'ended') g.tab = 'result'; }
+  if (m === 'target') { TG.t0 = st.t; sfx('vote', 0.6); }
+  if (m === 'shop') { g.t0 = st.t; g.tabT0 = -1e9; g.confirm = null; g.dd = null; g.focus = null; sfx('tab', 0.5); }
+  document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+  cv.focus();
+}
+document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+document.querySelectorAll('[data-role]').forEach(b => b.onclick = () => setRole(b.dataset.role));
+document.querySelectorAll('[data-phase]').forEach(b => b.onclick = () => { document.getElementById('auto').checked = st.auto = false; setPhase(b.dataset.phase); });
+document.querySelectorAll('[data-ev]').forEach(b => b.onclick = () => { if (st.mode !== 'hud') setMode('hud'); document.getElementById('auto').checked = st.auto = false; ev(b.dataset.ev); });
+document.getElementById('res').onchange = e => { st.res = e.target.value.split('x').map(Number); };
+document.getElementById('scale').onchange = e => { st.scaleSetting = +e.target.value; };
+document.getElementById('bg').onchange = e => { st.bg = e.target.value; };
+document.getElementById('fit').onchange = e => { st.fit = e.target.checked; };
+document.getElementById('auto').onchange = e => { st.auto = e.target.checked; st.autoT0 = st.t; st.autoStep = 0; };
+document.getElementById('slow').onchange = e => { st.speed = e.target.checked ? 0.25 : 1; };
+document.getElementById('reduce').onchange = e => { st.reduceBox = e.target.checked; };
+document.getElementById('op').onchange = e => { st.op = e.target.checked; st.gui.dd = null; st.gui.focus = null; };
+function toGui(e) {
+  const r = cv.getBoundingClientRect();
+  return { x: (e.clientX - r.left) * (cv.width / r.width) / S, y: (e.clientY - r.top) * (cv.height / r.height) / S };
+}
+function topHit() { for (let i = st.hits.length - 1; i >= 0; i--) { const h = st.hits[i]; if (st.mouse.x >= h.x1 && st.mouse.x < h.x2 && st.mouse.y >= h.y1 && st.mouse.y < h.y2) return h; } return null; }
+cv.addEventListener('mousemove', e => { const m = toGui(e); st.mouse.x = m.x; st.mouse.y = m.y; });
+cv.addEventListener('mouseleave', () => { st.mouse.x = st.mouse.y = -1; st.mouse.down = false; st.gui.hold = null; });
+cv.addEventListener('mousedown', e => { st.mouse.down = true; if (st.mode === 'hud') return; const h = topHit(); if (h && h.down) h.down(); });
+window.addEventListener('mouseup', () => { st.mouse.down = false; st.gui.hold = null; });
+cv.addEventListener('click', () => {
+  if (st.mode === 'hud') return;
+  const h = topHit(), g = st.gui;
+  if (g.focus && !(h && h.focusKey === g.focus.k)) commitFocus(false);
+  if (h && h.click) h.click();
+});
+cv.addEventListener('wheel', e => {
+  if (st.mode !== 'gui' && st.mode !== 'shop') return;
+  const a = [...st.scrollAreas].reverse().find(a => st.mouse.x >= a.x1 && st.mouse.x < a.x2 && st.mouse.y >= a.y1 && st.mouse.y < a.y2);
+  if (!a) return;
+  e.preventDefault(); st.gui.dd = null;
+  st.gui.scroll[a.key] = clamp((st.gui.scroll[a.key] || 0) + Math.sign(e.deltaY) * 18, 0, a.max);
+}, { passive: false });
+window.addEventListener('keydown', e => {
+  const g = st.gui;
+  if (e.target.tagName === 'SELECT') return;
+  if (st.mode === 'gui' && g.focus) {
+    const fc = g.focus;
+    if (e.key === 'Enter') commitFocus(true);
+    else if (e.key === 'Escape') g.focus = null;
+    else if (e.key === 'Backspace') { fc.buf = fc.fresh ? '' : fc.buf.slice(0, -1); fc.fresh = false; fc.err = null; }
+    else if (e.key.length === 1 && /[0-9:：.\-]/.test(e.key)) { if (fc.fresh) fc.buf = ''; fc.fresh = false; if (fc.buf.length < 9) fc.buf += e.key; fc.err = null; }
+    e.preventDefault(); return;
+  }
+  if (e.key === 'Escape' && st.mode === 'gui' && g.dd) { g.dd = null; e.preventDefault(); return; }
+  if (e.key === 'm' || e.key === 'M') { setMode(st.mode === 'gui' ? 'hud' : 'gui'); e.preventDefault(); }
+  else if (e.key === 't' || e.key === 'T') { setMode(st.mode === 'target' ? 'hud' : 'target'); e.preventDefault(); }
+  else if (e.key === 'b' || e.key === 'B') { setMode(st.mode === 'shop' ? 'hud' : 'shop'); e.preventDefault(); }
+  else if (e.key === 'Escape' && st.mode !== 'hud') setMode('hud');
+  else if (e.key === 'Tab' && st.mode === 'gui') { const l = tabs(), i = l.findIndex(t => t.id === g.tab); switchTab(l[(i + 1) % l.length].id); e.preventDefault(); }
+  else if ((e.key === 'h' || e.key === 'H') && st.mode === 'hud') PREF.statusHud = !PREF.statusHud;
+});
+const q = new URLSearchParams(location.search);
+if (q.get('res')) st.res = q.get('res').split('x').map(Number), document.getElementById('res').value = q.get('res');
+if (q.get('scale')) st.scaleSetting = +q.get('scale'), document.getElementById('scale').value = q.get('scale');
+if (q.get('role')) setRole(q.get('role'));
+if (q.get('phase')) { st.auto = false; document.getElementById('auto').checked = false; setPhase(q.get('phase')); }
+if (q.get('mode')) setTimeout(() => { setMode(q.get('mode')); if (q.get('tab')) st.gui.tab = q.get('tab'); }, 50);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
