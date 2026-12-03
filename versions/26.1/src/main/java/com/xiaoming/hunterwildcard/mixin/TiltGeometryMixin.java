@@ -36,6 +36,14 @@ public abstract class TiltGeometryMixin {
         // Invoke once below, with gravity-local velocity; horizontal wall bumps aren't landings.
         if(!TiltFrame.active(entity))original.call(block,world,entity);
     }
+    /** Cobweb, powder snow and berry bushes slow the gravity axis hardest; that axis is horizontal here. */
+    @ModifyVariable(method="makeStuckInBlock",at=@At("HEAD"),argsOnly=true)
+    private Vec3 hunterwildcard$stuckInFrame(Vec3 multiplier) {
+        Entity self=(Entity)(Object)this;
+        if(!TiltFrame.active(self))return multiplier;
+        Vec3 w=TiltFrame.world(TiltFrame.direction(self),multiplier);
+        return new Vec3(Math.abs(w.x),Math.abs(w.y),Math.abs(w.z));
+    }
     @Inject(method="makeBoundingBox(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/AABB;",at=@At("HEAD"),cancellable=true)
     private void hunterwildcard$box(Vec3 pos,CallbackInfoReturnable<AABB> cir) {
         Entity self=(Entity)(Object)this;

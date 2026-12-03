@@ -71,7 +71,7 @@ public class BackroomsRule implements WildcardRule {
                     continue;
                 }
                 ServerLevel world = context.getServer().getLevel(placed.worldKey);
-                if (world != null && world.getBlockState(placed.pos).equals(placed.state)) {
+                if (world != null && world.getBlockState(placed.pos).is(placed.state.getBlock())) {
                     world.removeBlock(placed.pos, false);
                 }
                 iterator.remove();
@@ -99,7 +99,7 @@ public class BackroomsRule implements WildcardRule {
     public void onStop(GameContext context) {
         for (PlacedBlock placed : placedBlocks) {
             ServerLevel world = context.getServer().getLevel(placed.worldKey);
-            if (world != null && world.getBlockState(placed.pos).equals(placed.state)) {
+            if (world != null && world.getBlockState(placed.pos).is(placed.state.getBlock())) {
                 world.removeBlock(placed.pos, false);
             }
         }

@@ -32,7 +32,7 @@ public class BloodRageRule implements WildcardRule {
         if (remainingTicks % CHECK_INTERVAL_TICKS != 0) {
             return;
         }
-        for (ServerPlayer player : context.getParticipants()) {
+        for (ServerPlayer player : context.getActiveParticipants()) {
             boolean low = player.isAlive() && player.getHealth() <= RAGE_HEALTH;
             UUID id = player.getUUID();
             if (low && raging.add(id)) {
@@ -49,10 +49,20 @@ public class BloodRageRule implements WildcardRule {
 
     @Override
     public float modifyDamage(GameContext context, LivingEntity victim, DamageSource source, float amount) {
-        if (source.getEntity() instanceof ServerPlayer attacker && attacker != victim && attacker.isAlive() && attacker.getHealth() <= RAGE_HEALTH) {
+        // Melee hits on an opposing player only: arrows, other mobs and the ender dragon are out of scope.
+        if (source.getEntity() instanceof ServerPlayer attacker && source.getDirectEntity() == attacker
+                && victim instanceof ServerPlayer target && attacker != target && attacker.isAlive()
+                && attacker.getHealth() <= RAGE_HEALTH && isOpponent(context, attacker, target)) {
             return Math.max(amount, LETHAL_DAMAGE);
         }
         return amount;
+    }
+
+    private static boolean isOpponent(GameContext context, ServerPlayer attacker, ServerPlayer target) {
+        var teams = context.getTeamManager();
+        var a = teams.getRole(attacker);
+        var b = teams.getRole(target);
+        return a != null && b != null && a != b;
     }
 
     @Override

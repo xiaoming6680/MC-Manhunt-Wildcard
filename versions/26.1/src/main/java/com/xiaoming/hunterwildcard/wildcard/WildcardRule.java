@@ -38,6 +38,11 @@ public interface WildcardRule {
         return config.rollWildcardDurationTicks(random);
     }
 
+    /** False when the rule cannot run in the current round (it is then left out of the draw). */
+    default boolean canStart(GameContext context) {
+        return true;
+    }
+
     default void onStart(GameContext context) {
     }
 
@@ -65,11 +70,31 @@ public interface WildcardRule {
     default void onBlockPlaced(GameContext context, ServerPlayer player, ServerLevel world, BlockPos pos, BlockState state) {
     }
 
+    /**
+     * Same event with what stood at {@code pos} before. It differs from air when the item merged into an existing
+     * block: a slab onto a slab, a candle onto candles, a snow layer onto snow.
+     */
+    default void onBlockPlaced(GameContext context, ServerPlayer player, ServerLevel world, BlockPos pos, BlockState state, BlockState before) {
+        onBlockPlaced(context, player, world, pos, state);
+    }
+
     /** Fired after a participant broke a block ({@code state} is what stood there). */
     default void onBlockBroken(GameContext context, ServerPlayer player, ServerLevel world, BlockPos pos, BlockState state) {
     }
 
     default void onStop(GameContext context) {
+    }
+
+    /**
+     * Fired while a participant is still in the round but about to leave it (disconnect, /hw leave).
+     * onStop only reaches players who are online and on a team when the card ends, so anything the card
+     * gave this player has to be taken back here or it leaves the round with them.
+     */
+    default void onPlayerLeave(GameContext context, ServerPlayer player) {
+    }
+
+    /** Fired when a participant comes back from the death-wait spectator state into the round. */
+    default void onPlayerRespawn(GameContext context, ServerPlayer player) {
     }
 
     /** Fired after a participant dealt damage to any living entity ({@code damageDealt} is what actually landed). */

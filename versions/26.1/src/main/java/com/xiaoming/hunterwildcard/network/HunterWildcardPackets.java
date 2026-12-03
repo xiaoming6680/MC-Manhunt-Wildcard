@@ -28,7 +28,7 @@ import java.util.UUID;
 
 public class HunterWildcardPackets {
     // Bump this whenever a payload layout changes incompatibly, even within a mod release.
-    public static final int PROTOCOL_VERSION = 3;
+    public static final int PROTOCOL_VERSION = 4;
 
     private static Identifier protocolId(String name) {
         return Identifier.fromNamespaceAndPath(HunterWildcardMod.MOD_ID, "v" + PROTOCOL_VERSION + "/" + name);
@@ -72,8 +72,8 @@ public class HunterWildcardPackets {
             new CustomPacketPayload.Type<>(protocolId("weapon_overheat_status"));
     public static final CustomPacketPayload.Type<WorldTiltPayload> S2C_WORLD_TILT =
             new CustomPacketPayload.Type<>(protocolId("world_tilt"));
-    public static final CustomPacketPayload.Type<KeyScramblePayload> S2C_KEY_SCRAMBLE =
-            new CustomPacketPayload.Type<>(protocolId("key_scramble"));
+    public static final CustomPacketPayload.Type<SupplyDropsPayload> S2C_SUPPLY_DROPS =
+            new CustomPacketPayload.Type<>(protocolId("supply_drops"));
     public static final CustomPacketPayload.Type<BackroomsPhasePayload> S2C_BACKROOMS_PHASE =
             new CustomPacketPayload.Type<>(protocolId("backrooms_phase"));
     public static final CustomPacketPayload.Type<UpdateConfigPayload> C2S_UPDATE_CONFIG =
@@ -102,6 +102,14 @@ public class HunterWildcardPackets {
 
     public static final CustomPacketPayload.Type<RoundDetailsPayload> S2C_ROUND_DETAILS =
             new CustomPacketPayload.Type<>(protocolId("round_details"));
+    public static final CustomPacketPayload.Type<PointsPayload> S2C_POINTS =
+            new CustomPacketPayload.Type<>(protocolId("points"));
+    public static final CustomPacketPayload.Type<ShopBuyPayload> C2S_SHOP_BUY =
+            new CustomPacketPayload.Type<>(protocolId("shop_buy"));
+    public static final CustomPacketPayload.Type<DuelPayload> S2C_DUEL =
+            new CustomPacketPayload.Type<>(protocolId("duel"));
+    public static final CustomPacketPayload.Type<DuelWatchPayload> C2S_DUEL_WATCH =
+            new CustomPacketPayload.Type<>(protocolId("duel_watch"));
 
     private static boolean payloadTypesRegistered;
     private static boolean serverReceiversRegistered;
@@ -119,6 +127,10 @@ public class HunterWildcardPackets {
         }
         payloadTypesRegistered = true;
         PayloadTypeRegistry.clientboundPlay().register(S2C_ROUND_DETAILS, RoundDetailsPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(S2C_POINTS, PointsPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(C2S_SHOP_BUY, ShopBuyPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(S2C_DUEL, DuelPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(C2S_DUEL_WATCH, DuelWatchPayload.CODEC);
 
         PayloadTypeRegistry.serverboundPlay().register(C2S_REQUEST_CONFIG, RequestConfigPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(S2C_SYNC_CONFIG, SyncConfigPayload.CODEC);
@@ -127,13 +139,13 @@ public class HunterWildcardPackets {
         PayloadTypeRegistry.clientboundPlay().register(S2C_CLEAR_CHAT, ClearChatPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(S2C_WILDCARD_DRAW, WildcardDrawPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(S2C_WORLD_TILT, WorldTiltPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(S2C_SUPPLY_DROPS, SupplyDropsPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(S2C_WILDCARD_INTRO, WildcardIntroPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(S2C_HUNTER_KILL_FEEDBACK, HunterKillFeedbackPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(S2C_HUD_FEEDBACK, HudFeedbackPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(S2C_OBJECTIVE_STATUS, ObjectiveStatusPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(S2C_OBJECTIVE_NOTICE, ObjectiveNoticePayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(S2C_WEAPON_OVERHEAT_STATUS, WeaponOverheatStatusPayload.CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(S2C_KEY_SCRAMBLE, KeyScramblePayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(S2C_BACKROOMS_PHASE, BackroomsPhasePayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(C2S_UPDATE_CONFIG, UpdateConfigPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(C2S_RELOAD_CONFIG, ReloadConfigPayload.CODEC);
@@ -171,6 +183,30 @@ public class HunterWildcardPackets {
         ServerPlayNetworking.registerGlobalReceiver(C2S_GAME_ACTION, (payload, context) -> handleGameAction(context.player(), payload.action()));
         ServerPlayNetworking.registerGlobalReceiver(C2S_COMPASS_SELECT, (payload, context) ->
                 GameManager.getInstance().selectCompassTarget(context.player(), payload.nearest() ? null : payload.targetId()));
+        ServerPlayNetworking.registerGlobalReceiver(C2S_DUEL_WATCH, (payload, context) ->
+                com.xiaoming.hunterwildcard.duel.DuelRule.toggleWatch(context.player()));
+        ServerPlayNetworking.registerGlobalReceiver(C2S_SHOP_BUY, (payload, context) -> {
+            var purchase = GameManager.getInstance().buy(context.player(), payload.offerId());
+            if (ServerPlayNetworking.canSend(context.player(), S2C_OPERATION_RESULT)) {
+                ServerPlayNetworking.send(context.player(), new OperationResultPayload(purchase.success(), purchase.message(), 0L));
+            }
+        });
+    }
+
+    /** Duel state for every client's HUD. */
+    public static void sendDuel(MinecraftServer server, DuelPayload payload) {
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (ServerPlayNetworking.canSend(player, S2C_DUEL)) {
+                ServerPlayNetworking.send(player, payload);
+            }
+        }
+    }
+
+    /** Points of the player this round, the last change and its reason (a spec), and purchases per shop offer. */
+    public static void sendPoints(ServerPlayer player, int points, int delta, String reason, Map<String, Integer> bought) {
+        if (ServerPlayNetworking.canSend(player, S2C_POINTS)) {
+            ServerPlayNetworking.send(player, new PointsPayload(points, delta, reason, bought));
+        }
     }
 
     public static void sendSync(ServerPlayer player) {
@@ -391,12 +427,6 @@ public class HunterWildcardPackets {
         }
     }
 
-    public static void sendKeyScramble(ServerPlayer player, KeyScrambleAction action) {
-        if (ServerPlayNetworking.canSend(player, S2C_KEY_SCRAMBLE)) {
-            ServerPlayNetworking.send(player, new KeyScramblePayload(action));
-        }
-    }
-
     private static SyncConfigPayload createSyncPayload(ServerPlayer player) {
         GameManager manager = GameManager.getInstance();
         String activeWildcard = manager.getWildcardManager().getActiveRuleName();
@@ -420,7 +450,8 @@ public class HunterWildcardPackets {
                 ticksToSeconds(manager.getTicksUntilNextWildcard()),
                 canManage,
                 canManage && manager.isDebugMenuEnabled(player),
-                ConfigSnapshot.from(manager.getConfig())
+                ConfigSnapshot.from(manager.getConfig()),
+                ticksToSeconds(manager.getRoundElapsedTicks())
         );
     }
 
@@ -646,12 +677,6 @@ public class HunterWildcardPackets {
         ROLL_WILDCARD
     }
 
-    public enum KeyScrambleAction {
-        RESTORE,
-        ENABLE,
-        SHUFFLE
-    }
-
     public enum BackroomsPhase {
         FALL,
         ENTER,
@@ -728,7 +753,11 @@ public class HunterWildcardPackets {
             int hunterRunnerKillTarget,
             boolean blazeRodChanceEnabled,
             int blazeRodChancePercent,
-            Map<String, Boolean> enabledWildcards
+            Map<String, Boolean> enabledWildcards,
+            String wildcardPace,
+            String reachMode,
+            int reachDistance,
+            boolean shopEnabled
     ) {
         private static ConfigSnapshot fromBuf(RegistryFriendlyByteBuf buf) {
             return new ConfigSnapshot(
@@ -800,7 +829,11 @@ public class HunterWildcardPackets {
                     buf.readInt(),
                     buf.readBoolean(),
                     buf.readInt(),
-                    readWildcardToggles(buf)
+                    readWildcardToggles(buf),
+                    buf.readUtf(16),
+                    buf.readUtf(16),
+                    buf.readInt(),
+                    buf.readBoolean()
             );
         }
 
@@ -874,6 +907,10 @@ public class HunterWildcardPackets {
             buf.writeBoolean(blazeRodChanceEnabled);
             buf.writeInt(blazeRodChancePercent);
             writeWildcardToggles(buf, enabledWildcards);
+            buf.writeUtf(wildcardPace, 16);
+            buf.writeUtf(reachMode, 16);
+            buf.writeInt(reachDistance);
+            buf.writeBoolean(shopEnabled);
         }
 
         public static ConfigSnapshot from(ModConfig config) {
@@ -946,7 +983,11 @@ public class HunterWildcardPackets {
                     config.hunterRunnerKillTarget,
                     config.blazeRodChanceEnabled,
                     config.blazeRodChancePercent,
-                    new LinkedHashMap<>(config.enabledWildcards)
+                    new LinkedHashMap<>(config.enabledWildcards),
+                    config.wildcardPace,
+                    config.reachMode,
+                    config.reachDistance,
+                    config.shopEnabled
             );
         }
 
@@ -1021,6 +1062,10 @@ public class HunterWildcardPackets {
             config.blazeRodChanceEnabled = blazeRodChanceEnabled;
             config.blazeRodChancePercent = blazeRodChancePercent;
             config.enabledWildcards = new LinkedHashMap<>(enabledWildcards);
+            config.wildcardPace = wildcardPace;
+            config.reachMode = reachMode;
+            config.reachDistance = reachDistance;
+            config.shopEnabled = shopEnabled;
             config.validate();
             return config;
         }
@@ -1074,7 +1119,8 @@ public class HunterWildcardPackets {
             int nextWildcardSeconds,
             boolean canManage,
             boolean debugPageEnabled,
-            ConfigSnapshot config
+            ConfigSnapshot config,
+            int roundSeconds
     ) implements CustomPacketPayload {
         public static final StreamCodec<RegistryFriendlyByteBuf, SyncConfigPayload> CODEC =
                 StreamCodec.ofMember(SyncConfigPayload::write, SyncConfigPayload::read);
@@ -1093,6 +1139,7 @@ public class HunterWildcardPackets {
             buf.writeBoolean(canManage);
             buf.writeBoolean(debugPageEnabled);
             config.write(buf);
+            buf.writeVarInt(Math.max(0, roundSeconds));
         }
 
         private static SyncConfigPayload read(RegistryFriendlyByteBuf buf) {
@@ -1109,7 +1156,8 @@ public class HunterWildcardPackets {
                     buf.readInt(),
                     buf.readBoolean(),
                     buf.readBoolean(),
-                    ConfigSnapshot.fromBuf(buf)
+                    ConfigSnapshot.fromBuf(buf),
+                    buf.readVarInt()
             );
         }
 
@@ -1358,24 +1406,6 @@ public class HunterWildcardPackets {
         }
     }
 
-    public record KeyScramblePayload(KeyScrambleAction action) implements CustomPacketPayload {
-        public static final StreamCodec<RegistryFriendlyByteBuf, KeyScramblePayload> CODEC =
-                StreamCodec.ofMember(KeyScramblePayload::write, KeyScramblePayload::read);
-
-        private void write(RegistryFriendlyByteBuf buf) {
-            buf.writeEnum(action);
-        }
-
-        private static KeyScramblePayload read(RegistryFriendlyByteBuf buf) {
-            return new KeyScramblePayload(buf.readEnum(KeyScrambleAction.class));
-        }
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-            return S2C_KEY_SCRAMBLE;
-        }
-    }
-
     public record UpdateConfigPayload(ConfigSnapshot config, ConfigSnapshot base, long requestId) implements CustomPacketPayload {
         public static final StreamCodec<RegistryFriendlyByteBuf, UpdateConfigPayload> CODEC =
                 StreamCodec.ofMember(UpdateConfigPayload::write, UpdateConfigPayload::read);
@@ -1446,6 +1476,76 @@ public class HunterWildcardPackets {
         @Override
         public Type<? extends CustomPacketPayload> type() {
             return C2S_TEST_WILDCARD;
+        }
+    }
+
+    /** Supply drops in one dimension (announced, falling or landed and unopened); an empty list clears them. */
+    public static void sendSupplyDrops(ServerPlayer player, String dimension, java.util.List<SupplyDrop> drops) {
+        if (ServerPlayNetworking.canSend(player, S2C_SUPPLY_DROPS)) {
+            ServerPlayNetworking.send(player, new SupplyDropsPayload(dimension, java.util.List.copyOf(drops)));
+        }
+    }
+
+    /**
+     * One supply drop as the HUD and the beam renderer see it.
+     *
+     * @param phase      0 announced, 1 falling, 2 landed and unopened
+     * @param etaSeconds seconds until the chest is released (announced only)
+     * @param highlights the high-value items already rolled for this chest, at most four
+     */
+    public record SupplyDrop(net.minecraft.core.BlockPos pos, int phase, int etaSeconds, java.util.List<net.minecraft.world.item.ItemStack> highlights) {
+    }
+
+    public record SupplyDropsPayload(String dimension, java.util.List<SupplyDrop> drops) implements CustomPacketPayload {
+        private static final int MAX_DROPS = 16;
+        private static final int MAX_HIGHLIGHTS = 4;
+        public static final StreamCodec<RegistryFriendlyByteBuf, SupplyDropsPayload> CODEC =
+                StreamCodec.ofMember(SupplyDropsPayload::write, SupplyDropsPayload::read);
+
+        private void write(RegistryFriendlyByteBuf buf) {
+            buf.writeUtf(dimension, 256);
+            int count = Math.min(MAX_DROPS, drops.size());
+            buf.writeVarInt(count);
+            for (int i = 0; i < count; i++) {
+                SupplyDrop drop = drops.get(i);
+                buf.writeBlockPos(drop.pos());
+                buf.writeVarInt(drop.phase());
+                buf.writeVarInt(Math.max(0, drop.etaSeconds()));
+                int shown = Math.min(MAX_HIGHLIGHTS, drop.highlights().size());
+                buf.writeVarInt(shown);
+                for (int j = 0; j < shown; j++) {
+                    net.minecraft.world.item.ItemStack.STREAM_CODEC.encode(buf, drop.highlights().get(j));
+                }
+            }
+        }
+
+        private static SupplyDropsPayload read(RegistryFriendlyByteBuf buf) {
+            String dimension = buf.readUtf(256);
+            int count = buf.readVarInt();
+            if (count < 0 || count > MAX_DROPS) {
+                throw new IllegalArgumentException("Too many supply drops: " + count);
+            }
+            java.util.List<SupplyDrop> drops = new java.util.ArrayList<>(count);
+            for (int i = 0; i < count; i++) {
+                net.minecraft.core.BlockPos pos = buf.readBlockPos();
+                int phase = buf.readVarInt();
+                int eta = buf.readVarInt();
+                int shown = buf.readVarInt();
+                if (shown < 0 || shown > MAX_HIGHLIGHTS) {
+                    throw new IllegalArgumentException("Too many highlighted items: " + shown);
+                }
+                java.util.List<net.minecraft.world.item.ItemStack> items = new java.util.ArrayList<>(shown);
+                for (int j = 0; j < shown; j++) {
+                    items.add(net.minecraft.world.item.ItemStack.STREAM_CODEC.decode(buf));
+                }
+                drops.add(new SupplyDrop(pos, phase, eta, items));
+            }
+            return new SupplyDropsPayload(dimension, drops);
+        }
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return S2C_SUPPLY_DROPS;
         }
     }
 
@@ -1523,17 +1623,30 @@ public class HunterWildcardPackets {
     }
 
     /** One runner in the hunter's compass menu. distance is -1 when in another dimension. */
-    public record CompassTargetEntry(UUID playerId, String nameSpec, int distance, boolean sameDimension, boolean selected) {
+    /**
+     * A runner in the compass menu. {@code dx}/{@code dz} are the block offsets from the hunter (0 in another
+     * dimension) so the radar can place the runner; {@code dimension} is the runner's dimension id.
+     */
+    public record CompassTargetEntry(UUID playerId, String nameSpec, int distance, boolean sameDimension, boolean selected,
+                                     int dx, int dz, String dimension) {
+        public CompassTargetEntry(UUID playerId, String nameSpec, int distance, boolean sameDimension, boolean selected) {
+            this(playerId, nameSpec, distance, sameDimension, selected, 0, 0, "minecraft:overworld");
+        }
+
         private void write(RegistryFriendlyByteBuf buf) {
             buf.writeUUID(playerId);
             buf.writeUtf(nameSpec);
             buf.writeInt(distance);
             buf.writeBoolean(sameDimension);
             buf.writeBoolean(selected);
+            buf.writeInt(dx);
+            buf.writeInt(dz);
+            buf.writeUtf(dimension, 128);
         }
 
         private static CompassTargetEntry read(RegistryFriendlyByteBuf buf) {
-            return new CompassTargetEntry(buf.readUUID(), buf.readUtf(128), buf.readInt(), buf.readBoolean(), buf.readBoolean());
+            return new CompassTargetEntry(buf.readUUID(), buf.readUtf(128), buf.readInt(), buf.readBoolean(), buf.readBoolean(),
+                    buf.readInt(), buf.readInt(), buf.readUtf(128));
         }
     }
 
@@ -1565,6 +1678,101 @@ public class HunterWildcardPackets {
     }
 
     /** nearest=true asks for automatic nearest-runner tracking; otherwise targetId names the runner. */
+    public record PointsPayload(int points, int delta, String reason, Map<String, Integer> bought) implements CustomPacketPayload {
+        public static final StreamCodec<RegistryFriendlyByteBuf, PointsPayload> CODEC =
+                StreamCodec.ofMember(PointsPayload::write, PointsPayload::read);
+
+        private void write(RegistryFriendlyByteBuf buf) {
+            buf.writeVarInt(points);
+            buf.writeVarInt(delta);
+            buf.writeUtf(reason, 1024);
+            buf.writeVarInt(bought.size());
+            bought.forEach((id, n) -> {
+                buf.writeUtf(id, 64);
+                buf.writeVarInt(n);
+            });
+        }
+
+        private static PointsPayload read(RegistryFriendlyByteBuf buf) {
+            int points = buf.readVarInt();
+            int delta = buf.readVarInt();
+            String reason = buf.readUtf(1024);
+            int n = buf.readVarInt();
+            if (n < 0 || n > 64) {
+                throw new IllegalArgumentException("Invalid purchase count");
+            }
+            Map<String, Integer> bought = new LinkedHashMap<>();
+            for (int i = 0; i < n; i++) {
+                bought.put(buf.readUtf(64), buf.readVarInt());
+            }
+            return new PointsPayload(points, delta, reason, Map.copyOf(bought));
+        }
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return S2C_POINTS;
+        }
+    }
+
+    /**
+     * Duel state: phase (0 none, 1 countdown, 2 fight, 3 decided), the fighters' names as specs, ticks left in the
+     * current phase, the length of the fight, the winner's name spec (empty on a draw) and the fighters' ids.
+     */
+    public record DuelPayload(int phase, String hunter, String runner, int remainingTicks, int fightTicks, String winner,
+                              UUID hunterId, UUID runnerId) implements CustomPacketPayload {
+        public static final StreamCodec<RegistryFriendlyByteBuf, DuelPayload> CODEC =
+                StreamCodec.ofMember(DuelPayload::write, DuelPayload::read);
+
+        private void write(RegistryFriendlyByteBuf buf) {
+            buf.writeVarInt(phase);
+            buf.writeUtf(hunter, 256);
+            buf.writeUtf(runner, 256);
+            buf.writeVarInt(remainingTicks);
+            buf.writeVarInt(fightTicks);
+            buf.writeUtf(winner, 256);
+            buf.writeUUID(hunterId);
+            buf.writeUUID(runnerId);
+        }
+
+        private static DuelPayload read(RegistryFriendlyByteBuf buf) {
+            return new DuelPayload(buf.readVarInt(), buf.readUtf(256), buf.readUtf(256), buf.readVarInt(), buf.readVarInt(),
+                    buf.readUtf(256), buf.readUUID(), buf.readUUID());
+        }
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return S2C_DUEL;
+        }
+    }
+
+    public record DuelWatchPayload() implements CustomPacketPayload {
+        public static final StreamCodec<RegistryFriendlyByteBuf, DuelWatchPayload> CODEC =
+                StreamCodec.unit(new DuelWatchPayload());
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return C2S_DUEL_WATCH;
+        }
+    }
+
+    public record ShopBuyPayload(String offerId) implements CustomPacketPayload {
+        public static final StreamCodec<RegistryFriendlyByteBuf, ShopBuyPayload> CODEC =
+                StreamCodec.ofMember(ShopBuyPayload::write, ShopBuyPayload::read);
+
+        private void write(RegistryFriendlyByteBuf buf) {
+            buf.writeUtf(offerId, 64);
+        }
+
+        private static ShopBuyPayload read(RegistryFriendlyByteBuf buf) {
+            return new ShopBuyPayload(buf.readUtf(64));
+        }
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return C2S_SHOP_BUY;
+        }
+    }
+
     public record CompassSelectPayload(boolean nearest, UUID targetId) implements CustomPacketPayload {
         public static final StreamCodec<RegistryFriendlyByteBuf, CompassSelectPayload> CODEC =
                 StreamCodec.ofMember(CompassSelectPayload::write, CompassSelectPayload::read);
@@ -1609,26 +1817,62 @@ public class HunterWildcardPackets {
             return C2S_GAME_ACTION;
         }
     }
-    public record MemberEntry(String name, String role, String state, int lives, int respawnSeconds) {}
+    /** A roster row; kills, deaths and points are this round's counts (0 while hidden). */
+    public record MemberEntry(String name, String role, String state, int lives, int respawnSeconds, int kills, int deaths, int points) {
+        public MemberEntry(String name, String role, String state, int lives, int respawnSeconds) {
+            this(name, role, state, lives, respawnSeconds, 0, 0, 0);
+        }
+    }
+
+    /**
+     * One line of the round report: seconds since the round started, a kind ("wildcard", "kill", "out", "end"), the
+     * side it concerns ("hunter", "runner" or empty) and the text as a translation spec.
+     */
+    public record RoundEvent(int second, String kind, String team, String spec) {}
+
     public record RoundDetailsPayload(List<MemberEntry> members, String winner, String reason, List<MemberEntry> resultMembers,
-            String objective, String hunterObjective, String ownState, int ownLives) implements CustomPacketPayload {
+            String objective, String hunterObjective, String ownState, int ownLives, List<RoundEvent> events) implements CustomPacketPayload {
+        public RoundDetailsPayload(List<MemberEntry> members, String winner, String reason, List<MemberEntry> resultMembers,
+                String objective, String hunterObjective, String ownState, int ownLives) {
+            this(members, winner, reason, resultMembers, objective, hunterObjective, ownState, ownLives, List.of());
+        }
         public static final StreamCodec<RegistryFriendlyByteBuf, RoundDetailsPayload> CODEC = StreamCodec.ofMember(RoundDetailsPayload::write, RoundDetailsPayload::read);
         private static void members(RegistryFriendlyByteBuf b, List<MemberEntry> entries) {
             b.writeVarInt(entries.size());
-            for (MemberEntry e : entries) { b.writeUtf(e.name()); b.writeUtf(e.role()); b.writeUtf(e.state()); b.writeInt(e.lives()); b.writeInt(e.respawnSeconds()); }
+            for (MemberEntry e : entries) {
+                b.writeUtf(e.name()); b.writeUtf(e.role()); b.writeUtf(e.state()); b.writeInt(e.lives()); b.writeInt(e.respawnSeconds());
+                b.writeVarInt(e.kills()); b.writeVarInt(e.deaths()); b.writeVarInt(e.points());
+            }
         }
         private static List<MemberEntry> members(RegistryFriendlyByteBuf b) {
             int n = b.readVarInt(); if (n < 0 || n > 1024) throw new IllegalArgumentException("Invalid roster size");
             List<MemberEntry> result = new ArrayList<>();
-            for (int i=0; i<n; i++) result.add(new MemberEntry(b.readUtf(256), b.readUtf(64), b.readUtf(64), b.readInt(), b.readInt()));
+            for (int i=0; i<n; i++) result.add(new MemberEntry(b.readUtf(256), b.readUtf(64), b.readUtf(64), b.readInt(), b.readInt(),
+                    b.readVarInt(), b.readVarInt(), b.readVarInt()));
             return List.copyOf(result);
         }
         private void write(RegistryFriendlyByteBuf b) {
             members(b, members); b.writeUtf(winner); b.writeUtf(reason); members(b, resultMembers);
             b.writeUtf(objective); b.writeUtf(hunterObjective); b.writeUtf(ownState); b.writeInt(ownLives);
+            b.writeVarInt(Math.min(events.size(), 256));
+            for (RoundEvent e : events.subList(Math.max(0, events.size() - 256), events.size())) {
+                b.writeVarInt(Math.max(0, e.second())); b.writeUtf(e.kind(), 16); b.writeUtf(e.team(), 16); b.writeUtf(e.spec(), 1024);
+            }
         }
         private static RoundDetailsPayload read(RegistryFriendlyByteBuf b) {
-            return new RoundDetailsPayload(members(b), b.readUtf(64), b.readUtf(4096), members(b), b.readUtf(4096), b.readUtf(4096), b.readUtf(64), b.readInt());
+            List<MemberEntry> members = members(b);
+            String winner = b.readUtf(64);
+            String reason = b.readUtf(4096);
+            List<MemberEntry> resultMembers = members(b);
+            String objective = b.readUtf(4096);
+            String hunterObjective = b.readUtf(4096);
+            String ownState = b.readUtf(64);
+            int ownLives = b.readInt();
+            int n = b.readVarInt();
+            if (n < 0 || n > 256) throw new IllegalArgumentException("Invalid round event count");
+            List<RoundEvent> events = new ArrayList<>();
+            for (int i = 0; i < n; i++) events.add(new RoundEvent(b.readVarInt(), b.readUtf(16), b.readUtf(16), b.readUtf(1024)));
+            return new RoundDetailsPayload(members, winner, reason, resultMembers, objective, hunterObjective, ownState, ownLives, List.copyOf(events));
         }
         @Override public Type<? extends CustomPacketPayload> type() { return S2C_ROUND_DETAILS; }
     }

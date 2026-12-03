@@ -13,12 +13,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(LivingEntity.class)
 public abstract class TiltTravelMixin {
+    /** Blocks per tick along gravity; vanilla's terminal speed (3.92) would cross a plain in two seconds. */
+    @Unique private static final double MAX_SIDEWAYS_FALL = 1.0;
+    @Shadow protected boolean jumping;
     @Shadow protected abstract float getJumpPower();
     @Shadow protected abstract float getWaterSlowDown();
     @Inject(method="travelInAir",at=@At("HEAD"),cancellable=true)
     private void hunterwildcard$travel(Vec3 input,CallbackInfo ci) {
         LivingEntity self=(LivingEntity)(Object)this;
         if(!TiltFrame.active(self))return;
+        // Creative/spectator flight and riding keep vanilla movement: the copied air physics has no flight
+        // branch and pulled flyers sideways through walls.
+        if(self.isPassenger()||self instanceof net.minecraft.world.entity.player.Player p&&p.getAbilities().flying)return;
         ci.cancel();
         Direction d=TiltFrame.direction(self);
         float slipperiness=self.onGround()?self.level().getBlockState(TiltFrame.support(self)).getBlock().getFriction():1;
@@ -35,15 +41,27 @@ public abstract class TiltTravelMixin {
         }
         self.move(MoverType.SELF,self.getDeltaMovement());
         Vec3 velocity=TiltFrame.local(d,self.getDeltaMovement());
-        double vertical=self.onClimbable()&&self.horizontalCollision?.2:velocity.y;
+        double vertical=self.onClimbable()&&(self.horizontalCollision||jumping)?.2:velocity.y;
         var levitation=self.getEffect(MobEffects.LEVITATION);
         if(levitation!=null)vertical+=(.05*(levitation.getAmplifier()+1)-vertical)*.2;
+        else if(self.level().isClientSide()&&!self.level().hasChunkAt(net.minecraft.core.BlockPos.containing(self.position().add(TiltFrame.down(self)))))
+            vertical=0;   // as vanilla: no falling into chunks the client has not received
         else if(!self.isNoGravity()) {
             double gravity=self.getAttributeValue(Attributes.GRAVITY);
             if(self.hasEffect(MobEffects.SLOW_FALLING)&&vertical<=0){gravity=Math.min(gravity,.01);self.resetFallDistance();}
-            vertical-=gravity;
+            vertical=Math.max(vertical-gravity,-MAX_SIDEWAYS_FALL);
         }
         self.setDeltaMovement(TiltFrame.world(d,new Vec3(velocity.x*friction,vertical*.98,velocity.z*friction)));
+    }
+    /** Vanilla drops items at (x, eyeY - 0.3, z); for a sideways body that is the feet against the ground. */
+    @Inject(method="createItemStackToDrop",at=@At("RETURN"))
+    private void hunterwildcard$dropFromEyes(net.minecraft.world.item.ItemStack stack,boolean randomly,boolean thrownFromHand,
+            org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<net.minecraft.world.entity.item.ItemEntity> cir) {
+        LivingEntity self=(LivingEntity)(Object)this;
+        var item=cir.getReturnValue();
+        if(item==null||!TiltFrame.active(self))return;
+        double below=Math.clamp(self.getEyeY()-item.getY(),0,0.5);
+        item.setPos(self.getEyePosition().add(TiltFrame.down(self).scale(below)));
     }
     @Inject(method="jumpFromGround",at=@At("HEAD"),cancellable=true)
     private void hunterwildcard$jump(CallbackInfo ci) {

@@ -1,0 +1,350 @@
+package com.xiaoming.hunterwildcard.client.hud;
+
+import com.xiaoming.hunterwildcard.client.console.Sfx;
+import com.xiaoming.hunterwildcard.client.console.Ui;
+import com.xiaoming.hunterwildcard.client.key.HunterWildcardKeyBindings;
+import com.xiaoming.hunterwildcard.client.render.SupplyDropsClient;
+import com.xiaoming.hunterwildcard.game.GameState;
+import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.ConfigSnapshot;
+import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.SupplyDrop;
+import com.xiaoming.hunterwildcard.util.HunterWildcardText;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.LodestoneTracker;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Top centre of the HUD.
+ *
+ * <ul>
+ * <li>Compass rail (preparation and running only): a dark plate {@link HudLayout#railW} wide with a tick every 15°
+ * and the four cardinal points turning with the view. A hunter sees the target of the tracking compass as a blue
+ * diamond with its distance (same dimension only); everyone sees supply drops as lime diamonds, but a hunter sees a
+ * drop's distance only while it is near the centre so the numbers do not pile up. Targets off the rail become a
+ * chevron at its edge. Motion: the plate opens and closes in three width steps two frames apart; a marker appears
+ * with one inverted frame; a lime tick under the centre marks the heading once the rail is fully open.</li>
+ * <li>Chips under the rail, one line each: waiting for the round, preparation clock, the hunter's tracking target,
+ * spectating, the next wildcard within 30 seconds. A new chip drops in from 4 px in two one-frame steps, its first
+ * frame inverted.</li>
+ * <li>Supply-drop alert in the centre slot: a striped banner with direction, distance and time to release. It slides
+ * down fast-then-slow with one lime band frame and a four-frame lime outline, holds, and leaves by narrowing in
+ * three one-frame steps; the drop then takes its place on the rail.</li>
+ * </ul>
+ */
+final class TopRail {
+    private static final long ALERT_MS = 2300L;
+    private static final long ALERT_OUT_MS = 2200L;
+    private static final int ALERT_H = 34;
+    private static final String COMPASS_TAG = "hunterwildcard_compass";
+    private static final String TARGETING_KEY = HunterWildcardText.key("item.tracking_compass.targeting");
+    private static final Map<String, Long> CHIP_SEEN = new HashMap<>();
+    private static final Set<String> DRAWN = new HashSet<>();
+    private static final Set<BlockPos> KNOWN_DROPS = new HashSet<>();
+    private static boolean shown;
+    private static long shownAt = -100_000L;
+    private static SupplyDrop alert;
+    private static long alertAt = -100_000L;
+
+    private record Part(String text, int color) {
+    }
+
+    /** The tracking compass: the target's name as the compass names it, and its last lodestone position. */
+    private record Track(String name, GlobalPos target) {
+    }
+
+    private TopRail() {
+    }
+
+    static void reset() {
+        shown = false;
+        shownAt = -100_000L;
+        CHIP_SEEN.clear();
+        roundLeft();
+    }
+
+    /** The round stopped running: drops of this round are forgotten. */
+    static void roundLeft() {
+        KNOWN_DROPS.clear();
+        alert = null;
+    }
+
+    static void render(HudFrame f) {
+        Track track = f.running() && "hunter".equals(f.team) ? track() : null;
+        boolean rail = drawRail(f, track);
+        DRAWN.clear();
+        int cy = chips(f, track, HudLayout.RAIL_Y + HudLayout.RAIL_H + 5);
+        CHIP_SEEN.keySet().retainAll(DRAWN);
+        f.slotY = Math.max(HudLayout.SLOT_MIN, cy + 6);
+        f.topBottom = rail || !DRAWN.isEmpty() ? cy : 0;
+    }
+
+    /** New supply drops of the running round raise the alert once. */
+    static void pollDrops(HudFrame f) {
+        if (!f.running()) {
+            return;
+        }
+        for (SupplyDrop drop : SupplyDropsClient.visibleDrops()) {
+            if (KNOWN_DROPS.add(drop.pos()) && drop.phase() == 0) {
+                alert = drop;
+                alertAt = f.now;
+                Sfx.play(Sfx.ALERT);
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- rail
+
+    /** Draws the rail; true while any of it is visible. */
+    private static boolean drawRail(HudFrame f, Track track) {
+        boolean want = f.inGame();
+        if (want != shown) {
+            shown = want;
+            shownAt = f.now;
+        }
+        long dt = f.now - shownAt;
+        float open = shown ? Ui.steps(dt, 2, 0.25F, 0.6F, 1.0F) : Ui.steps(dt, 2, 0.6F, 0.25F, 0.0F);
+        if (open <= 0) {
+            return false;
+        }
+        GuiGraphicsExtractor g = f.g;
+        int full = HudLayout.railW(f.gw);
+        int rw = Math.max(6, Math.round(full * open));
+        int rx = Math.round((f.gw - rw) / 2.0F);
+        int ry = HudLayout.RAIL_Y;
+        int rh = HudLayout.RAIL_H;
+        int cx = f.gw / 2;
+        float ppd = full / 160.0F;
+        Ui.plate(g, rx, ry, rw, rh, Ui.alpha(Ui.INK, 0.74F), 3);
+        g.enableScissor(rx + 2, ry, rx + rw - 2, ry + rh);
+        for (int d = 0; d < 360; d += 15) {
+            float rel = HudLayout.wrap180(d - f.yaw);
+            int x = Math.round(cx + rel * ppd);
+            if (d % 90 == 0) {
+                Ui.textCentered(g, f.font, HudLayout.dirName(d), x, ry + 2, Math.abs(rel) < 12 ? Ui.PAPER : Ui.MUTED, false);
+            } else {
+                Ui.fill(g, x, ry + (d % 45 == 0 ? 4 : 7), x + 1, ry + rh - 2, Ui.alpha(Ui.PAPER, d % 45 == 0 ? 0.55F : 0.28F));
+            }
+        }
+        dropMarkers(f, track != null, rx, rw, cx, ppd);
+        if (track != null && track.target() != null && track.target().dimension().equals(f.dimension)) {
+            BlockPos p = track.target().pos();
+            marker(f, HudLayout.bearing(f.eye, p.getX() + 0.5, p.getZ() + 0.5), Integer.toString(distance(f, p)), Ui.RUN,
+                    rx, rw, cx, ppd, f.now - shownAt);
+        }
+        g.disableScissor();
+        if (open >= 1) {
+            Ui.fill(g, cx, ry + rh, cx + 1, ry + rh + 3, Ui.LIME);
+        }
+        return true;
+    }
+
+    /** Drops on the rail; the one being announced joins it when its alert ends, with one inverted frame. */
+    private static void dropMarkers(HudFrame f, boolean hunterTrack, int rx, int rw, int cx, float ppd) {
+        long alertEnd = alertAt + ALERT_MS;
+        for (SupplyDrop drop : SupplyDropsClient.visibleDrops()) {
+            boolean announced = alert != null && alert.pos().equals(drop.pos());
+            if (announced && f.now < alertEnd) {
+                continue;
+            }
+            BlockPos p = drop.pos();
+            double bearing = HudLayout.bearing(f.eye, p.getX() + 0.5, p.getZ() + 0.5);
+            boolean near = Math.abs(HudLayout.wrap180(bearing - f.yaw)) < 20;
+            String label = !hunterTrack || near ? Integer.toString(distance(f, p)) : "";
+            marker(f, bearing, label, Ui.LIME, rx, rw, cx, ppd, announced ? f.now - alertEnd : -1L);
+        }
+    }
+
+    private static void marker(HudFrame f, double bearing, String label, int color, int rx, int rw, int cx, float ppd, long markedAgo) {
+        GuiGraphicsExtractor g = f.g;
+        int ry = HudLayout.RAIL_Y;
+        float rel = HudLayout.wrap180(bearing - f.yaw);
+        int mc = Ui.first(markedAgo) ? Ui.PAPER : color;
+        boolean onRail = Math.abs(rel) <= 76;
+        boolean right = rel > 0;
+        if (label.isEmpty()) {
+            if (onRail) {
+                Ui.diamond(g, Math.round(cx + rel * ppd), ry + 6, 2, mc);
+            } else {
+                Ui.chevron(g, right ? rx + rw - 9 : rx + 4, ry + 4, right ? 1 : -1, mc, 5);
+            }
+            return;
+        }
+        int lw = f.font.width(label);
+        int tx;
+        if (onRail) {
+            int x = Math.round(cx + rel * ppd);
+            Ui.diamond(g, x, ry + 6, 3, mc);
+            tx = x + 6 + lw < rx + rw - 3 ? x + 6 : x - 6 - lw;
+        } else {
+            int ex = right ? rx + rw - 9 : rx + 4;
+            Ui.chevron(g, ex, ry + 4, right ? 1 : -1, mc, 5);
+            tx = right ? ex - 4 - lw : ex + 7;
+        }
+        Ui.fill(g, tx - 1, ry + 1, tx + lw + 1, ry + 11, Ui.alpha(Ui.INK, 0.8F));
+        Ui.text(g, f.font, label, tx, ry + 2, Ui.PAPER, false);
+    }
+
+    private static int distance(HudFrame f, BlockPos pos) {
+        return (int) Math.round(f.eye.distanceTo(Vec3.atCenterOf(pos)));
+    }
+
+    /** The tracking compass in the inventory, recognised by the mod's tag; null when the player carries none. */
+    private static Track track() {
+        Inventory inventory = Minecraft.getInstance().player.getInventory();
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            ItemStack stack = inventory.getItem(i);
+            if (stack.getItem() != Items.COMPASS) {
+                continue;
+            }
+            CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+            if (data == null || !data.copyTag().getBooleanOr(COMPASS_TAG, false)) {
+                continue;
+            }
+            LodestoneTracker tracker = stack.get(DataComponents.LODESTONE_TRACKER);
+            return new Track(targetName(stack.get(DataComponents.ITEM_NAME)),
+                    tracker == null ? null : tracker.target().orElse(null));
+        }
+        return null;
+    }
+
+    /** The runner named in the compass title ("tracking compass: target, distance"); null when it names none. */
+    private static String targetName(Component name) {
+        if (name == null) {
+            return null;
+        }
+        if (name.getContents() instanceof TranslatableContents t && t.getKey().startsWith(TARGETING_KEY) && t.getArgs().length > 0) {
+            Object arg = t.getArgs()[0];
+            return arg instanceof Component c ? c.getString() : String.valueOf(arg);
+        }
+        for (Component sibling : name.getSiblings()) {
+            String found = targetName(sibling);
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
+    }
+
+    // ---------------------------------------------------------------- chips
+
+    private static int chips(HudFrame f, Track track, int cy) {
+        if (f.sync == null) {
+            return cy;
+        }
+        String menuKey = HunterWildcardKeyBindings.openPanelKeyName();
+        if (f.state == GameState.WAITING) {
+            cy += chip(f, "wait", cy, new Part(HudLayout.tr("console.phase.waiting"), Ui.PAPER),
+                    new Part(HudLayout.tr(f.sync.playerInTeam() ? "hud2.chip.wait_open" : "hud2.chip.wait_join", menuKey), Ui.MUTED));
+        }
+        if (f.state == GameState.PREPARING && !Banners.versusShown()) {
+            cy += chip(f, "prep", cy, new Part(HudLayout.tr("console.phase.preparing"), Ui.MUTED),
+                    new Part(HudLayout.clock(GameHud.PHASE.left(f.now)), Ui.LIME), new Part(prepHint(f), Ui.MUTED));
+        }
+        if (!f.running()) {
+            return cy;
+        }
+        if (DuelHud.watchHint()) {
+            cy += chip(f, "duel", cy, new Part(HudLayout.tr("hud2.chip.duel"), Ui.LIME),
+                    new Part(HudLayout.tr("hud2.chip.duel_watch", HunterWildcardKeyBindings.duelWatchKeyName()), Ui.MUTED));
+        }
+        if (track != null && track.name() != null) {
+            cy += chip(f, "track", cy, new Part(HudLayout.tr("hud2.chip.track"), Ui.MUTED), new Part(track.name(), Ui.RUN));
+        }
+        if ("none".equals(f.team)) {
+            cy += chip(f, "spec", cy, new Part(HudLayout.tr("hud2.chip.spectating"), Ui.PAPER),
+                    new Part(HudLayout.tr("hud2.chip.spec_open", menuKey), Ui.MUTED));
+        }
+        long rem = GameHud.NEXT_CARD.left(f.now);
+        if (paceOn(f.sync.config()) && rem > 5000 && rem <= 30_000 && !WildcardDrawOverlay.revealing(f.now)) {
+            cy += chip(f, "wild", cy, new Part(HudLayout.tr("hud2.chip.next_wildcard"), Ui.MUTED),
+                    new Part(HudLayout.clock(rem), rem <= 10_000 ? Ui.LIME : Ui.PAPER));
+        }
+        return cy;
+    }
+
+    static boolean paceOn(ConfigSnapshot config) {
+        return !"OFF".equalsIgnoreCase(config.wildcardPace());
+    }
+
+    private static String prepHint(HudFrame f) {
+        ConfigSnapshot config = f.sync.config();
+        return "hunter".equals(f.team) && config.hunterPrepareBoundaryEnabled()
+                ? HudLayout.tr("hud2.chip.prep_hunter", config.hunterPrepareBoundaryRadius())
+                : HudLayout.tr("hud2.chip.prep_runner");
+    }
+
+    /** One chip centred under the rail; returns the height it takes. */
+    private static int chip(HudFrame f, String key, int y, Part... parts) {
+        DRAWN.add(key);
+        long dt = f.now - CHIP_SEEN.computeIfAbsent(key, k -> f.now);
+        String[] texts = new String[parts.length];
+        int w = 8 - 5;
+        for (int i = 0; i < parts.length; i++) {
+            texts[i] = parts[i].text();
+            w += f.font.width(texts[i]) + 5;
+        }
+        int last = parts.length - 1;
+        if (w > f.gw - 8) {
+            int room = f.font.width(texts[last]) - (w - (f.gw - 8));
+            w -= f.font.width(texts[last]);
+            texts[last] = Ui.fit(f.font, texts[last], Math.max(0, room));
+            w += f.font.width(texts[last]);
+        }
+        int x = Math.round(f.gw / 2.0F - w / 2.0F);
+        int yy = y - Math.round(Ui.steps(dt, 1, 4.0F, 2.0F, 0.0F));
+        boolean inv = Ui.first(dt);
+        Ui.plate(f.g, x, yy, w, 11, inv ? Ui.PAPER : Ui.alpha(Ui.INK, 0.78F), 2);
+        int cx = x + 4;
+        for (int i = 0; i < parts.length; i++) {
+            Ui.text(f.g, f.font, texts[i], cx, yy + 2, inv ? Ui.INK : parts[i].color(), !inv);
+            cx += f.font.width(texts[i]) + 5;
+        }
+        return 13;
+    }
+
+    // ---------------------------------------------------------------- drop alert
+
+    static void renderDropAlert(HudFrame f) {
+        long at = f.now - alertAt;
+        if (alert == null || at < 0 || at > ALERT_MS) {
+            return;
+        }
+        GuiGraphicsExtractor g = f.g;
+        BlockPos p = alert.pos();
+        String title = HudLayout.tr("hud2.drop.title");
+        String sub = HudLayout.tr("hud2.drop.detail", HudLayout.dirName(HudLayout.bearing(f.eye, p.getX() + 0.5, p.getZ() + 0.5)),
+                distance(f, p), Math.max(0, alert.etaSeconds() - (int) (at / 1000L)));
+        int w = Math.max(f.font.width(title) * 2, f.font.width(sub)) + 30;
+        int baseY = f.slotY;
+        int y = Math.round(baseY - 22 * (1 - Ui.remain(at)));
+        if (Ui.first(at)) {
+            Ui.fill(g, 0, baseY - 6, f.gw, baseY + ALERT_H + 6, Ui.alpha(Ui.LIME, 0.2F));
+        }
+        float k = at > ALERT_OUT_MS ? Ui.steps(at - ALERT_OUT_MS, 1, 0.6F, 0.25F, 0.05F) : 1.0F;
+        g.pose().pushMatrix();
+        g.pose().translate(f.gw / 2.0F, y);
+        g.pose().scale(k, 1.0F);
+        g.pose().translate(-w / 2.0F, 0.0F);
+        if (Ui.first(at, 4)) {
+            Ui.frame(g, -3, -3, w, ALERT_H, Ui.LIME);
+        }
+        Ui.plate(g, 0, 0, w, ALERT_H, Ui.alpha(Ui.INK, 0.9F), 4);
+        Ui.stripes(g, 2, 2, 12, ALERT_H - 4, Ui.LIME, Ui.reduce() ? 0 : (int) (f.now / 100L));
+        Ui.big(g, f.font, title, 20, 5, 2, Ui.PAPER, true);
+        Ui.text(g, f.font, sub, 20, 23, Ui.MUTED, false);
+        g.pose().popMatrix();
+    }
+}

@@ -7,6 +7,7 @@ import java.util.Iterator;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
@@ -20,46 +21,58 @@ import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
+/**
+ * Blocks placed during the card crumble after a delay.
+ *
+ * <ul>
+ *   <li>A block counts as still there while the same block type stands at the spot: fences, walls, panes,
+ *       stairs, redstone and leaves change state when their neighbours change and used to be kept forever.</li>
+ *   <li>A placement that merged into an existing block (slab onto slab, candles, snow layers) reverts to what
+ *       stood there before instead of deleting the whole block.</li>
+ *   <li>Timers keep running after the card ends ({@link #tickPending}); blocks placed in the last seconds of the
+ *       card used to stay for good.</li>
+ * </ul>
+ */
 public class BlockDecayRule implements WildcardRule {
-    private final List<DecayEntry> entries = new ArrayList<>();
-    private int ticks;
+    private static final List<DecayEntry> PENDING = new ArrayList<>();
 
     @Override
-    public void onStart(GameContext context) {
-        entries.clear();
-        ticks = 0;
-    }
-
-    @Override
-    public void onTick(GameContext context, int remainingTicks) {
-        ticks++;
-        Iterator<DecayEntry> iterator = entries.iterator();
-        while (iterator.hasNext()) {
-            DecayEntry entry = iterator.next();
-            if (ticks < entry.expireTick()) {
-                continue;
-            }
-
-            ServerLevel world = context.getServer().getLevel(entry.worldKey());
-            if (world != null && world.getBlockState(entry.pos()).equals(entry.state())) {
-                world.removeBlock(entry.pos(), false);
-            }
-            iterator.remove();
-        }
-    }
-
-    @Override
-    public void onBlockPlaced(GameContext context, ServerPlayer player, ServerLevel world, BlockPos pos, BlockState state) {
+    public void onBlockPlaced(GameContext context, ServerPlayer player, ServerLevel world, BlockPos pos, BlockState state, BlockState before) {
         if (isExcluded(state)) {
             return;
         }
-
-        entries.add(new DecayEntry(world.dimension(), pos.immutable(), state, ticks + context.getConfig().getBlockDecayTicks()));
+        BlockState revertTo = before.is(state.getBlock()) ? before : Blocks.AIR.defaultBlockState();
+        long due = context.getServer().getTickCount() + (long) context.getConfig().getBlockDecayTicks();
+        PENDING.add(new DecayEntry(world.dimension(), pos.immutable(), state.getBlock(), revertTo, due));
     }
 
-    @Override
-    public void onStop(GameContext context) {
-        entries.clear();
+    /** Runs every server tick, card or not, until every placed block has crumbled. */
+    public static void tickPending(MinecraftServer server) {
+        if (PENDING.isEmpty()) {
+            return;
+        }
+        long now = server.getTickCount();
+        Iterator<DecayEntry> iterator = PENDING.iterator();
+        while (iterator.hasNext()) {
+            DecayEntry entry = iterator.next();
+            if (now < entry.dueTick()) {
+                continue;
+            }
+            iterator.remove();
+            ServerLevel world = server.getLevel(entry.worldKey());
+            if (world == null || !world.isLoaded(entry.pos()) || !world.getBlockState(entry.pos()).is(entry.block())) {
+                continue;
+            }
+            if (entry.revertTo().isAir()) {
+                world.removeBlock(entry.pos(), false);
+            } else {
+                world.setBlock(entry.pos(), entry.revertTo(), Block.UPDATE_ALL);
+            }
+        }
+    }
+
+    public static void clearPending() {
+        PENDING.clear();
     }
 
     private boolean isExcluded(BlockState state) {
@@ -79,6 +92,6 @@ public class BlockDecayRule implements WildcardRule {
                 || block instanceof CraftingTableBlock;
     }
 
-    private record DecayEntry(ResourceKey<Level> worldKey, BlockPos pos, BlockState state, int expireTick) {
+    private record DecayEntry(ResourceKey<Level> worldKey, BlockPos pos, Block block, BlockState revertTo, long dueTick) {
     }
 }

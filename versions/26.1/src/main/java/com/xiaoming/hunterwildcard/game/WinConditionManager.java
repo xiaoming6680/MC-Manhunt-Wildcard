@@ -5,19 +5,24 @@ import com.xiaoming.hunterwildcard.config.ModConfig;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
 import java.util.HashSet;
+import java.util.Random;
 import java.util.Set;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.BiomeTags;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.border.WorldBorder;
+import net.minecraft.world.level.levelgen.Heightmap;
 
 public class WinConditionManager {
     private static final int[] SURVIVE_NOTICE_SECONDS = {
@@ -91,6 +96,39 @@ public class WinConditionManager {
 
     public void clear() {
         resetTracking();
+    }
+
+    /**
+     * Reach-location rounds in RANDOM mode: picks a dry surface spot {@code reachDistance} blocks from spawn in a
+     * random direction and writes it into the target fields for this round. Each try loads (or generates) one chunk,
+     * so the number of tries is small; when every direction is ocean the first spot is used.
+     */
+    public static void pickRandomReachTarget(MinecraftServer server, ModConfig config, Random random) {
+        if (config.getRunnerVictoryType() != RunnerVictoryType.REACH_LOCATION || !"RANDOM".equals(config.reachMode)) {
+            return;
+        }
+        ServerLevel overworld = server.overworld();
+        BlockPos spawn = overworld.getRespawnData().pos();
+        double start = random.nextDouble() * Math.PI * 2.0;
+        BlockPos chosen = null;
+        for (int i = 0; i < 8; i++) {
+            double angle = start + i * Math.PI / 4.0;
+            int x = spawn.getX() + (int) Math.round(Math.cos(angle) * config.reachDistance);
+            int z = spawn.getZ() + (int) Math.round(Math.sin(angle) * config.reachDistance);
+            int y = overworld.getChunk(x >> 4, z >> 4).getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x & 15, z & 15) + 1;
+            BlockPos pos = new BlockPos(x, y, z);
+            if (chosen == null) {
+                chosen = pos;
+            }
+            if (!overworld.getBiome(pos).is(BiomeTags.IS_OCEAN) && overworld.getFluidState(pos.below()).isEmpty()) {
+                chosen = pos;
+                break;
+            }
+        }
+        config.targetDimension = Level.OVERWORLD.identifier().toString();
+        config.targetX = chosen.getX();
+        config.targetY = chosen.getY();
+        config.targetZ = chosen.getZ();
     }
 
     private void resetTracking() {

@@ -54,7 +54,10 @@ public final class TiltFrame {
         if(entity instanceof net.minecraft.world.entity.LivingEntity living) {living.setYHeadRot(entity.getYRot());living.yHeadRotO=entity.getYRot();}
     }
     public static Quaternionf rotation(Entity entity) {
-        Vec3 d=down(entity);
+        return rotation(direction(entity));
+    }
+    public static Quaternionf rotation(Direction direction) {
+        Vec3 d=vector(direction);
         return new Quaternionf().rotationTo(new Vector3f(0,-1,0),new Vector3f((float)d.x,(float)d.y,(float)d.z));
     }
     public static AABB rotateBox(Direction d, AABB box, boolean inverse) {
@@ -62,8 +65,11 @@ public final class TiltFrame {
         return new AABB(inverse?local(d,a):world(d,a), inverse?local(d,b):world(d,b));
     }
     public static AABB box(Entity entity, EntityDimensions size, Vec3 feet) {
+        return box(direction(entity),size,feet);
+    }
+    public static AABB box(Direction d, EntityDimensions size, Vec3 feet) {
         double half=size.width()/2.0;
-        return rotateBox(direction(entity),new AABB(-half,0,-half,half,size.height(),half),false).move(feet);
+        return rotateBox(d,new AABB(-half,0,-half,half,size.height(),half),false).move(feet);
     }
     public static Vec3 eye(Entity entity, Vec3 feet) {
         return feet.add(world(direction(entity),new Vec3(0,entity.getEyeHeight(),0)));
@@ -81,39 +87,68 @@ public final class TiltFrame {
         return Entity.collideBoundingBox(entity,probe,entity.getBoundingBox(),entity.level(),List.of())
                 .dot(down(entity)) < .049;
     }
-    public static void change(Entity entity, Direction direction) {
-        if (!(entity instanceof TiltTrackedGravity tracked) || direction(entity)==direction) return;
+    /**
+     * Switches the entity to {@code direction}, keeping the body centre and the local look angles.
+     * Room for the rotated body is found before anything is written: a failed attempt used to write and
+     * revert the synced gravity, which was broadcast to every nearby player on every retry.
+     *
+     * @return false when there is no room within two blocks; nothing has changed then
+     */
+    public static boolean change(Entity entity, Direction direction) {
+        if (!(entity instanceof TiltTrackedGravity tracked)) return false;
+        if (direction(entity)==direction) return true;
         AABB oldBox=entity.getBoundingBox();
         Vec3 center=oldBox.getCenter();
         float[] angles=localAngles(entity);
-        Vec3 feet=center.add(vector(direction).scale(entity.getBbHeight()/2.0));
-        Direction old=direction(entity);
-        tracked.hunterwildcard$gravity(direction);
-        AABB candidate=box(entity,entity.getDimensions(entity.getPose()),feet);
-        // Keep the body center; resolve small rotation overlaps without moving through a wall.
-        if (!entity.level().noCollision(entity,candidate)) {
-            boolean found=false;
-            for(double distance=.1;distance<=2.01&&!found;distance+=.1) {
-                for(Direction escape:Direction.values()) {
-                    Vec3 offset=vector(escape).scale(distance);
-                    if (entity.level().noCollision(entity,candidate.move(offset))
-                            && entity.level().noCollision(entity,oldBox.expandTowards(offset).deflate(.001))) {
-                        feet=feet.add(offset); found=true; break;
-                    }
-                }
-            }
-            if(!found && direction==Direction.DOWN) {
+        EntityDimensions size=entity.getDimensions(entity.getPose());
+        Vec3 feet=center.add(vector(direction).scale(size.height()/2.0));
+        Pose crawl=null;
+        if (!entity.level().noCollision(entity,box(direction,size,feet))) {
+            Vec3 found=free(entity,direction,size,feet,oldBox);
+            if(found==null && direction==Direction.DOWN) {
                 var small=entity.getDimensions(Pose.SWIMMING);
                 Vec3 smallFeet=center.add(vector(direction).scale(small.height()/2));
-                if(entity.level().noCollision(entity,box(entity,small,smallFeet))) {
-                    entity.setPose(Pose.SWIMMING);entity.refreshDimensions();feet=smallFeet;found=true;
-                }
+                if(entity.level().noCollision(entity,box(direction,small,smallFeet))) {crawl=Pose.SWIMMING;found=smallFeet;}
             }
-            if(!found) { tracked.hunterwildcard$gravity(old); return; }
+            if(found==null) return false;
+            feet=found;
         }
-        entity.setPos(feet);
+        tracked.hunterwildcard$gravity(direction);
+        if(crawl!=null) {entity.setPose(crawl);entity.refreshDimensions();}
+        if(entity instanceof net.minecraft.world.entity.LivingEntity living && living.isFallFlying()) living.stopFallFlying();
+        place(entity,feet);
         look(entity,angles[0],angles[1]);
         entity.setOnGround(false);
+        // Distance fallen in the old frame must not land as fall damage in the new one.
+        entity.resetFallDistance();
+        return true;
+    }
+    /**
+     * Pushes a rotated body that ended up inside blocks (teleport, pearl, respawn and portal targets are
+     * computed for an upright body) to the nearest free spot within two blocks.
+     */
+    public static void unstick(Entity entity) {
+        if(!active(entity)) return;
+        AABB body=entity.getBoundingBox().deflate(1.0E-7);
+        if(entity.level().noCollision(entity,body)) return;
+        Direction d=direction(entity);
+        EntityDimensions size=entity.getDimensions(entity.getPose());
+        Vec3 found=free(entity,d,size,entity.position(),null);
+        if(found!=null) place(entity,found);
+    }
+    private static Vec3 free(Entity entity, Direction d, EntityDimensions size, Vec3 feet, AABB sweptFrom) {
+        for(double distance=.1;distance<=2.01;distance+=.1) {
+            for(Direction escape:Direction.values()) {
+                Vec3 offset=vector(escape).scale(distance);
+                if(entity.level().noCollision(entity,box(d,size,feet.add(offset)))
+                        && (sweptFrom==null || entity.level().noCollision(entity,sweptFrom.expandTowards(offset).deflate(.001))))
+                    return feet.add(offset);
+            }
+        }
+        return null;
+    }
+    private static void place(Entity entity, Vec3 feet) {
+        entity.setPos(feet);
         if(entity instanceof net.minecraft.server.level.ServerPlayer player)
             player.connection.teleport(feet.x,feet.y,feet.z,player.getYRot(),player.getXRot());
     }

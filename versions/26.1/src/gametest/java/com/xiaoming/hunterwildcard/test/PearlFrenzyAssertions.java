@@ -3,6 +3,7 @@ package com.xiaoming.hunterwildcard.test;
 import com.xiaoming.hunterwildcard.config.ModConfig;
 import com.xiaoming.hunterwildcard.game.GameContext;
 import com.xiaoming.hunterwildcard.team.TeamManager;
+import com.xiaoming.hunterwildcard.wildcard.CardItems;
 import com.xiaoming.hunterwildcard.wildcard.rules.PearlFrenzyRule;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -32,6 +33,8 @@ final class PearlFrenzyAssertions {
             ModConfig config = new ModConfig();
             config.pearlFrenzyMaxPearls = 64;
             context.set(new GameContext(server, config, new TeamManager(), new Random(0), List.of(player)));
+            // WildcardManager opens a card session before onStart; this test drives the rule directly.
+            CardItems.beginSession();
             rule.onStart(context.get());
             check(count(player.getInventory(), false) == 10 && count(player.getInventory(), true) == 2, "Granted pearls stay separate from original pearls");
             ItemStack granted = ItemStack.EMPTY;
@@ -48,11 +51,13 @@ final class PearlFrenzyAssertions {
             player.level().addFreshEntity(dropped);
             player.level().addFreshEntity(ordinaryDrop);
             rule.onStop(context.get());
+            CardItems.endSession();
             check(count(player.getInventory(), false) == 10 && count(player.getInventory(), true) == 0, "Original pearls survive cleanup after consumption");
             check(other.getOffhandItem().isEmpty(), "Transferred granted pearl is reclaimed");
             check(player.containerMenu.getCarried().isEmpty() && player.getEnderChestInventory().getItem(0).isEmpty(), "Cursor and ender chest are reclaimed");
             check(dropped.isRemoved() && !ordinaryDrop.isRemoved(), "Only granted ground drops are reclaimed");
             ordinaryDrop.discard();
+            CardItems.beginSession();
             rule.onStart(context.get());
             check(PearlFrenzyRule.isExpiredPearl(expired.get()), "A new event does not reactivate old pearls");
             player.getInventory().setItem(5, expired.get().copy()); // Retrieved from previously closed storage.
@@ -66,6 +71,7 @@ final class PearlFrenzyAssertions {
             check(player.getInventory().getItem(5).isEmpty(), "Retrieved expired pearl is reclaimed on tick");
             check(count(player.getInventory(), true) == 2, "Current event pearls remain usable");
             rule.onStop(context.get());
+            CardItems.endSession();
             check(count(player.getInventory(), false) == 7, "Remaining ordinary pearls are never reclaimed");
         });
     }

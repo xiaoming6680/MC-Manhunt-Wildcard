@@ -15,6 +15,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(BlockItem.class)
 public class BlockItemPlaceMixin {
+    @org.spongepowered.asm.mixin.Unique
+    private BlockState hunterwildcard$before;
+
+    /** What stood there before: slabs, candles and snow layers merge into an existing block. */
+    @Inject(method = "place", at = @At("HEAD"))
+    private void hunterwildcard$beforePlace(BlockPlaceContext context, CallbackInfoReturnable<InteractionResult> cir) {
+        hunterwildcard$before = context.getLevel().getBlockState(context.getClickedPos());
+    }
+
     @Inject(method = "place", at = @At("RETURN"))
     private void hunterwildcard$afterPlace(BlockPlaceContext context, CallbackInfoReturnable<InteractionResult> cir) {
         if (!cir.getReturnValue().consumesAction()
@@ -26,7 +35,8 @@ public class BlockItemPlaceMixin {
         BlockPos pos = context.getClickedPos();
         BlockState state = world.getBlockState(pos);
         if (!state.isAir()) {
-            GameManager.getInstance().handleBlockPlaced(player, world, pos, state);
+            BlockState before = hunterwildcard$before == null ? net.minecraft.world.level.block.Blocks.AIR.defaultBlockState() : hunterwildcard$before;
+            GameManager.getInstance().handleBlockPlaced(player, world, pos, state, before);
         }
     }
 }

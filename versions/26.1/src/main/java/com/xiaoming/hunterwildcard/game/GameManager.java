@@ -14,7 +14,6 @@ import com.xiaoming.hunterwildcard.ui.MessageManager;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
 import com.xiaoming.hunterwildcard.util.PlayerUtil;
 import com.xiaoming.hunterwildcard.wildcard.WildcardManager;
-import com.xiaoming.hunterwildcard.wildcard.rules.FragileRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.TinyPlayersRule;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
@@ -22,7 +21,10 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
+import com.xiaoming.hunterwildcard.wildcard.rules.SneakFreezeRule;
+import com.xiaoming.hunterwildcard.wildcard.CardItems;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
@@ -55,6 +57,7 @@ import it.unimi.dsi.fastutil.ints.IntList;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import com.xiaoming.hunterwildcard.shop.ShopCatalog;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -66,6 +69,7 @@ public class GameManager {
     private static final int LOBBY_GLOW_REFRESH_TICKS = 20;
     private int lobbyGlowTicks;
     private static final int STATUS_SYNC_INTERVAL_TICKS = 20;
+    private static final int CARD_ITEM_SWEEP_INTERVAL_TICKS = 20;
     private static final int ROLE_ACTIONBAR_TICKS = 20 * 15;
 
     private final ModConfig config = ModConfig.load();
@@ -78,6 +82,8 @@ public class GameManager {
     private final WinConditionManager winConditionManager = new WinConditionManager();
     private final RoleModifierManager roleModifierManager = new RoleModifierManager();
     private final WildcardManager wildcardManager = new WildcardManager(bossBarManager, messageManager);
+    private final RoundLog roundLog = new RoundLog();
+    private final com.xiaoming.hunterwildcard.shop.PointsManager pointsManager = new com.xiaoming.hunterwildcard.shop.PointsManager();
     private final Random random = new Random();
     private final Set<UUID> debugMenuPlayers = new HashSet<>();
     private final Map<UUID, List<ItemStack>> preservedDeathInventories = new HashMap<>();
@@ -98,6 +104,11 @@ public class GameManager {
     private int ruleEnforceTicks;
 
     private GameManager() {
+        wildcardManager.onRuleStarted(id -> {
+            if (state == GameState.RUNNING) {
+                roundLog.event(runningTicks / 20, "wildcard", "", HunterWildcardText.spec("console.event.wildcard", HunterWildcardText.wildcardNameKey(id)));
+            }
+        });
     }
 
     private String lastWinner = "", lastReason = "";
@@ -110,7 +121,10 @@ public class GameManager {
             PlayerRole role = teamManager.getRole(p);
             boolean reveal = viewer == null || p == viewer || teamManager.getRole(viewer) == role || state == GameState.WAITING || state == GameState.ENDING;
             String status = !reveal ? "ui.member.hidden" : state == GameState.WAITING ? "state.waiting" : respawnManager.isOut(p) ? "ui.member.out" : respawnManager.isWaitingForRespawn(p) ? "ui.member.respawning" : "ui.member.alive";
-            list.add(new HunterWildcardPackets.MemberEntry(PlayerUtil.displayNameSpec(p), role.getTranslationKey(), HunterWildcardText.key(status), reveal ? respawnManager.livesFor(p) : -2, reveal ? respawnManager.waitSeconds(p) : 0));
+            list.add(new HunterWildcardPackets.MemberEntry(PlayerUtil.displayNameSpec(p), role.getTranslationKey(), HunterWildcardText.key(status),
+                    reveal ? respawnManager.livesFor(p) : -2, reveal ? respawnManager.waitSeconds(p) : 0,
+                    reveal ? roundLog.kills(p.getUUID()) : 0, reveal ? roundLog.deaths(p.getUUID()) : 0,
+                    reveal ? pointsManager.points(p.getUUID()) : 0));
         }
         return List.copyOf(list);
     }
@@ -118,7 +132,8 @@ public class GameManager {
         String own = teamManager.getRole(viewer)==null ? "ui.member.spectator" : respawnManager.isOut(viewer) ? "ui.member.out" : respawnManager.isWaitingForRespawn(viewer) ? "ui.member.respawning" : "ui.member.alive";
         boolean anonymous = com.xiaoming.hunterwildcard.wildcard.rules.WhoAreYouRule.isActive();
         return new HunterWildcardPackets.RoundDetailsPayload(roster(viewer), anonymous ? "" : lastWinner, anonymous ? "" : lastReason,
-                anonymous ? List.of() : lastMembers, objective, hunterObjective, HunterWildcardText.key(own), teamManager.getRole(viewer)==null ? -2 : respawnManager.livesFor(viewer));
+                anonymous ? List.of() : lastMembers, objective, hunterObjective, HunterWildcardText.key(own), teamManager.getRole(viewer)==null ? -2 : respawnManager.livesFor(viewer),
+                anonymous || lastWinner.isEmpty() ? List.of() : roundLog.events());
     }
 
     public static GameManager getInstance() {
@@ -154,17 +169,26 @@ public class GameManager {
             }
         });
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
+            if (SneakFreezeRule.isFrozen(player)) {
+                return InteractionResult.FAIL;
+            }
             if (!world.isClientSide() && player instanceof ServerPlayer serverPlayer) {
                 handlePlayerAttack(serverPlayer, entity);
             }
             return InteractionResult.PASS;
         });
         UseItemCallback.EVENT.register((player, world, hand) -> {
+            // A frozen player may not throw pearls, eat, drink or shoot (see SneakFreezeRule).
+            if (SneakFreezeRule.isFrozen(player)) {
+                return InteractionResult.FAIL;
+            }
             if (!world.isClientSide() && player instanceof ServerPlayer serverPlayer) {
                 handleItemUse(serverPlayer, hand, player.getItemInHand(hand));
             }
             return InteractionResult.PASS;
         });
+        UseBlockCallback.EVENT.register((player, world, hand, hitResult) ->
+                SneakFreezeRule.isFrozen(player) ? InteractionResult.FAIL : InteractionResult.PASS);
         PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, blockEntity) -> {
             if (world instanceof ServerLevel serverWorld && player instanceof ServerPlayer serverPlayer) {
                 handleBlockBroken(serverPlayer, serverWorld, pos, state);
@@ -192,6 +216,9 @@ public class GameManager {
         }
         clearLobbyGlow(server);
         lastWinner = lastReason = ""; lastMembers = List.of();
+        roundLog.clear();
+        pointsManager.reset();
+        server.getPlayerList().getPlayers().forEach(pointsManager::send);
         state = GameState.PREPARING;
         resetAdvancements(server);
         preparingTicks = config.getPreparingTicks();
@@ -205,6 +232,7 @@ public class GameManager {
         wildcardManager.reset();
         respawnManager.clear();
         winConditionManager.clear();
+        WinConditionManager.pickRandomReachTarget(server, config, context().getRandom());
         compassTracker.reset();
         hunterBoundaryManager.start(context());
         bossBarManager.updatePrepareBar(context(), preparingTicks, config.getPreparingTicks());
@@ -258,6 +286,10 @@ public class GameManager {
             return;
         }
 
+        GameContext leaveContext = wildcardEventContext(player);
+        if (leaveContext != null) {
+            wildcardManager.onPlayerLeave(leaveContext, player);
+        }
         PlayerRole oldRole = teamManager.leave(player);
         player.removeEffect(MobEffects.GLOWING);
         respawnManager.remove(player);
@@ -304,6 +336,11 @@ public class GameManager {
             case ENDING -> Math.max(0, endingTicks);
             default -> -1;
         };
+    }
+
+    /** Ticks since the round left the preparation phase; 0 outside a running round. */
+    public int getRoundElapsedTicks() {
+        return state == GameState.RUNNING ? runningTicks : 0;
     }
 
     public int getActiveWildcardRemainingTicks() {
@@ -394,6 +431,10 @@ public class GameManager {
     }
 
     public void testWildcard(CommandSourceStack source, String wildcardName, ServerPlayer tester) {
+        if (state == GameState.PREPARING || state == GameState.ENDING) {
+            source.sendFailure(HunterWildcardText.translatable("msg.wildcard.test_not_now"));
+            return;
+        }
         MinecraftServer targetServer = source.getServer();
         GameContext testContext = new GameContext(targetServer, config, teamManager, random, List.of(tester));
         boolean started = wildcardManager.startRuleByName(testContext, wildcardName);
@@ -447,6 +488,12 @@ public class GameManager {
     }
 
     private void tick(MinecraftServer tickServer) {
+        if (tickServer.getTickCount() % CARD_ITEM_SWEEP_INTERVAL_TICKS == 0) {
+            // Items a card gave out are deleted once the card is over, wherever they ended up on a player.
+            for (ServerPlayer player : tickServer.getPlayerList().getPlayers()) {
+                CardItems.sweep(player);
+            }
+        }
         if (state == GameState.WAITING && wildcardManager.hasRuleInProgress()) {
             server = tickServer;
             wildcardManager.tick(debugContext(tickServer));
@@ -536,6 +583,11 @@ public class GameManager {
         }
 
         runningTicks++;
+        if (runningTicks % ShopCatalog.SURVIVE_INTERVAL_TICKS == 0) {
+            for (ServerPlayer runner : context.getActiveRunners()) {
+                pointsManager.award(runner, ShopCatalog.SURVIVE);
+            }
+        }
         actionBarTicks--;
         // The role reminder only runs for the first seconds of the chase; after that the HUD stays quiet.
         if (actionBarTicks <= 0 && runningTicks <= ROLE_ACTIONBAR_TICKS) {
@@ -584,11 +636,34 @@ public class GameManager {
             );
         }
         RespawnManager.DeathOutcome outcome = respawnManager.onPlayerDeath(context, player, role, hunterKiller);
+        logDeath(player, role, hunterKiller != null ? hunterKiller : runnerKiller);
         if (outcome.message() != null) {
             messageManager.toParticipants(context, outcome.message());
         }
         if (outcome.endingReason() != null) {
             enterEnding(outcome.endingReason());
+        }
+    }
+
+    private void logDeath(ServerPlayer player, PlayerRole role, ServerPlayer killer) {
+        int second = runningTicks / 20;
+        String team = role == PlayerRole.HUNTER ? "hunter" : "runner";
+        roundLog.death(player.getUUID());
+        // A duel in the arena awards its own points instead of the kill points.
+        boolean duel = com.xiaoming.hunterwildcard.duel.Arena.isArenaLevel(player.level());
+        if (killer != null) {
+            roundLog.kill(killer.getUUID());
+            boolean killerHunter = teamManager.isHunter(killer);
+            if (!duel && killerHunter && role == PlayerRole.RUNNER) {
+                pointsManager.award(killer, ShopCatalog.KILL_RUNNER);
+            } else if (!duel && !killerHunter && role == PlayerRole.HUNTER) {
+                pointsManager.award(killer, ShopCatalog.KILL_HUNTER);
+            }
+            roundLog.event(second, "kill", teamManager.isHunter(killer) ? "hunter" : "runner",
+                    HunterWildcardText.spec("console.event.kill", PlayerUtil.displayNameSpec(killer), PlayerUtil.displayNameSpec(player)));
+        }
+        if (respawnManager.isOut(player)) {
+            roundLog.event(second, "out", team, HunterWildcardText.spec("console.event.out", PlayerUtil.displayNameSpec(player)));
         }
     }
 
@@ -607,6 +682,13 @@ public class GameManager {
         }
 
         respawnManager.onAfterRespawn(context(), player, compassTracker);
+    }
+
+    /** A death-wait spectator is back in the field; the active card re-applies what it gives players. */
+    public void handleParticipantRevived(ServerPlayer player) {
+        if (state == GameState.RUNNING) {
+            wildcardManager.onPlayerRespawn(context(), player);
+        }
     }
 
     public void cycleDeathSpectate(ServerPlayer player, boolean previous) {
@@ -741,16 +823,16 @@ public class GameManager {
         }
     }
 
-    public void handleBlockPlaced(ServerPlayer player, ServerLevel world, BlockPos pos, BlockState state) {
+    public void handleBlockPlaced(ServerPlayer player, ServerLevel world, BlockPos pos, BlockState state, BlockState before) {
         GameContext eventContext = wildcardEventContext(player);
         if (eventContext != null) {
-            wildcardManager.onBlockPlaced(eventContext, player, world, pos, state);
+            wildcardManager.onBlockPlaced(eventContext, player, world, pos, state, before);
         }
     }
 
     public boolean handleDeathInventoryDrop(ServerPlayer player) {
-        // Dying inside the Backrooms never scatters a kit somewhere nobody can go back for.
-        if (BackroomsDimension.isInBackrooms(player)) {
+        // Dying inside the Backrooms, or losing a duel, never scatters a kit somewhere nobody can go back for.
+        if (BackroomsDimension.isInBackrooms(player) || com.xiaoming.hunterwildcard.duel.DuelRule.isFighter(player)) {
             preserveDeathInventory(player);
             return true;
         }
@@ -800,6 +882,8 @@ public class GameManager {
             ItemStack stack = slot < stacks.size() ? stacks.get(slot).copy() : ItemStack.EMPTY;
             inventory.setItem(slot, stack);
         }
+        // The snapshot was taken before the card may have ended; do not hand its items back.
+        CardItems.sweep(player);
         if (teamManager.isHunter(player)) {
             compassTracker.normalizeHunterCompasses(player);
         } else if (teamManager.isRunner(player)) {
@@ -819,15 +903,48 @@ public class GameManager {
     }
 
     private void handleJoin(ServerPlayer player, MinecraftServer joinedServer) {
+        CardItems.sweep(player);
         teamManager.syncScoreboardTeams(joinedServer);
         if (state != GameState.WAITING && teamManager.getRole(player) == null) {
             forceSpectator(player);
         }
         HunterWildcardPackets.sendSync(player);
         HunterWildcardPackets.sendObjectiveTo(player);
+        pointsManager.send(player);
+        com.xiaoming.hunterwildcard.duel.DuelRule.rescueOnJoin(player);
+    }
+
+    public boolean isWaitingForRespawn(ServerPlayer player) {
+        return respawnManager.isWaitingForRespawn(player);
+    }
+
+    /** Duel points: paid while the round runs even to a fighter who just died (unlike {@link #awardPoints}). */
+    public void awardDuelPoints(ServerPlayer player, ShopCatalog.Earn earn) {
+        if (player != null && state == GameState.RUNNING && teamManager.getRole(player) != null) {
+            pointsManager.award(player, earn);
+        }
+    }
+
+    /** A shop purchase; only while a round is running. */
+    public com.xiaoming.hunterwildcard.shop.PointsManager.Purchase buy(ServerPlayer player, String offerId) {
+        if (state != GameState.RUNNING) {
+            return new com.xiaoming.hunterwildcard.shop.PointsManager.Purchase(false, HunterWildcardText.spec("shop.error.not_running"));
+        }
+        return pointsManager.buy(context(), player, offerId);
+    }
+
+    /** Points for an event that only counts for a participant in the field of a running round. */
+    public void awardPoints(ServerPlayer player, ShopCatalog.Earn earn) {
+        if (state == GameState.RUNNING && teamManager.getRole(player) != null && GameContext.isInField(player)) {
+            pointsManager.award(player, earn);
+        }
     }
 
     private void handleDisconnect(ServerPlayer player) {
+        GameContext leaveContext = wildcardEventContext(player);
+        if (leaveContext != null && (teamManager.getRole(player) != null || player.getUUID().equals(wildcardTestPlayerUuid))) {
+            wildcardManager.onPlayerLeave(leaveContext, player);
+        }
         debugMenuPlayers.remove(player.getUUID());
         forcedSpectators.remove(player.getUUID());
         if (player.getUUID().equals(wildcardTestPlayerUuid)) {
@@ -878,6 +995,7 @@ public class GameManager {
         WinningSide winningSide = classifyWinner(reason);
         lastWinner = HunterWildcardText.key(winningSide == WinningSide.RUNNERS ? "team.runners" : winningSide == WinningSide.HUNTERS ? "team.hunters" : "common.none");
         lastReason = reason;
+        roundLog.event(runningTicks / 20, "end", winningSide == WinningSide.RUNNERS ? "runner" : winningSide == WinningSide.HUNTERS ? "hunter" : "", reason);
         lastMembers = roster(null);
         HunterWildcardPackets.clearChat(server);
         sendEndingFeedback(reason, winningSide);
@@ -1101,7 +1219,6 @@ public class GameManager {
             player.removeEffect(MobEffects.GLOWING);
             player.removeEffect(MobEffects.NIGHT_VISION);
             TinyPlayersRule.removeScale(player);
-            FragileRule.removeCap(player);
         }
     }
 

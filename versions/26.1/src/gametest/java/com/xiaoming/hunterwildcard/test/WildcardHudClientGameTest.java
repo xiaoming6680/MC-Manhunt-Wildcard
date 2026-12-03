@@ -2,8 +2,7 @@ package com.xiaoming.hunterwildcard.test;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.xiaoming.hunterwildcard.client.ClientGameStatus;
-import com.xiaoming.hunterwildcard.client.key.KeyScrambleController;
-import com.xiaoming.hunterwildcard.client.screen.HunterWildcardConfigScreen;
+import com.xiaoming.hunterwildcard.client.console.ConsoleScreen;
 import com.xiaoming.hunterwildcard.config.ModConfig;
 import com.xiaoming.hunterwildcard.game.GameManager;
 import com.xiaoming.hunterwildcard.game.GameState;
@@ -37,6 +36,7 @@ import java.util.concurrent.atomic.AtomicReference;
 public final class WildcardHudClientGameTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext c) {
+        if ("1".equals(System.getenv("HW_VISUAL_TEST_ONLY")) || "1".equals(System.getenv("HW_CONSOLE_TEST_ONLY")) || "1".equals(System.getenv("HW_DUEL_TEST_ONLY"))) return;
         if ("1".equals(System.getenv("HW_NETWORK_TEST_ONLY")) || "1".equals(System.getenv("HW_INVENTORY_TEST_ONLY")) || "1".equals(System.getenv("HW_SPECTATE_TEST_ONLY"))) return;
         c.getInput().resizeWindow(1920, 1080);
         try (TestSingleplayerContext world = c.worldBuilder()
@@ -67,81 +67,47 @@ public final class WildcardHudClientGameTest implements FabricClientGameTest {
             c.takeScreenshot("lobby-hud");
 
             WorldTiltAssertions.run(c, world);
-            UiRedesignAssertions.run(c, world);
+            ConsoleAssertions.run(c, world);
             // Fast visual iteration still executes all editor assertions; the default run includes gameplay.
             if ("1".equals(System.getenv("HW_UI_TEST_ONLY"))) return;
 
-            // ---- config screen pages ----
+            // ---- console pages (M key) ----
             c.getInput().pressKey(GLFW.GLFW_KEY_M);
-            c.waitForScreen(HunterWildcardConfigScreen.class);
-            c.waitTicks(15);
-            c.takeScreenshot("menu-game");
-            for (String page : List.of("TEAM", "BASIC", "VICTORY", "RESPAWN", "WILDCARD")) {
-                c.runOnClient(client -> ((HunterWildcardConfigScreen) client.screen).selectPageForTesting(page));
-                c.waitTicks(8);
-                c.takeScreenshot("menu-" + page.toLowerCase());
+            c.waitForScreen(ConsoleScreen.class);
+            c.waitTicks(40);
+            c.takeScreenshot("menu-match");
+            for (String page : List.of("rules", "wild", "display")) {
+                c.runOnClient(client -> ((ConsoleScreen) client.screen).showTab(page));
+                c.waitTicks(40);
+                c.takeScreenshot("menu-" + page);
             }
-            c.runOnClient(client -> ((HunterWildcardConfigScreen) client.screen).scrollForTesting(140.0F));
-            c.waitTicks(8);
-            c.takeScreenshot("menu-wildcard-scrolled");
 
-            // narrow window: labels that no longer fit beside their control must stack above it
+            // narrow window: the pages fit their text into 854×480 with the automatic GUI scale
             c.getInput().resizeWindow(854, 480);
             c.waitTicks(8);
-            c.runOnClient(client -> ((HunterWildcardConfigScreen) client.screen).selectPageForTesting("BASIC"));
-            c.waitTicks(8);
-            c.takeScreenshot("menu-basic-narrow");
-            c.runOnClient(client -> ((HunterWildcardConfigScreen) client.screen).selectPageForTesting("VICTORY"));
-            c.waitTicks(8);
-            c.takeScreenshot("menu-victory-narrow");
+            for (String page : List.of("match", "rules", "wild")) {
+                c.runOnClient(client -> ((ConsoleScreen) client.screen).showTab(page));
+                c.waitTicks(40);
+                c.takeScreenshot("menu-" + page + "-narrow");
+            }
             c.getInput().resizeWindow(1920, 1080);
             c.waitTicks(8);
             c.runOnClient(client -> client.setScreen(null));
             c.waitTicks(5);
 
-            // ---- key scramble ----
-            world.getServer().runOnServer(server -> GameManager.getInstance().setDebugMenuEnabled(player(server), true));
-            testWildcard(world, "key_scramble");
-            c.waitTicks(110); // draw animation + activation
-            c.runOnClient(client -> check(KeyScrambleController.isActive(), "Key scramble HUD is active"));
-            c.runOnClient(client -> check(!com.xiaoming.hunterwildcard.client.hud.GameStatusHud.shouldRender(), "Lobby HUD hides while a wildcard runs"));
-            InputConstants.Key[] before = c.computeOnClient(client -> managedKeys(client.options.keyUp, client.options.keyDown, client.options.keyLeft, client.options.keyRight, client.options.keyJump, client.options.keyShift, client.options.keySprint));
-            world.getServer().runOnServer(server -> {
-                ServerPlayer player = player(server);
-                player.hurtServer(player.level(), player.damageSources().generic(), 1.0F);
-            });
-            c.waitTicks(10);
-            InputConstants.Key[] after = c.computeOnClient(client -> managedKeys(client.options.keyUp, client.options.keyDown, client.options.keyLeft, client.options.keyRight, client.options.keyJump, client.options.keyShift, client.options.keySprint));
-            check(!java.util.Arrays.equals(before, after), "Taking damage shuffled the movement keys");
-            clearChat(c);
-            c.takeScreenshot("wildcard-key-scramble");
-            stopWildcard(world);
-            c.waitTicks(10);
-            InputConstants.Key[] restored = c.computeOnClient(client -> managedKeys(client.options.keyUp, client.options.keyDown, client.options.keyLeft, client.options.keyRight, client.options.keyJump, client.options.keyShift, client.options.keySprint));
-            check(java.util.Arrays.equals(before, restored), "Stopping the wildcard restored the original keys");
-            c.runOnClient(client -> check(!KeyScrambleController.isActive(), "Key scramble HUD hidden after stop"));
-            c.runOnClient(client -> check(com.xiaoming.hunterwildcard.client.hud.GameStatusHud.shouldRender(), "Lobby HUD returns after the wildcard stops"));
-
             // ---- tiny players ----
+            world.getServer().runOnServer(server -> GameManager.getInstance().setDebugMenuEnabled(player(server), true));
             c.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
             testWildcard(world, "tiny_players");
             c.waitTicks(110);
             world.getServer().runOnServer(server -> check(Math.abs(player(server).getAttribute(Attributes.SCALE).getValue() - 0.5D) < 0.01D, "Scale attribute halved"));
+            c.runOnClient(client -> check(!com.xiaoming.hunterwildcard.client.hud.GameStatusHud.shouldRender(), "Lobby HUD hides while a wildcard runs"));
             clearChat(c);
             c.takeScreenshot("wildcard-tiny-players");
             stopWildcard(world);
             c.waitTicks(5);
             world.getServer().runOnServer(server -> check(Math.abs(player(server).getAttribute(Attributes.SCALE).getValue() - 1.0D) < 0.01D, "Scale restored"));
-
-            // ---- fragile ----
-            testWildcard(world, "fragile");
-            c.waitTicks(110);
-            world.getServer().runOnServer(server -> check(Math.abs(player(server).getMaxHealth() - 6.0F) < 0.01F, "Max health is three hearts"));
-            clearChat(c);
-            c.takeScreenshot("wildcard-fragile");
-            stopWildcard(world);
-            c.waitTicks(5);
-            world.getServer().runOnServer(server -> check(Math.abs(player(server).getMaxHealth() - 20.0F) < 0.01F, "Max health restored"));
+            c.runOnClient(client -> check(com.xiaoming.hunterwildcard.client.hud.GameStatusHud.shouldRender(), "Lobby HUD returns after the wildcard stops"));
 
             // ---- who are you ----
             testWildcard(world, "who_are_you");
@@ -221,7 +187,7 @@ public final class WildcardHudClientGameTest implements FabricClientGameTest {
                 real.set(ClientGameStatus.latest());
                 ClientGameStatus.update(new SyncConfigPayload(
                         GameState.RUNNING, 2, 3, "night_hunt", HunterWildcardText.key("role.runner"), true, true,
-                        -1, 95, -1, false, false, ConfigSnapshot.from(new ModConfig())));
+                        -1, 95, -1, false, false, ConfigSnapshot.from(new ModConfig()), 300));
                 if (!ClientGameStatus.isStatusHudToggled()) {
                     ClientGameStatus.toggleStatusHud();
                 }

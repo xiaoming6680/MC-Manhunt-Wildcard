@@ -1,5 +1,6 @@
 package com.xiaoming.hunterwildcard.wildcard.rules;
 
+import com.xiaoming.hunterwildcard.wildcard.RuleEffects;
 import com.xiaoming.hunterwildcard.game.GameContext;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.wildcard.WildcardRule;
@@ -11,7 +12,6 @@ import java.util.UUID;
 import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffect;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 
@@ -59,7 +59,7 @@ public class WeaponOverheatRule implements WildcardRule {
     }
 
     private void syncAllStatus(GameContext context) {
-        for (ServerPlayer player : context.getParticipants()) {
+        for (ServerPlayer player : context.getActiveParticipants()) {
             UUID playerId = player.getUUID();
             Deque<Integer> recent = attackTicks.get(playerId);
             int attackCount = recent == null ? 0 : pruneAndCount(recent);
@@ -97,11 +97,9 @@ public class WeaponOverheatRule implements WildcardRule {
             applyOverheat(player, 0, 0);
         } else if (heat >= WEAKNESS_ATTACK_COUNT) {
             applyOverheat(player, 0, -1);
-            clearShortOverheatEffect(player, MobEffects.SLOWNESS);
-        } else {
-            clearShortOverheatEffect(player, MobEffects.WEAKNESS);
-            clearShortOverheatEffect(player, MobEffects.SLOWNESS);
         }
+        // Cooling down needs no removal: the short instances run out within EFFECT_REFRESH_TICKS and vanilla
+        // then brings back whatever longer effect they were hiding. removeEffect used to delete that too.
     }
 
     private void applyOverheat(ServerPlayer player, int weaknessAmplifier, int slownessAmplifier) {
@@ -112,17 +110,6 @@ public class WeaponOverheatRule implements WildcardRule {
     }
 
     private void applyOrReplaceShortOverheatEffect(ServerPlayer player, Holder<MobEffect> effect, int amplifier) {
-        MobEffectInstance currentEffect = player.getEffect(effect);
-        if (currentEffect != null && currentEffect.getDuration() <= EFFECT_REFRESH_TICKS && currentEffect.getAmplifier() != amplifier) {
-            player.removeEffect(effect);
-        }
-        player.addEffect(new MobEffectInstance(effect, EFFECT_REFRESH_TICKS, amplifier, false, false, true));
-    }
-
-    private void clearShortOverheatEffect(ServerPlayer player, Holder<MobEffect> effect) {
-        MobEffectInstance currentEffect = player.getEffect(effect);
-        if (currentEffect != null && currentEffect.getDuration() <= EFFECT_REFRESH_TICKS) {
-            player.removeEffect(effect);
-        }
+        RuleEffects.refresh(player, effect, amplifier, EFFECT_REFRESH_TICKS, true);
     }
 }

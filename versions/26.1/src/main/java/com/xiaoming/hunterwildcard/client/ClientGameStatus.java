@@ -15,8 +15,12 @@ public final class ClientGameStatus {
     private ClientGameStatus() {
     }
 
+    /** Client clock when the latest sync arrived, to count seconds between syncs. */
+    public static long receivedAt;
+
     public static void update(SyncConfigPayload payload) {
         latest = payload;
+        receivedAt = net.minecraft.util.Util.getMillis();
     }
 
     public static void clear() {
@@ -37,7 +41,9 @@ public final class ClientGameStatus {
     }
 
     public static boolean isWildcardActive(String wildcardId) {
-        return latest != null && latest.activeWildcardRunning() && wildcardId.equals(latest.activeWildcard());
+        // During the draw animation the card is announced but not running yet (remaining seconds is -1 then).
+        return latest != null && latest.activeWildcardRunning() && latest.activeWildcardRemainingSeconds() >= 0
+                && wildcardId.equals(latest.activeWildcard());
     }
 
     public static boolean canManage() {

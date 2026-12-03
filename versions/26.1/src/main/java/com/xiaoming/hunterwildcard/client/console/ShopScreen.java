@@ -1,0 +1,376 @@
+package com.xiaoming.hunterwildcard.client.console;
+
+import com.xiaoming.hunterwildcard.client.ClientGameStatus;
+import com.xiaoming.hunterwildcard.game.GameState;
+import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
+import com.xiaoming.hunterwildcard.shop.ShopCatalog;
+import com.xiaoming.hunterwildcard.team.PlayerRole;
+import com.xiaoming.hunterwildcard.util.HunterWildcardText;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+import org.lwjgl.glfw.GLFW;
+
+/**
+ * The B-key points shop, kept as the PlayerSwap shop the user approved: an earn panel, then a grid of offer cards
+ * (icon, name, category or side restriction, price, purchase pips). Clicking a card arms it for three seconds and a
+ * second click buys it; the armed card shows a draining bar. A finished purchase inverts the card for one frame.
+ */
+public final class ShopScreen extends Screen {
+    private static final long CONFIRM_MS = 3000L;
+    private static final long STATUS_MS = 2600L;
+    private static Map<String, Integer> bought = Map.of();
+
+    private record Hit(int x1, int y1, int x2, int y2, Runnable click) {
+    }
+
+    private final List<Hit> hits = new ArrayList<>();
+    private long openedAt;
+    private String confirmId;
+    private long confirmAt;
+    private String flashId;
+    private long flashAt = -100_000L;
+    private int scroll;
+    private int maxScroll;
+    private int gridY0;
+    private int gridY1;
+    private String status;
+    private int statusColor;
+    private long statusAt = -100_000L;
+    private int mouseX;
+    private int mouseY;
+
+    public ShopScreen() {
+        super(Component.translatable("hunterwildcard.console.shop.title"));
+    }
+
+    /** Points and purchases from the server; reset when leaving a server. */
+    public static void register() {
+        ClientPlayNetworking.registerGlobalReceiver(HunterWildcardPackets.S2C_POINTS, (payload, context) ->
+                context.client().execute(() -> {
+                    ClientPoints.set(payload.points(), payload.reason());
+                    bought = Map.copyOf(payload.bought());
+                    if (Minecraft.getInstance().screen instanceof ShopScreen shop && payload.delta() < 0) {
+                        shop.purchased();
+                    }
+                }));
+    }
+
+    public static void reset() {
+        bought = Map.of();
+    }
+
+    /** Server answers to purchases. */
+    public static void receiveOperationResult(HunterWildcardPackets.OperationResultPayload payload) {
+        if (Minecraft.getInstance().screen instanceof ShopScreen shop && !payload.message().isEmpty()) {
+            shop.say(HunterWildcardText.fromSpec(payload.message()).getString(), payload.success() ? Ui.LIME : Ui.MAG);
+        }
+    }
+
+    @Override
+    protected void init() {
+        openedAt = Ui.now();
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
+    private void say(String message, int color) {
+        status = message;
+        statusColor = color;
+        statusAt = Ui.now();
+        Sfx.play(color == Ui.MAG ? Sfx.DENY : Sfx.CONFIRM, 0.6F);
+    }
+
+    private void purchased() {
+        flashId = confirmId;
+        flashAt = Ui.now();
+        confirmId = null;
+        Sfx.play(Sfx.POINTS, 0.6F);
+    }
+
+    private static String role() {
+        return ConsoleScreen.role();
+    }
+
+    private static String tr(String key, Object... args) {
+        return ConsoleScreen.tr(key, args);
+    }
+
+    private int acc(int color) {
+        return Ui.now() - openedAt < 12 * Ui.FRAME_MS && !Ui.reduce() ? Ui.PAPER : color;
+    }
+
+    /** Block {@code i} slides in from 22 pixels right, fast then slow; MIN_VALUE until it is due. */
+    private int enter(int i) {
+        long d = Ui.now() - openedAt - (long) ((4 + i * 2) * Ui.FRAME_MS);
+        if (d < 0 && !Ui.reduce()) {
+            return Integer.MIN_VALUE;
+        }
+        return Math.round(22 * (1 - Ui.remain(d)));
+    }
+
+    @Override
+    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+        g.fill(0, 0, width, height, Ui.alpha(Ui.INK, 0.86F));
+        Ui.scanlines(g, 0, 0, width, height, 0x06FFFFFF);
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        this.mouseX = mouseX;
+        this.mouseY = mouseY;
+        hits.clear();
+        Ui.fade = 1.0F;
+        Font font = this.font;
+        long t = Ui.now() - openedAt;
+        int cw = Math.min(width - 32, 400);
+        int x0 = (width - cw) / 2;
+        Ui.spaced(g, font, "SHOP", x0, 12, Ui.DIM, 1);
+        String title = tr("console.shop.title");
+        if (Ui.first(t, 3)) {
+            Ui.big(g, font, title, x0 - 3, 23, 2, Ui.LIME, false);
+        }
+        Ui.big(g, font, title, x0, 23, 2, Ui.PAPER, true);
+        String r = role();
+        String who = "none".equals(r) ? tr("console.shop.no_team") : tr("console.shop.identity", tr("console.team." + r));
+        Ui.text(g, font, who, x0 + font.width(title) * 2 + 10, 30, "none".equals(r) ? Ui.MAG : ConsoleScreen.teamColor(r), false);
+        String ps = String.valueOf(ClientPoints.points());
+        int pk = 3;
+        long pd = Ui.now() - ClientPoints.changedAt();
+        int px = x0 + cw - font.width(ps) * pk;
+        if (Ui.first(pd, 3)) {
+            Ui.big(g, font, String.valueOf(ClientPoints.before()), px - 3, 14, pk, Ui.alpha(Ui.MAG, 0.9F), false);
+        }
+        Ui.big(g, font, ps, px, 14, pk, Ui.first(pd) ? Ui.PAPER : acc(Ui.LIME), true);
+        String label = tr("console.points");
+        Ui.text(g, font, label, px - 5 - font.width(label), 30, Ui.MUTED, false);
+        float grow = Ui.steps(t, 1, 0.3F, 0.7F, 1.0F);
+        Ui.fill(g, x0, 44, x0 + Math.round(cw * grow), 45, Ui.alpha(Ui.PAPER, 0.12F));
+        body(g, x0, cw, 50, height - 20);
+        if (status != null && Ui.now() - statusAt < STATUS_MS) {
+            String msg = Ui.fit(font, status, cw - 12);
+            int w = font.width(msg) + 12;
+            boolean inv = Ui.first(Ui.now() - statusAt);
+            int y = height - 15;
+            Ui.plate(g, x0, y, w, 12, inv ? Ui.PAPER : Ui.alpha(Ui.INK, 0.95F), 2);
+            Ui.fill(g, x0, y + 2, x0 + 2, y + 10, statusColor);
+            Ui.text(g, font, msg, x0 + 7, y + 2, inv ? Ui.INK : Ui.PAPER, false);
+        } else {
+            Ui.textFit(g, font, tr("console.shop.footer"), x0, height - 13, cw, Ui.MUTED, false);
+        }
+        super.extractRenderState(g, mouseX, mouseY, partialTick);
+    }
+
+    private void body(GuiGraphicsExtractor g, int x0, int cw, int fy, int gy1) {
+        Font font = this.font;
+        if (confirmId != null && Ui.now() - confirmAt > CONFIRM_MS) {
+            confirmId = null;
+        }
+        // Earn panel: the ways to earn points, wrapped into as many lines as needed.
+        List<String[]> earn = new ArrayList<>();
+        for (ShopCatalog.Earn e : ShopCatalog.EARN) {
+            earn.add(new String[]{tr("console.shop.earn." + e.id()) + " ", "+" + e.amount()});
+        }
+        int lines = 1;
+        int cx = x0 + 8;
+        for (String[] e : earn) {
+            int iw = font.width(e[0] + e[1]);
+            if (cx > x0 + 8 && cx + iw > x0 + cw - 8) {
+                cx = x0 + 8;
+                lines++;
+            }
+            cx += iw + 10;
+        }
+        int fh = 18 + lines * 11;
+        int e1 = enter(1);
+        if (e1 != Integer.MIN_VALUE) {
+            int x = x0 + e1;
+            Ui.plate(g, x, fy, cw, fh, Ui.PANEL, 4);
+            Ui.fill(g, x, fy, x + cw - 4, fy + 1, Ui.alpha(Ui.PAPER, 0.07F));
+            String head = tr("console.shop.earn");
+            Ui.text(g, font, head, x + 8, fy + 4, Ui.PAPER, false);
+            Ui.spaced(g, font, "EARN", x + 14 + font.width(head), fy + 4, Ui.DIM, 1);
+            Ui.textRight(g, font, tr("console.shop.reset_note"), x + cw - 8, fy + 4, Ui.DIM, false);
+            int lx = x + 8;
+            int ly = fy + 15;
+            for (String[] e : earn) {
+                int iw = font.width(e[0] + e[1]);
+                if (lx > x + 8 && lx + iw > x + cw - 8) {
+                    lx = x + 8;
+                    ly += 11;
+                }
+                Ui.text(g, font, e[0], lx, ly, Ui.MUTED, false);
+                Ui.text(g, font, e[1], lx + font.width(e[0]), ly, acc(Ui.LIME), false);
+                lx += iw + 10;
+            }
+        }
+        grid(g, x0, cw, fy + fh + 6, gy1);
+    }
+
+    private void grid(GuiGraphicsExtractor g, int x0, int cw, int gy0, int gy1) {
+        Font font = this.font;
+        int gap = 5;
+        int minW = 74;
+        int ch = 46;
+        int cols = Math.max(1, (cw + gap) / (minW + gap));
+        int cwid = (cw - gap * (cols - 1)) / cols;
+        List<ShopCatalog.Offer> offers = ShopCatalog.OFFERS;
+        int rows = (offers.size() + cols - 1) / cols;
+        int contentH = rows * (ch + gap) - gap;
+        maxScroll = Math.max(0, contentH - (gy1 - gy0));
+        scroll = Math.max(0, Math.min(maxScroll, scroll));
+        gridY0 = gy0;
+        gridY1 = gy1;
+        g.enableScissor(x0 - 4, gy0, x0 + cw + 4, gy1);
+        String r = role();
+        int points = ClientPoints.points();
+        for (int i = 0; i < offers.size(); i++) {
+            ShopCatalog.Offer it = offers.get(i);
+            int col = i % cols;
+            int row = i / cols;
+            int e = enter(2 + row);
+            if (e == Integer.MIN_VALUE) {
+                continue;
+            }
+            int x = x0 + col * (cwid + gap) + e;
+            int y = gy0 + row * (ch + gap) - scroll;
+            if (y > gy1 || y + ch < gy0) {
+                continue;
+            }
+            int owned = bought.getOrDefault(it.id(), 0);
+            boolean full = owned >= it.limit();
+            boolean afford = points >= it.cost();
+            String only = it.only() == null ? null : it.only() == PlayerRole.HUNTER ? "hunter" : "runner";
+            boolean barred = "none".equals(r) || (only != null && !only.equals(r));
+            boolean hover = mouseX >= x && mouseX < x + cwid && mouseY >= Math.max(y, gy0) && mouseY < Math.min(y + ch, gy1);
+            boolean armed = it.id().equals(confirmId);
+            boolean flash = it.id().equals(flashId) && Ui.first(Ui.now() - flashAt);
+            Ui.plate(g, x, y, cwid, ch, flash ? Ui.PAPER : hover && !full && !barred ? Ui.PANEL2 : Ui.PANEL, 4);
+            if ((!afford || barred) && !full) {
+                Ui.stripes(g, x + 1, y + 1, cwid - 2, ch - 2, Ui.alpha(Ui.PAPER, 0.035F), 0);
+            }
+            Ui.fade = full || barred ? 0.4F : 1.0F;
+            Ui.fill(g, x + 5, y + 5, x + 21, y + 21, 0xFF24242C);
+            Icons.draw(g, it.icon(), x + 5, y + 5, 2);
+            String name = it.stack().getHoverName().getString() + (it.count() > 1 ? " ×" + it.count() : "");
+            Ui.text(g, font, Ui.fit(font, name, cwid - 30), x + 25, y + 5, flash ? Ui.INK : Ui.PAPER, !flash);
+            String sub = only != null ? tr("console.shop.only", tr("console.team." + only)) : tr("console.shop.cat." + it.category());
+            Ui.text(g, font, Ui.fit(font, sub, cwid - 30), x + 25, y + 15, only != null ? ConsoleScreen.teamColor(only) : Ui.DIM, false);
+            String cost = String.valueOf(it.cost());
+            Ui.big(g, font, cost, x + 5, y + 26, 2, afford ? acc(Ui.LIME) : Ui.MAG, true);
+            Ui.text(g, font, tr("console.shop.unit"), x + 7 + font.width(cost) * 2, y + 33, Ui.MUTED, false);
+            if (it.limit() <= 6) {
+                for (int p = 0; p < it.limit(); p++) {
+                    int qx = x + cwid - 6 - (it.limit() - p) * 5;
+                    Ui.fill(g, qx, y + 36, qx + 3, y + 40, p < owned ? Ui.PAPER : Ui.alpha(Ui.PAPER, 0.2F));
+                }
+            }
+            Ui.fade = 1.0F;
+            String note = null;
+            int noteColor = Ui.MAG;
+            if (full) {
+                note = tr("console.shop.full");
+                noteColor = Ui.MUTED;
+            } else if (barred && hover) {
+                note = tr("none".equals(r) ? "console.shop.no_team_short" : "console.shop.wrong_side");
+            } else if (!afford && hover) {
+                note = tr("console.shop.short", it.cost() - points);
+            }
+            if (note != null) {
+                Ui.textRight(g, font, note, x + cwid - 6, y + 26, noteColor, false);
+            }
+            if (hover && !full && !barred && !armed) {
+                Ui.frame(g, x, y, cwid, ch, Ui.alpha(Ui.LIME, 0.7F));
+            }
+            if (armed) {
+                float left = 1 - (Ui.now() - confirmAt) / (float) CONFIRM_MS;
+                Ui.frame(g, x, y, cwid, ch, Ui.LIME);
+                Ui.fill(g, x + 1, y + ch - 11, x + 1 + Math.round((cwid - 2) * left), y + ch - 1, Ui.LIME);
+                Ui.text(g, font, Ui.fit(font, tr("console.shop.confirm"), cwid - 10), x + 5, y + ch - 10, Ui.INK, false);
+            }
+            int top = Math.max(y, gy0);
+            int bottom = Math.min(y + ch, gy1);
+            if (bottom > top) {
+                hits.add(new Hit(x, top, x + cwid, bottom, () -> buy(it, only)));
+            }
+        }
+        g.disableScissor();
+        if (maxScroll > 0) {
+            int th = Math.max(10, Math.round((gy1 - gy0) * (float) (gy1 - gy0) / contentH));
+            int ty = gy0 + Math.round((gy1 - gy0 - th) * scroll / (float) maxScroll);
+            Ui.fill(g, x0 + cw + 6, gy0, x0 + cw + 7, gy1, Ui.alpha(Ui.PAPER, 0.08F));
+            Ui.fill(g, x0 + cw + 5, ty, x0 + cw + 8, ty + th, acc(Ui.LIME));
+        }
+    }
+
+    private void buy(ShopCatalog.Offer it, String only) {
+        String r = role();
+        String name = it.stack().getHoverName().getString();
+        var sync = ClientGameStatus.latest();
+        if (sync == null || !sync.config().shopEnabled()) {
+            say(tr("console.shop.disabled"), Ui.MAG);
+        } else if ("none".equals(r)) {
+            say(tr("console.shop.need_team"), Ui.MAG);
+        } else if (sync.gameState() != GameState.RUNNING) {
+            say(tr("console.shop.not_running"), Ui.MAG);
+        } else if (only != null && !only.equals(r)) {
+            say(tr("console.shop.side_only", name, tr("console.team." + only)), Ui.MAG);
+        } else if (bought.getOrDefault(it.id(), 0) >= it.limit()) {
+            say(tr("console.shop.limit", name), Ui.MAG);
+        } else if (ClientPoints.points() < it.cost()) {
+            say(tr("console.shop.need_points", it.cost() - ClientPoints.points()), Ui.MAG);
+        } else if (it.id().equals(confirmId) && Ui.now() - confirmAt <= CONFIRM_MS) {
+            if (ClientPlayNetworking.canSend(HunterWildcardPackets.C2S_SHOP_BUY)) {
+                ClientPlayNetworking.send(new HunterWildcardPackets.ShopBuyPayload(it.id()));
+            }
+        } else {
+            confirmId = it.id();
+            confirmAt = Ui.now();
+            Sfx.play(Sfx.CLICK, 0.6F);
+        }
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
+        if (click.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+            for (int i = hits.size() - 1; i >= 0; i--) {
+                Hit h = hits.get(i);
+                if (click.x() >= h.x1() && click.x() < h.x2() && click.y() >= h.y1() && click.y() < h.y2()) {
+                    h.click().run();
+                    return true;
+                }
+            }
+        }
+        return super.mouseClicked(click, doubled);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mx, double my, double horizontal, double vertical) {
+        if (my >= gridY0 && my < gridY1 && maxScroll > 0) {
+            scroll = Math.max(0, Math.min(maxScroll, scroll - (int) Math.round(vertical * 16)));
+            return true;
+        }
+        return super.mouseScrolled(mx, my, horizontal, vertical);
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent input) {
+        if (com.xiaoming.hunterwildcard.client.key.HunterWildcardKeyBindings.isShopKey(input)) {
+            onClose();
+            return true;
+        }
+        return super.keyPressed(input);
+    }
+}

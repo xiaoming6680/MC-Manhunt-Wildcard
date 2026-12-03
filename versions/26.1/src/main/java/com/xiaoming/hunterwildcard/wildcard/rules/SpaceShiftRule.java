@@ -1,5 +1,7 @@
 package com.xiaoming.hunterwildcard.wildcard.rules;
 
+import com.xiaoming.hunterwildcard.wildcard.SafeSpots;
+import net.minecraft.core.BlockPos;
 import com.xiaoming.hunterwildcard.game.GameContext;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
 import com.xiaoming.hunterwildcard.wildcard.WildcardRule;
@@ -54,9 +56,11 @@ public class SpaceShiftRule implements WildcardRule {
     }
 
     private void shift(GameContext context) {
+        // Only players in the field: a spectator waiting to respawn may hover over lava or the void, and an out
+        // player can fly anywhere; their spots must never be dealt to someone alive.
         Map<ServerLevel, List<ServerPlayer>> byWorld = new LinkedHashMap<>();
-        for (ServerPlayer player : context.getParticipants()) {
-            if (player.isAlive() && player.level() instanceof ServerLevel world) {
+        for (ServerPlayer player : context.getActiveParticipants()) {
+            if (player.level() instanceof ServerLevel world) {
                 byWorld.computeIfAbsent(world, ignored -> new ArrayList<>()).add(player);
             }
         }
@@ -77,9 +81,18 @@ public class SpaceShiftRule implements WildcardRule {
             Collections.shuffle(positions, context.getRandom());
             for (int i = 0; i < players.size(); i++) {
                 ServerPlayer player = players.get(i);
-                Vec3 destination = positions.get(i);
-                Vec3 origin = positions.get(i);
-                player.teleportTo(world, destination.x, destination.y, destination.z, Set.of(), player.getYRot(), player.getXRot(), false);
+                Vec3 origin = player.position();
+                // The spot may belong to someone gliding, jumping or riding: land on the ground below it instead.
+                BlockPos landing = SafeSpots.landing(world, positions.get(i));
+                if (landing == null) {
+                    continue;
+                }
+                player.stopRiding();
+                if (player.isFallFlying()) {
+                    player.stopFallFlying();
+                }
+                player.setDeltaMovement(Vec3.ZERO);
+                player.teleportTo(world, landing.getX() + 0.5, landing.getY(), landing.getZ() + 0.5, Set.of(), player.getYRot(), player.getXRot(), false);
                 player.fallDistance = 0.0F;
                 world.playSound(null, origin.x, origin.y, origin.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.0F, 0.7F);
                 world.sendParticles(ParticleTypes.PORTAL, origin.x, origin.y + 1.0, origin.z, 50, 0.4, 0.8, 0.4, 0.6);

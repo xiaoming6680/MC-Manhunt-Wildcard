@@ -24,9 +24,7 @@ processResources {
         expand version: project.version
         filter { line -> line.replace('"minecraft": "1.21.11"', '"minecraft": "' + minecraft_version + '"').replace('"java": ">=21"', '"java": ">=25"') }
     }
-    filesMatching('hunterwildcard.mixins.json') {
-        filter { line -> line.replace('JAVA_21', 'JAVA_25').replace('"TiltGeometryMixin",', '"TiltGeometryMixin", "TiltFluidEyesMixin",') }
-    }
+    // hunterwildcard.mixins.json for 26.x lives in versions/26.1/src/main/resources and takes precedence.
 }
 tasks.withType(JavaCompile).configureEach { options.release = 25; options.encoding = 'UTF-8'; options.compilerArgs += ['-Xmaxerrs', '500'] }
 java { sourceCompatibility = JavaVersion.VERSION_25; targetCompatibility = JavaVersion.VERSION_25; withSourcesJar() }
@@ -47,6 +45,8 @@ def adaptSource = { String line ->
         .replace('.getClientLevel().waitForChunksRender()', '.getConnection().waitForChunksRender()')
         .replace('EntityType.BLAZE', 'net.minecraft.world.entity.EntityTypes.BLAZE')
         .replace('Items.YELLOW_WOOL', 'net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.withDefaultNamespace("yellow_wool"))')
+        .replace('.getMainCamera()', '.mainCamera()')
+        .replace('EntityType.BLOCK_DISPLAY', 'net.minecraft.world.entity.EntityTypes.BLOCK_DISPLAY')
         .replace('team.setColor(color)', 'team.setColor(java.util.Optional.of(net.minecraft.world.scores.TeamColor.valueOf(color.name())))')
 }
 def generatedMain = tasks.register('prepareVersionSources', Sync) {
@@ -75,4 +75,5 @@ def generatedTests = tasks.register('prepareVersionTests', Sync) {
     filter { String line -> adaptSource(line) }
 }
 sourceSets.gametest.java.setSrcDirs([generatedTests])
-sourceSets.gametest.resources.srcDir '../../src/gametest/resources'
+sourceSets.gametest.resources.setSrcDirs(['../26.1/src/gametest/resources', '../../src/gametest/resources'])
+tasks.named('processGametestResources') { duplicatesStrategy = DuplicatesStrategy.EXCLUDE }

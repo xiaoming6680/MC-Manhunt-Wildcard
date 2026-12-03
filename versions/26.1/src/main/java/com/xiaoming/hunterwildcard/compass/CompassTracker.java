@@ -140,7 +140,10 @@ public class CompassTracker {
         for (ServerPlayer runner : trackableRunners(context)) {
             boolean sameDimension = runner.level() == hunter.level();
             int distance = sameDimension ? PlayerUtil.roundDistance(Math.sqrt(hunter.distanceToSqr(runner))) : -1;
-            entries.add(new CompassTargetEntry(runner.getUUID(), PlayerUtil.displayNameSpec(runner), distance, sameDimension, runner.getUUID().equals(selected)));
+            int dx = sameDimension ? (int) Math.round(runner.getX() - hunter.getX()) : 0;
+            int dz = sameDimension ? (int) Math.round(runner.getZ() - hunter.getZ()) : 0;
+            entries.add(new CompassTargetEntry(runner.getUUID(), PlayerUtil.displayNameSpec(runner), distance, sameDimension,
+                    runner.getUUID().equals(selected), dx, dz, runner.level().dimension().identifier().toString()));
         }
         HunterWildcardPackets.sendCompassMenu(hunter, entries, selected == null);
     }

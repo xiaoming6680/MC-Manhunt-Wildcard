@@ -47,6 +47,11 @@ public abstract class TiltPlayerFrameMixin implements TiltTrackedGravity {
     @Override public void hunterwildcard$gravity(Direction direction) {
         ((Player)(Object)this).getEntityData().set(HUNTERWILDCARD_GRAVITY,direction.ordinal());
     }
+    /** Gliding runs vanilla elytra physics in world axes and would carry a tilted player out of the frame. */
+    @Inject(method="tryToStartFallFlying",at=@At("HEAD"),cancellable=true)
+    private void hunterwildcard$noGlide(CallbackInfoReturnable<Boolean> cir) {
+        if(TiltFrame.active((Player)(Object)this)) cir.setReturnValue(false);
+    }
     @Inject(method="canPlayerFitWithinBlocksAndEntitiesWhen",at=@At("HEAD"),cancellable=true)
     private void hunterwildcard$poseSpace(Pose pose,CallbackInfoReturnable<Boolean> cir) {
         Player player=(Player)(Object)this;

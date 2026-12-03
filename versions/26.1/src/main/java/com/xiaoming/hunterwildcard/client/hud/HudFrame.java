@@ -1,0 +1,96 @@
+package com.xiaoming.hunterwildcard.client.hud;
+
+import com.xiaoming.hunterwildcard.client.ClientGameStatus;
+import com.xiaoming.hunterwildcard.client.console.Ui;
+import com.xiaoming.hunterwildcard.client.render.SupplyDropsClient;
+import com.xiaoming.hunterwildcard.game.GameState;
+import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.SyncConfigPayload;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * One frame of the HUD in HUD pixels (GUI pixels divided by the HUD scale): the graphics, the clock, the synced round,
+ * the view, and the layout values the elements hand to each other in drawing order (centre slot under the chips, top
+ * and bottom of the right-hand column, bottom of the kill feed).
+ */
+final class HudFrame {
+    final GuiGraphicsExtractor g;
+    final Font font;
+    final long now;
+    final int gw;
+    final int gh;
+    /** Latest server sync; null when the server does not run the mod. */
+    final SyncConfigPayload sync;
+    final GameState state;
+    final String team;
+    /** Position and heading of the camera entity (a spectated teammate while dead). */
+    final Vec3 eye;
+    final float yaw;
+    final ResourceKey<Level> dimension;
+
+    /** Top of the centre slot, set by {@link TopRail} under the rail and chips. */
+    int slotY = HudLayout.SLOT_MIN;
+    /** Bottom of the rail and chips (0 when nothing is drawn there); the vanilla boss bars move below it. */
+    int topBottom;
+    /** Top of the right-hand column: below the vanilla effect icons, then below the key panel. */
+    int rightTop;
+    /** Bottom limit of the right-hand column: above the supply-drop card when it is shown. */
+    int rightLimit;
+    /** Bottom of the kill feed, where the points toasts start. */
+    int feedBottom;
+
+    private HudFrame(GuiGraphicsExtractor g, Minecraft mc, float scale) {
+        this.g = g;
+        this.font = mc.font;
+        this.now = Ui.now();
+        this.gw = (int) (g.guiWidth() / scale);
+        this.gh = (int) (g.guiHeight() / scale);
+        this.sync = ClientGameStatus.latest();
+        this.state = sync == null ? null : sync.gameState();
+        this.team = sync == null ? "none" : HudLayout.team(sync.playerRole());
+        Entity camera = mc.getCameraEntity() != null ? mc.getCameraEntity() : mc.player;
+        this.eye = camera.position();
+        this.yaw = camera.getYRot();
+        this.dimension = mc.level == null ? Level.OVERWORLD : mc.level.dimension();
+        this.rightTop = Math.max(HudLayout.inset(), (int) Math.ceil(effectIconsBottom(mc) / scale) + 2);
+        this.rightLimit = SupplyDropsClient.visibleDrops().isEmpty()
+                ? gh - 40
+                : (int) (SupplyDropsClient.cardTop(g.guiHeight()) / scale) - 3;
+        this.feedBottom = rightTop;
+    }
+
+    static HudFrame capture(GuiGraphicsExtractor g, Minecraft mc, float scale) {
+        return new HudFrame(g, mc, scale);
+    }
+
+    boolean running() {
+        return state == GameState.RUNNING;
+    }
+
+    boolean inGame() {
+        return state == GameState.PREPARING || state == GameState.RUNNING;
+    }
+
+    /** Bottom of the vanilla status-effect icons at the top right, in GUI pixels (0 without icons). */
+    private static int effectIconsBottom(Minecraft mc) {
+        boolean beneficial = false;
+        boolean harmful = false;
+        for (MobEffectInstance effect : mc.player.getActiveEffects()) {
+            if (!effect.showIcon()) {
+                continue;
+            }
+            if (effect.getEffect().value().isBeneficial()) {
+                beneficial = true;
+            } else {
+                harmful = true;
+            }
+        }
+        return harmful ? 52 : beneficial ? 26 : 0;
+    }
+}

@@ -21,12 +21,17 @@ public class HunterWildcardMod implements ModInitializer {
     public void onInitialize() {
         HunterWildcardSounds.register();
         BackroomsBlocks.register();
+        com.xiaoming.hunterwildcard.block.RiftGate.register();
+        com.xiaoming.hunterwildcard.duel.Arena.register();
         BackroomsDimension.register();
         BackroomsSession.initialize();
         HunterWildcardPackets.registerPayloadTypes();
         HunterWildcardPackets.registerServerReceivers();
         com.xiaoming.hunterwildcard.wildcard.rules.PearlFrenzyRule.registerEvents();
+        SupplyDropRule.registerEvents();
         ServerTickEvents.END_SERVER_TICK.register(SupplyDropRule::tickTrackedDrops);
+        ServerTickEvents.END_SERVER_TICK.register(com.xiaoming.hunterwildcard.wildcard.rules.BlockDecayRule::tickPending);
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> com.xiaoming.hunterwildcard.wildcard.rules.BlockDecayRule.clearPending());
         ServerTickEvents.END_SERVER_TICK.register(com.xiaoming.hunterwildcard.wildcard.rules.WorldTiltPhysics::tick);
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> com.xiaoming.hunterwildcard.wildcard.rules.WorldTiltPhysics.clear());
         GameManager.getInstance().registerEvents();

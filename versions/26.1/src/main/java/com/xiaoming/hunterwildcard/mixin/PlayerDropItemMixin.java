@@ -23,10 +23,10 @@ public class PlayerDropItemMixin {
         }
 
         ServerPlayer player = (ServerPlayer) (Object) this;
-        if (!player.getInventory().add(stack.copy())) {
-            // Inventory full: keep the item in the player's hands instead of letting it hit the floor.
-            player.setItemInHand(player.getUsedItemHand(), stack.copy());
-        }
+        // Put it back if there is room. With a full inventory the sword is simply dropped from existence: the
+        // card hands out a new one as soon as a slot frees up. Overwriting the main hand used to delete
+        // whatever the runner held there.
+        player.getInventory().add(stack.copy());
         cir.setReturnValue(null);
     }
 

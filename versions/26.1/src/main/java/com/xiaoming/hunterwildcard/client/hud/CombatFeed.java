@@ -1,98 +1,239 @@
 package com.xiaoming.hunterwildcard.client.hud;
 
-import com.xiaoming.hunterwildcard.client.HunterWildcardClientText;
-import com.xiaoming.hunterwildcard.client.ui.*;
+import com.xiaoming.hunterwildcard.client.console.ClientPoints;
+import com.xiaoming.hunterwildcard.client.console.Sfx;
+import com.xiaoming.hunterwildcard.client.console.Ui;
+import com.xiaoming.hunterwildcard.client.ui.DisplayPreferences;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
-import java.util.*;
-import net.minecraft.client.Minecraft;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
-import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.world.item.Items;
 
-/** A bounded, priority-aware event feed; lifetime starts only when a card becomes visible. */
+/**
+ * The right-hand column of the HUD under the key panel: the kill feed and the points toasts.
+ *
+ * <ul>
+ * <li>Feed (up to four cards, newest at the bottom): a kill reads "attacker › victim" in team colours with one muted
+ * line under it (lives left, out, kill-target progress); other notices (respawn, objective update) show their title
+ * and text, a repeated notice counts up instead of stacking. A card slides in 40 px from the right fast-then-slow
+ * with its first frame inverted, stays for the feedback-hold preference, then leaves to the right in four one-frame
+ * steps. It moves under the rail when it would overlap it and stops above the supply-drop card.</li>
+ * <li>Points toasts (when the server reports a gain with a reason): a large lime "+N" and the reason, in and out like
+ * a feed card, 2.7 s each.</li>
+ * </ul>
+ *
+ * <p>Victory notices are not cards: they raise the result banner ({@link Banners}).</p>
+ */
 public final class CombatFeed {
-    private static final List<Entry> entries=new ArrayList<>();
-    private CombatFeed() {}
-    public static void clear(){entries.clear();}
-    private static String tr(String s){return HunterWildcardClientText.translate(s);}
-    private static String key(String s){return HunterWildcardText.key(s);}
-    public static void kill(String hunter,String runner,int current,int target,boolean environment){
-        Entry e=new Entry(key(environment?"hud.feedback.env_kill.title":"hud.feedback.kill.title"),hunter,runner,
-            "kill",90,current,Math.max(1,target));
-        e.environment=environment;enqueue(e);
-        var sm=Minecraft.getInstance().getSoundManager();
-        sm.play(SimpleSoundInstance.forUI(SoundEvents.ARROW_HIT_PLAYER,environment?0.75F:1.0F));
-    }
-    public static void notice(String title,String a,String b,String style){
-        if ("kill".equals(style) && a != null && a.startsWith(key("hud.feedback.versus")+HunterWildcardText.SPEC_SEPARATOR)) {
-            String[] parts=a.split(HunterWildcardText.SPEC_SEPARATOR,-1);
-            if(parts.length==3){Entry e=new Entry(title,parts[1],parts[2],"kill",90,0,0);e.status=b;e.environment=title.contains("env_kill");enqueue(e);Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.ARROW_HIT_PLAYER,e.environment?0.75F:1F));return;}
+    private static final int SHOWN = 4;
+    private static final int KEPT = 16;
+    private static final int CARD_H = 23;
+    private static final long TOAST_MS = 2700L;
+    private static final long TOAST_OUT_MS = 2500L;
+    private static final List<Entry> ENTRIES = new ArrayList<>();
+    private static final List<Toast> TOASTS = new ArrayList<>();
+    private static long pointsSeen = ClientPoints.changedAt();
+
+    /** A feed card: "a › b" when {@code versus}, otherwise the title {@code a}; {@code sub} is the muted line. */
+    private static final class Entry {
+        final long t0;
+        final boolean versus;
+        final String a;
+        final int ca;
+        final String b;
+        final int cb;
+        final String sub;
+        final String key;
+        int count = 1;
+
+        Entry(boolean versus, String a, int ca, String b, int cb, String sub, String key) {
+            this.t0 = Ui.now();
+            this.versus = versus;
+            this.a = a;
+            this.ca = ca;
+            this.b = b;
+            this.cb = cb;
+            this.sub = sub;
+            this.key = key;
         }
-        int priority=title.contains("victory")?100:style.equals("kill")||title.contains("eliminat")||title.contains("out")?80:style.equals("respawn")?60:20;
-        if(priority<60) for(Entry e:entries) if(e.title.equals(title)&&e.a.equals(a)&&e.b.equals(b)){e.count++;return;}
-        enqueue(new Entry(title,a,b,style,priority,-1,-1));
     }
-    private static void enqueue(Entry e){
-        if(entries.size()>=64){Entry remove=entries.stream().filter(x->x.shown<0).min(Comparator.comparingInt(x->x.priority)).orElse(entries.get(entries.size()-1));entries.remove(remove);}
-        int index=0;while(index<entries.size() && (entries.get(index).shown>=0 || entries.get(index).priority>=e.priority))index++;
-        entries.add(index,e);
+
+    private record Toast(long t0, int amount, String reason) {
     }
-    public static int queuedCount(){return entries.size();}
-    public static void render(GuiGraphicsExtractor c,int reservedTop){
-        var mc=Minecraft.getInstance();if(mc.player==null||mc.options.hideGui||entries.isEmpty())return;
-        var prefs=DisplayPreferences.get;long now=System.currentTimeMillis();
-        int lifetime=prefs.feedbackHoldSeconds*1000+400;
-        entries.removeIf(e->e.shown>=0 && now-e.shown>=lifetime);
-        int sw=c.guiWidth(),sh=c.guiHeight();
-        float scale=Math.min(prefs.scale,Math.max(0.6F,(sw-16)/240F));
-        int height=60;
-        int top=Math.max(prefs.inset,reservedTop), bottom=sh-50;
-        scale=Math.min(scale,Math.max(0.6F,(sh-top-26)/(float)height));
-        // Keep the original horizontal length; tighten only vertical spacing.
-        int width=Math.min(260,Math.max(168,(int)(sw*0.48F/scale)));
-        if(mc.level!=null && mc.level.getScoreboard().getDisplayObjective(net.minecraft.world.scores.DisplaySlot.SIDEBAR)!=null) bottom=Math.min(bottom,sh/2-8);
-        int count=Math.min(2,Math.max(0,(bottom-top)/(Math.round(height*scale)+6)));
-        // On small windows prefer one readable card, below mechanic key hints.
-        if(count==0 && top+height*scale<sh-24)count=1;
-        for(int i=0;i<Math.min(count,entries.size());i++){
-            Entry e=entries.get(i);if(e.shown<0)e.shown=now;
-            long age=now-e.shown;float alpha=Math.min(1,age/140F)*Math.min(1,(lifetime-age)/220F);
-            int x=sw-prefs.inset-Math.round(width*scale);
-            if(!prefs.reducedMotion)x+=Math.round((1-alpha)*(width*scale+8));
-            int y=top+i*(Math.round(height*scale)+6);
-            var m=c.pose();m.pushMatrix();m.translate(x,y);m.scale(scale,scale);
-            int accent=e.environment?UiTheme.WARNING:e.style.equals("kill")?UiTheme.HUNTER:e.style.equals("runner")?UiTheme.RUNNER:e.style.equals("respawn")?UiTheme.RUNNER:UiTheme.WILDCARD;
-            int bg=(Math.round(255*prefs.opacity/100F)<<24)|0x1C232C;
-            c.fill(0,0,width,height,bg);c.fill(0,0,3,height,accent);
-            if(prefs.killFlash&&!prefs.reducedMotion&&e.style.equals("kill")&&age<240)c.fill(3,0,width,height,((int)(55*(1-age/240F))<<24)|(accent&0xFFFFFF));
-            c.item((e.style.equals("kill")?Items.IRON_SWORD:Items.PAPER).getDefaultInstance(),9,4);
-            text(c,tr(e.title)+(e.count>1?" ×"+e.count:""),31,6,width-40,accent);
-            if(e.target>=0){
-                text(c,tr(key("ui.kill.attacker"))+" "+tr(e.a),10,22,width-20,UiTheme.HUNTER);
-                text(c,tr(key("ui.kill.victim"))+" "+tr(e.b),10,33,width-20,UiTheme.RUNNER);
-                String progress=e.target==0?tr(e.status):e.current>=e.target?tr(key("hud.feedback.kill_target.complete")):e.current+" / "+e.target+" · "+tr(HunterWildcardText.spec("ui.kill.remaining",Math.max(0,e.target-e.current)));
-                text(c,progress,10,44,width-20,UiTheme.WARNING);
-                if(e.target>0){c.fill(10,55,width-10,57,UiTheme.BORDER);c.fill(10,55,10+Math.round((width-20)*Math.clamp(e.current/(float)e.target,0,1)),57,accent);}
-            }else{
-                var lines=mc.font.split(Component.literal(tr(e.a)),width-20);
-                for(int j=0;j<Math.min(2,lines.size());j++)c.text(mc.font,lines.get(j),10,22+j*11,UiTheme.TEXT,false);
-                text(c,tr(e.b),10,44,width-20,UiTheme.WARNING);
+
+    private CombatFeed() {
+    }
+
+    public static void clear() {
+        ENTRIES.clear();
+        TOASTS.clear();
+    }
+
+    /** Cards currently held by the feed. */
+    public static int queuedCount() {
+        return ENTRIES.size();
+    }
+
+    /** Kill-count mode: a hunter (or the environment) killed a runner; the line under it shows the kill target. */
+    public static void kill(String hunter, String runner, int current, int target, boolean environment) {
+        String progress = target > 0 && current >= target
+                ? HudLayout.tr("hud.feedback.kill_target.complete")
+                : HudLayout.tr("hud2.feed.kill_progress", current, Math.max(1, target));
+        push(new Entry(true, HudLayout.spec(hunter), environment ? Ui.MUTED : Ui.HUNT, HudLayout.spec(runner), Ui.RUN, progress, ""));
+    }
+
+    /**
+     * Generic HUD feedback from the server (title, two lines, style), all translation specs. A first line of the form
+     * "versus␟attacker␟victim" becomes a kill card; the victory titles raise the result banner instead.
+     */
+    public static void notice(String title, String line1, String line2, String style) {
+        String t = title == null ? "" : title;
+        String first = line1 == null ? "" : line1;
+        String second = line2 == null ? "" : line2;
+        String s = style == null ? "neutral" : style;
+        boolean runnersWon = t.equals(HunterWildcardText.key("hud.feedback.runner_victory.title"));
+        if (runnersWon || t.equals(HunterWildcardText.key("hud.feedback.hunter_victory.title"))) {
+            Banners.victory(runnersWon, first);
+            return;
+        }
+        String[] parts = first.split(HunterWildcardText.SPEC_SEPARATOR, -1);
+        if (parts.length == 3 && parts[0].equals(HunterWildcardText.key("hud.feedback.versus"))) {
+            boolean runnerFirst = "runner".equals(s);
+            int ca = runnerFirst ? Ui.RUN : parts[1].equals(HunterWildcardText.key("common.environment")) ? Ui.MUTED : Ui.HUNT;
+            push(new Entry(true, HudLayout.spec(parts[1]), ca, HudLayout.spec(parts[2]), runnerFirst ? Ui.HUNT : Ui.RUN,
+                    HudLayout.spec(second.isBlank() ? t : second), ""));
+            return;
+        }
+        String key = t + '\n' + first + '\n' + second;
+        for (Entry e : ENTRIES) {
+            if (!e.versus && e.key.equals(key)) {
+                e.count++;
+                return;
             }
-            // Thin lifetime indicator is separate from the kill-target progress.
-            c.fill(0,height-1,Math.round(width*Math.max(0,1-age/(float)lifetime)),height,UiTheme.MUTED);
-            m.popMatrix();
         }
-        if(count>0 && entries.size()>count) c.text(mc.font,Component.translatable("hunterwildcard.ui.feed.queued",entries.size()-count),sw-prefs.inset-92,top+count*(Math.round(height*scale)+6),UiTheme.TEXT,true);
+        push(new Entry(false, HudLayout.spec(t), styleColor(s), "", 0, HudLayout.join(HudLayout.spec(first), HudLayout.spec(second)), key));
     }
-    private static void text(GuiGraphicsExtractor c,String value,int x,int y,int width,int color){
-        var font=Minecraft.getInstance().font;
-        if(font.width(value)>width)value=font.plainSubstrByWidth(value,Math.max(1,width-font.width("…")))+"…";
-        c.text(font,Component.literal(value),x,y,color,false);
+
+    /** Objective notice (for example the distance to the target point) as a feed card. */
+    public static void objectiveNotice(String message, String style) {
+        if (message != null && !message.isBlank()) {
+            notice(HunterWildcardText.key("hud.objective.notice_title"), message, "", style);
+        }
     }
-    private static final class Entry{
-        final String title,a,b,style;final int priority,current,target;long shown=-1;int count=1;boolean environment;String status="";
-        Entry(String title,String a,String b,String style,int priority,int current,int target){this.title=title==null?"":title;this.a=a==null?"":a;this.b=b==null?"":b;this.style=style==null?"neutral":style;this.priority=priority;this.current=current;this.target=target;}
+
+    private static int styleColor(String style) {
+        return switch (style) {
+            case "runner", "coordinate", "time", "item" -> Ui.RUN;
+            case "hunter", "kill" -> Ui.HUNT;
+            case "respawn" -> Ui.LIME;
+            default -> Ui.MUTED;
+        };
+    }
+
+    private static void push(Entry e) {
+        ENTRIES.add(e);
+        while (ENTRIES.size() > KEPT) {
+            ENTRIES.removeFirst();
+        }
+        Sfx.play(Sfx.BLIP, 0.5F);
+    }
+
+    /** A gain reported by the server with a reason becomes a toast. */
+    static void pollPoints(HudFrame f) {
+        long changed = ClientPoints.changedAt();
+        if (changed == pointsSeen) {
+            return;
+        }
+        pointsSeen = changed;
+        int gain = ClientPoints.points() - ClientPoints.before();
+        if (gain > 0 && !ClientPoints.reason().isBlank()) {
+            TOASTS.add(new Toast(f.now, gain, HudLayout.spec(ClientPoints.reason())));
+            Sfx.play(Sfx.POINTS, 0.6F);
+        }
+    }
+
+    // ---------------------------------------------------------------- drawing
+
+    static void render(HudFrame f) {
+        long stay = DisplayPreferences.get.feedbackHoldSeconds * 1000L;
+        ENTRIES.removeIf(e -> f.now - e.t0 >= stay + 400);
+        int maxW = Math.max(60, Math.min(220, f.gw / 2));
+        List<Entry> recent = ENTRIES.subList(Math.max(0, ENTRIES.size() - SHOWN), ENTRIES.size());
+        int widest = 0;
+        for (Entry e : recent) {
+            widest = Math.max(widest, width(f.font, e, maxW));
+        }
+        int railRight = Math.round((f.gw + HudLayout.railW(f.gw)) / 2.0F);
+        int y = f.gw - HudLayout.inset() - widest >= railRight + 4
+                ? f.rightTop
+                : Math.max(f.rightTop, HudLayout.RAIL_Y + HudLayout.RAIL_H + 6);
+        int fit = Math.max(0, Math.min(recent.size(), (f.rightLimit - y + 3) / (CARD_H + 3)));
+        for (Entry e : recent.subList(recent.size() - fit, recent.size())) {
+            drawEntry(f, e, y, width(f.font, e, maxW), stay);
+            y += CARD_H + 3;
+        }
+        f.feedBottom = y;
+        renderToasts(f);
+    }
+
+    private static String title(Entry e) {
+        return e.count > 1 ? HudLayout.tr("hud2.feed.repeat", e.a, e.count) : e.a;
+    }
+
+    private static int width(Font font, Entry e, int maxW) {
+        int head = e.versus ? font.width(e.a) + 18 + font.width(e.b) : font.width(title(e));
+        return Math.min(maxW, Math.max(head, font.width(e.sub)) + 16);
+    }
+
+    private static void drawEntry(HudFrame f, Entry e, int y, int w, long stay) {
+        GuiGraphicsExtractor g = f.g;
+        Font font = f.font;
+        long dt = f.now - e.t0;
+        int x = f.gw - HudLayout.inset() - w + Math.round(40 * (1 - Ui.remain(dt)));
+        if (dt > stay) {
+            x += Math.round(Ui.steps(dt - stay, 1, 12.0F, 30.0F, 70.0F, 200.0F));
+        }
+        Ui.plate(g, x, y, w, CARD_H, Ui.first(dt) ? Ui.PAPER : HudLayout.panel(0.04F), 3);
+        Ui.fill(g, x, y + 3, x + 2, y + CARD_H - 3, e.ca);
+        int room = w - 14;
+        if (e.versus) {
+            String a = e.a;
+            String b = e.b;
+            if (font.width(a) + 18 + font.width(b) > room) {
+                a = Ui.fit(font, a, (room - 18) / 2);
+                b = Ui.fit(font, b, room - 18 - font.width(a));
+            }
+            Ui.text(g, font, a, x + 7, y + 3, e.ca, true);
+            Ui.chevron(g, x + 11 + font.width(a), y + 4, 1, Ui.PAPER, 5);
+            Ui.text(g, font, b, x + 7 + font.width(a) + 18, y + 3, e.cb, true);
+        } else {
+            Ui.text(g, font, Ui.fit(font, title(e), room), x + 7, y + 3, e.ca, true);
+        }
+        Ui.text(g, font, Ui.fit(font, e.sub, room), x + 7, y + 13, Ui.MUTED, false);
+    }
+
+    private static void renderToasts(HudFrame f) {
+        TOASTS.removeIf(t -> f.now - t.t0() >= TOAST_MS);
+        GuiGraphicsExtractor g = f.g;
+        Font font = f.font;
+        int y = Math.max(44, f.feedBottom + 4);
+        for (Toast t : TOASTS) {
+            if (y + 30 > f.rightLimit) {
+                break;
+            }
+            long dt = f.now - t.t0();
+            String gain = "+" + t.amount();
+            int w = Math.max(font.width(gain) * 2, font.width(t.reason())) + 16;
+            int x = f.gw - HudLayout.inset() - w + Math.round(40 * (1 - Ui.remain(dt)));
+            if (dt > TOAST_OUT_MS) {
+                x += Math.round(Ui.steps(dt - TOAST_OUT_MS, 1, 12.0F, 30.0F, 70.0F));
+            }
+            Ui.plate(g, x, y, w, 30, Ui.alpha(Ui.INK, 0.82F), 3);
+            Ui.fill(g, x, y + 3, x + 2, y + 27, Ui.LIME);
+            Ui.big(g, font, gain, x + 8, y + 4, 2, Ui.first(dt) ? Ui.PAPER : Ui.LIME, true);
+            Ui.text(g, font, t.reason(), x + 8, y + 20, Ui.PAPER, false);
+            y += 34;
+        }
     }
 }

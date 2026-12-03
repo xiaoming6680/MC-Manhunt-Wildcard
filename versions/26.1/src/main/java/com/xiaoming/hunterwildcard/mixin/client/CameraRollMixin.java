@@ -36,13 +36,17 @@ public abstract class CameraRollMixin {
 
     @Inject(method = "setRotation(FF)V", at = @At("TAIL"))
     private void hunterwildcard$useGravityFrame(float yaw, float pitch, CallbackInfo ci) {
-        if (!TiltFrame.active(((Camera)(Object)this).entity())) {
+        var entity=((Camera)(Object)this).entity();
+        if (entity == null) {
             return;
         }
-        boolean inverse = Math.abs(net.minecraft.util.Mth.wrapDegrees(yaw - ((Camera)(Object)this).entity().getYRot())) > 90.0F;
-        var entity=((Camera)(Object)this).entity();
+        Quaternionf frame = com.xiaoming.hunterwildcard.client.WorldTiltClient.displayFrame(entity);
+        if (frame == null) {
+            return;
+        }
+        boolean inverse = Math.abs(net.minecraft.util.Mth.wrapDegrees(yaw - entity.getYRot())) > 90.0F;
         float[] angles=TiltFrame.localAngles(entity);
-        rotation.set(TiltFrame.rotation(entity)).rotateYXZ((float)Math.PI-(angles[0]+(inverse?180:0))*((float)Math.PI/180),-angles[1]*(inverse?-1:1)*((float)Math.PI/180),0);
+        rotation.set(frame).rotateYXZ((float)Math.PI-(angles[0]+(inverse?180:0))*((float)Math.PI/180),-angles[1]*(inverse?-1:1)*((float)Math.PI/180),0);
         forwards.set(0.0F, 0.0F, -1.0F).rotate(rotation);
         up.set(0.0F, 1.0F, 0.0F).rotate(rotation);
         left.set(-1.0F, 0.0F, 0.0F).rotate(rotation);

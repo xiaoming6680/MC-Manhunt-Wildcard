@@ -2,39 +2,43 @@ package com.xiaoming.hunterwildcard.wildcard.rules;
 
 import com.xiaoming.hunterwildcard.game.GameContext;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
+import com.xiaoming.hunterwildcard.wildcard.RuleEffects;
 import com.xiaoming.hunterwildcard.wildcard.WildcardRule;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.ItemStack;
 
-/** Eating anything grants Speed VI for ten seconds. Food is now fuel. */
+/**
+ * Eating anything grants Speed VI for ten seconds. A stronger Speed the player already has stays on top; a weaker
+ * one is kept underneath by vanilla and comes back when the boost ends.
+ */
 public class HungerChaseRule implements WildcardRule {
     private static final int SPEED_TICKS = 200;
     private static final int SPEED_AMPLIFIER = 5;
 
     @Override
     public void onPlayerAteFood(GameContext context, ServerPlayer player, ItemStack eatenStack) {
-        if (eatenStack.isEmpty() || !eatenStack.has(DataComponents.FOOD)) {
+        if (eatenStack.isEmpty() || !eatenStack.has(DataComponents.FOOD) || !GameContext.isInField(player)) {
             return;
         }
 
-        player.removeEffect(MobEffects.SPEED);
-        player.addEffect(new MobEffectInstance(MobEffects.SPEED, SPEED_TICKS, SPEED_AMPLIFIER, false, false, true));
+        RuleEffects.refresh(player, MobEffects.SPEED, SPEED_AMPLIFIER, SPEED_TICKS, true);
         player.playSound(SoundEvents.PLAYER_BURP, 0.8F, 1.4F);
         player.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.hunger_chase.boost").withStyle(ChatFormatting.GOLD), true);
     }
 
     @Override
+    public void onPlayerLeave(GameContext context, ServerPlayer player) {
+        RuleEffects.removeOwn(player, MobEffects.SPEED, SPEED_AMPLIFIER);
+    }
+
+    @Override
     public void onStop(GameContext context) {
-        for (ServerPlayer player : context.getParticipants()) {
-            MobEffectInstance speed = player.getEffect(MobEffects.SPEED);
-            if (speed != null && speed.getAmplifier() == SPEED_AMPLIFIER) {
-                player.removeEffect(MobEffects.SPEED);
-            }
+        for (ServerPlayer player : context.getServer().getPlayerList().getPlayers()) {
+            RuleEffects.removeOwn(player, MobEffects.SPEED, SPEED_AMPLIFIER);
         }
     }
 }

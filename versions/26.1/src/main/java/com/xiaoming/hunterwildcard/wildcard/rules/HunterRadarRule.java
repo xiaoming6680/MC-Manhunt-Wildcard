@@ -1,5 +1,6 @@
 package com.xiaoming.hunterwildcard.wildcard.rules;
 
+import com.xiaoming.hunterwildcard.wildcard.RuleEffects;
 import com.xiaoming.hunterwildcard.game.GameContext;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
 import com.xiaoming.hunterwildcard.util.PlayerUtil;
@@ -7,7 +8,6 @@ import com.xiaoming.hunterwildcard.wildcard.WildcardRule;
 import net.minecraft.ChatFormatting;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 
 /**
@@ -15,8 +15,10 @@ import net.minecraft.world.effect.MobEffects;
  * proximity warning whenever a hunter comes within the configured distance.
  */
 public class HunterRadarRule implements WildcardRule {
-    private static final int GLOW_REFRESH_TICKS = 100;
-    private static final int GLOW_TICKS = GLOW_REFRESH_TICKS + 40;
+    // Short and refreshed: the glow fades within two seconds of the card ending (or of a runner leaving)
+    // without removeEffect, which also took away glowing from other sources.
+    private static final int GLOW_REFRESH_TICKS = 20;
+    private static final int GLOW_TICKS = 40;
     private static final int WARNING_INTERVAL_TICKS = 20;
 
     @Override
@@ -35,11 +37,12 @@ public class HunterRadarRule implements WildcardRule {
 
         int warningDistance = context.getConfig().hunterRadarWarningDistance;
         double warningDistanceSquared = (double) warningDistance * warningDistance;
-        for (ServerPlayer runner : context.getRunners()) {
+        // Death-wait and out hunters are spectators flying around; they must not trigger warnings.
+        for (ServerPlayer runner : context.getActiveRunners()) {
             ServerPlayer nearest = null;
             double nearestSquared = Double.MAX_VALUE;
-            for (ServerPlayer hunter : context.getHunters()) {
-                if (hunter.level() != runner.level() || !hunter.isAlive()) {
+            for (ServerPlayer hunter : context.getActiveHunters()) {
+                if (hunter.level() != runner.level()) {
                     continue;
                 }
                 double squared = PlayerUtil.distanceSquared(hunter, runner);
@@ -58,16 +61,9 @@ public class HunterRadarRule implements WildcardRule {
         }
     }
 
-    @Override
-    public void onStop(GameContext context) {
-        for (ServerPlayer runner : context.getRunners()) {
-            runner.removeEffect(MobEffects.GLOWING);
-        }
-    }
-
     private static void applyGlow(GameContext context) {
-        for (ServerPlayer runner : context.getRunners()) {
-            runner.addEffect(new MobEffectInstance(MobEffects.GLOWING, GLOW_TICKS, 0, false, false, false));
+        for (ServerPlayer runner : context.getActiveRunners()) {
+            RuleEffects.refresh(runner, MobEffects.GLOWING, 0, GLOW_TICKS, false);
         }
     }
 }

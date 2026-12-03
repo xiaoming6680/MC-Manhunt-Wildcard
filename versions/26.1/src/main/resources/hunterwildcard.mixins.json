@@ -1,0 +1,49 @@
+{
+  "required": true,
+  "package": "com.xiaoming.hunterwildcard.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "AdvancementPointsMixin",
+    "DeathCameraMixin",
+    "TeleportPendingAccessor",
+    "TiltFallMixin",
+    "TiltPlayerFrameMixin",
+    "TiltGeometryMixin",
+    "TiltFluidEyesMixin",
+    "TiltTravelMixin",
+    "TiltMovementValidationMixin",
+    "PlayerEntityDropInventoryMixin",
+    "ItemFinishUsingMixin",
+    "BlockItemPlaceMixin",
+    "WindChargeEntityMixin",
+    "PiglinBarterMixin",
+    "BlazeRodLootMixin",
+    "PlayerDamageMixin",
+    "LivingEntityDamageMixin",
+    "ItemEntityMergeMixin",
+    "PlayerDisplayNameMixin",
+    "ServerPlayerListNameMixin",
+    "PlayerDropItemMixin",
+    "ItemEntityPickupMixin",
+    "LivingEntityWaypointMixin",
+    "TiltProjectileMixin",
+    "MobEffectInstanceAccessor",
+    "CardItemSlotMixin",
+    "CardItemBundleMixin",
+    "CardItemMenuMixin",
+    "DisplayInvoker",
+    "BlockDisplayInvoker"
+  ],
+  "client": [
+    "client.PlayerListEntrySkinMixin",
+    "client.CameraSinkMixin",
+    "client.CameraRollMixin",
+    "client.TiltLookMixin",
+    "client.TiltEscapeMixin",
+    "client.TiltOverlayMixin",
+    "client.TiltModelMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

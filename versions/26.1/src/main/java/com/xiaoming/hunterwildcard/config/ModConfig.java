@@ -40,6 +40,11 @@ public class ModConfig {
     public String wildcardDurationMode = "FIXED";
     public int wildcardDurationMinSeconds = 90;
     public int wildcardDurationMaxSeconds = 150;
+    /**
+     * RELAXED, STANDARD and INTENSE write fixed timings into the fields above; OFF draws no wildcards;
+     * CUSTOM keeps the timing fields as they are (older configs with hand-written timings load as CUSTOM).
+     */
+    public String wildcardPace = "STANDARD";
     public int actionBarIntervalSeconds = 1;
     public int hunterRadarWarningDistance = 40;
     public int supplyDropIntervalSeconds = 60;
@@ -94,6 +99,12 @@ public class ModConfig {
     public int targetY = 80;
     public int targetZ = 0;
     public int targetRadius = 10;
+    /**
+     * RANDOM: a surface spot {@link #reachDistance} blocks from spawn is picked when a round starts and written into
+     * the target fields; HERE: the target fields hold the position an admin recorded in the rules screen.
+     */
+    public String reachMode = "RANDOM";
+    public int reachDistance = 1000;
     public boolean enableCollectItemWin = false;
     public String targetItemId = "minecraft:diamond";
     public int targetItemCount = 16;
@@ -108,6 +119,8 @@ public class ModConfig {
     public String hunterVictoryType = "RUNNERS_OUT";
     public boolean hunterWinByRunnerKillsEnabled = false;
     public int hunterRunnerKillTarget = 10;
+    /** Points shop (B key); points are earned during a round and reset with it. */
+    public boolean shopEnabled = true;
 
     /** Wildcard id (snake_case) -> enabled. Missing ids count as enabled. */
     public Map<String, Boolean> enabledWildcards = new LinkedHashMap<>();
@@ -131,6 +144,9 @@ public class ModConfig {
             }
             if (json == null || !json.has("hunterVictoryType")) {
                 config.hunterVictoryType = inferHunterVictoryType(config).name();
+            }
+            if (json != null && !json.has("wildcardPace")) {
+                config.wildcardPace = inferWildcardPace(config);
             }
             ModConfig defaults = new ModConfig();
             if (json == null || !json.has("blockDecaySeconds")) {
@@ -179,19 +195,15 @@ public class ModConfig {
     }
 
     private static final Map<String, String> LEGACY_TOGGLE_FIELDS = Map.ofEntries(
-            Map.entry("enableExplosiveDeath", "explosive_death"),
             Map.entry("enableSupplyDrop", "supply_drop"),
             Map.entry("enableHunterRadar", "hunter_radar"),
             Map.entry("enableHungerChase", "hunger_chase"),
             Map.entry("enableWeaponOverheat", "weapon_overheat"),
-            Map.entry("enableLightLoad", "light_load"),
             Map.entry("enableBlockDecay", "block_decay"),
             Map.entry("enablePearlFrenzy", "pearl_frenzy"),
             Map.entry("enableWindChargeBrawl", "wind_charge_brawl"),
             Map.entry("enableBloodRage", "blood_rage"),
-            Map.entry("enableKeyScramble", "key_scramble"),
             Map.entry("enableTinyPlayers", "tiny_players"),
-            Map.entry("enableFragile", "fragile"),
             Map.entry("enableWhoAreYou", "who_are_you"),
             Map.entry("enableStayAway", "stay_away"),
             Map.entry("enableBackrooms", "backrooms")
@@ -221,6 +233,7 @@ public class ModConfig {
         wildcardDurationSeconds = clampSeconds(wildcardDurationSeconds);
         wildcardIntervalMode = sanitizeTimingMode(wildcardIntervalMode);
         wildcardDurationMode = sanitizeTimingMode(wildcardDurationMode);
+        applyWildcardPace();
         wildcardIntervalMinSeconds = clampSeconds(wildcardIntervalMinSeconds);
         wildcardIntervalMaxSeconds = Math.max(wildcardIntervalMinSeconds, clampSeconds(wildcardIntervalMaxSeconds));
         wildcardDurationMinSeconds = clampSeconds(wildcardDurationMinSeconds);
@@ -256,6 +269,8 @@ public class ModConfig {
         surviveTimeSeconds = clampSeconds(surviveTimeSeconds);
         targetDimension = sanitizeIdentifier(targetDimension, "minecraft:overworld");
         targetRadius = clampPositive(targetRadius);
+        reachMode = "HERE".equals(reachMode) ? "HERE" : "RANDOM";
+        reachDistance = Math.max(200, Math.min(5000, reachDistance));
         targetItemId = sanitizeIdentifier(targetItemId, "minecraft:diamond");
         targetItemCount = clampPositive(targetItemCount);
         hunterRespawnMode = getHunterRespawnMode().name();
@@ -342,11 +357,17 @@ public class ModConfig {
         hunterWinByRunnerKillsEnabled = other.hunterWinByRunnerKillsEnabled;
         hunterRunnerKillTarget = other.hunterRunnerKillTarget;
         enabledWildcards = new LinkedHashMap<>(other.enabledWildcards);
+        wildcardPace = other.wildcardPace;
+        reachMode = other.reachMode;
+        reachDistance = other.reachDistance;
+        shopEnabled = other.shopEnabled;
         validate();
     }
 
     /** Copies only the settings that are safe to change while a round is running. */
     public void copyLiveFrom(ModConfig other) {
+        wildcardPace = other.wildcardPace;
+        shopEnabled = other.shopEnabled;
         hunterRespawnSeconds = other.hunterRespawnSeconds;
         runnerRespawnSeconds = other.runnerRespawnSeconds;
         wildcardIntervalSeconds = other.wildcardIntervalSeconds;
@@ -455,6 +476,40 @@ public class ModConfig {
         int low = Math.max(1, Math.min(min, max));
         int high = Math.max(low, Math.max(min, max));
         return low + random.nextInt(high - low + 1);
+    }
+
+    /** Interval and duration seconds of each named pace; OFF keeps the timings and only stops the draws. */
+    public static final Map<String, int[]> WILDCARD_PACES = Map.of(
+            "RELAXED", new int[]{240, 90},
+            "STANDARD", new int[]{180, 120},
+            "INTENSE", new int[]{90, 90});
+
+    public boolean wildcardsOff() {
+        return "OFF".equals(wildcardPace);
+    }
+
+    private void applyWildcardPace() {
+        if (!"OFF".equals(wildcardPace) && !"CUSTOM".equals(wildcardPace) && !WILDCARD_PACES.containsKey(wildcardPace)) {
+            wildcardPace = "STANDARD";
+        }
+        int[] timing = WILDCARD_PACES.get(wildcardPace);
+        if (timing != null) {
+            wildcardIntervalMode = "FIXED";
+            wildcardDurationMode = "FIXED";
+            wildcardIntervalSeconds = timing[0];
+            wildcardDurationSeconds = timing[1];
+        }
+    }
+
+    private static String inferWildcardPace(ModConfig config) {
+        if ("FIXED".equals(config.wildcardIntervalMode) && "FIXED".equals(config.wildcardDurationMode)) {
+            for (Map.Entry<String, int[]> pace : WILDCARD_PACES.entrySet()) {
+                if (pace.getValue()[0] == config.wildcardIntervalSeconds && pace.getValue()[1] == config.wildcardDurationSeconds) {
+                    return pace.getKey();
+                }
+            }
+        }
+        return "CUSTOM";
     }
 
     private static String sanitizeTimingMode(String value) {

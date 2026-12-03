@@ -1,12 +1,24 @@
 package com.xiaoming.hunterwildcard.ui;
 
 import com.xiaoming.hunterwildcard.game.GameContext;
+import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.BossEvent;
 
+/**
+ * Boss bars for the preparation countdown and the running wildcard. Only players without the mod's HUD (clients
+ * that cannot receive the sync packet) get them; the HUD shows the same information on modded clients.
+ */
 public class BossBarManager {
+    private static java.util.List<ServerPlayer> withoutModHud(GameContext context) {
+        return context.getParticipants().stream()
+                .filter(player -> !ServerPlayNetworking.canSend(player, HunterWildcardPackets.S2C_SYNC_CONFIG))
+                .toList();
+    }
+
     private ServerBossEvent prepareBar;
     private ServerBossEvent wildcardBar;
 
@@ -16,7 +28,7 @@ public class BossBarManager {
         }
 
         prepareBar.removeAllPlayers();
-        for (ServerPlayer player : context.getParticipants()) {
+        for (ServerPlayer player : withoutModHud(context)) {
             prepareBar.addPlayer(player);
         }
 
@@ -33,7 +45,7 @@ public class BossBarManager {
         }
 
         wildcardBar.removeAllPlayers();
-        for (ServerPlayer player : context.getParticipants()) {
+        for (ServerPlayer player : withoutModHud(context)) {
             wildcardBar.addPlayer(player);
         }
 

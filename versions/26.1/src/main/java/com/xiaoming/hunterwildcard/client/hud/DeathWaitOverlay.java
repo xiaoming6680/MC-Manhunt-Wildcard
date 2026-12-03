@@ -1,48 +1,76 @@
 package com.xiaoming.hunterwildcard.client.hud;
 
-import com.xiaoming.hunterwildcard.HunterWildcardMod;
+import com.xiaoming.hunterwildcard.client.ClientGameStatus;
+import com.xiaoming.hunterwildcard.client.console.Sfx;
+import com.xiaoming.hunterwildcard.client.console.Ui;
 import com.xiaoming.hunterwildcard.client.key.HunterWildcardKeyBindings;
-import com.xiaoming.hunterwildcard.client.HunterWildcardClientText;
-import com.xiaoming.hunterwildcard.util.HunterWildcardText;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import com.xiaoming.hunterwildcard.game.GameState;
+import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.RoundDetailsPayload;
+import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.SyncConfigPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 
-/** Compact death status shown over teammate cameras or free spectator flight. */
+/**
+ * Death and elimination, on a dark band across the upper third of the screen.
+ *
+ * <ul>
+ * <li>Waiting to respawn: how the player died (or "复活倒计时"), a large respawn digit with a lime offset shadow
+ * that lands at its largest and drops back in two-frame steps, ticking once per second, then the teammate being
+ * watched and the keys to switch teammates with the lives left. When the server clears the wait, "已复活" shows
+ * for 0.6 s, its first two frames in paper.</li>
+ * <li>Out of lives: a large magenta "已出局" with a paper ghost offset for its first three frames, a note that the
+ * whole map may be observed and the keys to switch players. It stays while the round runs.</li>
+ * </ul>
+ */
 public final class DeathWaitOverlay {
-    private static final int COLOR_TITLE = 0xFFFF5555;
-    private static final int COLOR_COUNTDOWN = 0xFFFFFFFF;
-    private static final int COLOR_LINE = 0xFFB0BAC4;
-
+    private static final long REVIVED_MS = 600L;
+    private static final Deadline RESPAWN = new Deadline();
     private static boolean visible;
     private static boolean spectating;
+    private static boolean out;
     private static String targetName = "";
     private static int targetCount;
-    private static int remainingSeconds;
     private static String line1 = "";
     private static String line2 = "";
-    private static long lastUpdateMs;
+    private static long deathAt = -100_000L;
+    private static long revivedAt = -100_000L;
+    private static long outAt = -100_000L;
+    private static int lastDigit = -1;
 
     private DeathWaitOverlay() {
     }
 
-    public static void register() {
-        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(HunterWildcardMod.MOD_ID, "death_wait_cover"), (context, tickCounter) -> render(context));
-    }
-
+    /** Death-wait packet: remaining seconds and two info lines (how the player died, lives left); hidden when false. */
     public static void update(boolean show, int seconds, String first, String second) {
+        long now = Ui.now();
+        if (show && !visible) {
+            RESPAWN.clear();
+            deathAt = now;
+            lastDigit = -1;
+            Sfx.play(Sfx.DENY, 0.6F);
+        }
+        if (!show && visible && roundRunning() && !out) {
+            revivedAt = now;
+            Sfx.play(Sfx.UNLOCK, 0.7F);
+        }
         visible = show;
-        remainingSeconds = Math.max(0, seconds);
+        if (show) {
+            RESPAWN.report(Math.max(0, seconds), now);
+        } else {
+            RESPAWN.clear();
+        }
         line1 = first == null ? "" : first;
         line2 = second == null ? "" : second;
-        lastUpdateMs = System.currentTimeMillis();
     }
 
     public static void reset() {
-        update(false, 0, "", "");
+        visible = false;
+        out = false;
+        RESPAWN.clear();
+        revivedAt = -100_000L;
+        line1 = "";
+        line2 = "";
         updateSpectating(false, "", 0);
     }
 
@@ -56,56 +84,91 @@ public final class DeathWaitOverlay {
         targetCount = Math.max(0, count);
     }
 
-    public static boolean isSpectating() { return spectating; }
+    public static boolean isSpectating() {
+        return spectating;
+    }
 
-    private static void render(GuiGraphicsExtractor context) {
-        Minecraft client = Minecraft.getInstance();
-        if (client.player == null || client.player.isDeadOrDying() || client.options.hideGui) return;
-        var details = com.xiaoming.hunterwildcard.client.ClientGameStatus.details;
-        var sync = com.xiaoming.hunterwildcard.client.ClientGameStatus.latest();
-        boolean out = details != null && sync != null
-                && sync.gameState() != com.xiaoming.hunterwildcard.game.GameState.WAITING
-                && details.ownState().endsWith("ui.member.out");
-        if (!visible && !spectating && !out) return;
+    private static boolean roundRunning() {
+        SyncConfigPayload sync = ClientGameStatus.latest();
+        return sync != null && sync.gameState() == GameState.RUNNING;
+    }
 
-        Font font = client.font;
-        int width = Math.min(310, context.guiWidth() - 24);
-        int x = (context.guiWidth() - width) / 2;
-        int height = visible ? 76 : 50;
-        int y = Math.max(10, context.guiHeight() - height - 30);
-        context.fill(x, y, x + width, y + height, 0xEE1C232C);
-        context.fill(x, y, x + 2, y + height, COLOR_TITLE);
-        int centerX = context.guiWidth() / 2;
-        String title;
-        if (visible) {
-            int elapsed = (int) ((System.currentTimeMillis() - lastUpdateMs) / 1000L);
-            title = tr(HunterWildcardText.spec("hud.death_wait.countdown", Math.max(0, remainingSeconds - elapsed)));
-        } else {
-            title = tr(HunterWildcardText.key("ui.death.out"));
+    /** Out of lives in the running round, from the round details. */
+    static void tick(HudFrame f) {
+        RoundDetailsPayload details = ClientGameStatus.details;
+        boolean nowOut = f.running() && details != null && details.ownState().endsWith("ui.member.out");
+        if (nowOut && !out) {
+            outAt = f.now;
+            Sfx.play(Sfx.END, 0.5F);
         }
-        centered(context, font, title, centerX, y + 7, width - 16, COLOR_COUNTDOWN);
-        String watching = out ? tr(HunterWildcardText.key("hud.death_out.free_spectator")) : spectating && !targetName.isBlank()
-                ? tr(HunterWildcardText.spec("hud.death_wait.watching", targetName))
-                : tr(HunterWildcardText.key("hud.death_wait.free_spectator"));
-        centered(context, font, watching, centerX, y + 20, width - 16, COLOR_LINE);
-        int hintY = y + 33;
-        if (visible) {
-            centered(context, font, tr(line1), centerX, y + 33, width - 16, COLOR_LINE);
-            centered(context, font, tr(line2), centerX, y + 46, width - 16, COLOR_LINE);
-            hintY = y + 59;
+        out = nowOut;
+    }
+
+    static void render(HudFrame f) {
+        if (Minecraft.getInstance().player.isDeadOrDying()) {
+            return;
         }
-        if (spectating && targetCount > (out ? 0 : 1)) {
-            String hint = tr(HunterWildcardText.spec(out ? "hud.death_out.switch" : "hud.death_wait.switch", HunterWildcardKeyBindings.previousTeammateKeyName(), HunterWildcardKeyBindings.nextTeammateKeyName()));
-            centered(context, font, hint, centerX, hintY, width - 16, 0xFF83C9F4);
+        int y = Math.round(f.gh * 0.3F);
+        if (out) {
+            band(f, y);
+            drawOut(f, y);
+        } else if (visible) {
+            band(f, y);
+            drawCountdown(f, y);
+        } else if (f.now - revivedAt >= 0 && f.now - revivedAt <= REVIVED_MS) {
+            band(f, y);
+            Ui.textCentered(f.g, f.font, HudLayout.tr("hud2.death.revived"), f.gw / 2, y + 4,
+                    Ui.first(f.now - revivedAt, 2) ? Ui.PAPER : Ui.LIME, true);
         }
     }
 
-    private static void centered(GuiGraphicsExtractor context, Font font, String text, int x, int y, int width, int color) {
-        if (font.width(text) > width) text = font.plainSubstrByWidth(text, Math.max(1, width - font.width("…"))) + "…";
-        context.centeredText(font, Component.literal(text), x, y, color);
+    private static void band(HudFrame f, int y) {
+        Ui.fill(f.g, 0, y - 20, f.gw, y + 52, Ui.alpha(Ui.INK, 0.62F));
     }
 
-    private static String tr(String spec) {
-        return HunterWildcardClientText.translate(spec);
+    private static void drawCountdown(HudFrame f, int y) {
+        GuiGraphicsExtractor g = f.g;
+        Font font = f.font;
+        int cx = f.gw / 2;
+        String header = line1.isBlank() ? HudLayout.tr("hud2.death.header") : HudLayout.spec(line1);
+        Ui.textCentered(g, font, Ui.fit(font, header, f.gw - 20), cx, y - 15, Ui.MUTED, false);
+        long left = RESPAWN.left(f.now);
+        int n = Math.max(1, (int) Math.ceil(Math.max(0L, left) / 1000.0));
+        if (n != lastDigit) {
+            lastDigit = n;
+            if (f.now - deathAt > 50) {
+                Sfx.play(n == 1 ? Sfx.TICK_LAST : Sfx.TICK, 0.5F);
+            }
+        }
+        long ndt = RESPAWN.known() ? f.now - (RESPAWN.at() - n * 1000L) : f.now - deathAt;
+        float k = Ui.steps(ndt, 2, 4.6F, 4.2F, 4.0F);
+        String s = Integer.toString(n);
+        WildcardDrawOverlay.shadowedDigit(g, font, s, cx - font.width(s) * k / 2, y - 4, k);
+        String watch = spectating && !targetName.isBlank()
+                ? HudLayout.tr("hud2.death.watch", HudLayout.spec(targetName))
+                : HudLayout.tr("hud2.death.free");
+        Ui.textCentered(g, font, Ui.fit(font, watch, f.gw - 20), cx, y + 30, Ui.PAPER, true);
+        String keys = spectating && targetCount > 1
+                ? HudLayout.tr("hud2.death.switch", HunterWildcardKeyBindings.previousTeammateKeyName(), HunterWildcardKeyBindings.nextTeammateKeyName())
+                : "";
+        Ui.textCentered(g, font, Ui.fit(font, HudLayout.join(keys, HudLayout.spec(line2)), f.gw - 20), cx, y + 42, Ui.MUTED, true);
+    }
+
+    private static void drawOut(HudFrame f, int y) {
+        GuiGraphicsExtractor g = f.g;
+        Font font = f.font;
+        int cx = f.gw / 2;
+        String title = HudLayout.tr("ui.death.out");
+        int k = 3;
+        float tx = f.gw / 2.0F - font.width(title) * k / 2.0F;
+        if (Ui.first(f.now - outAt, 3)) {
+            Ui.big(g, font, title, tx - 3, y - 12, k, Ui.alpha(Ui.PAPER, 0.8F), false);
+        }
+        Ui.big(g, font, title, tx, y - 12, k, Ui.MAG, true);
+        Ui.textCentered(g, font, Ui.fit(font, HudLayout.tr("hud2.out.line"), f.gw - 20), cx, y + 18, Ui.PAPER, true);
+        if (spectating && targetCount > 0) {
+            String keys = HudLayout.tr("hud2.out.switch", HunterWildcardKeyBindings.previousTeammateKeyName(), HunterWildcardKeyBindings.nextTeammateKeyName());
+            Ui.textCentered(g, font, keys, cx, y + 31, Ui.MUTED, true);
+        }
     }
 }

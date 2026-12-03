@@ -1,0 +1,146 @@
+package com.xiaoming.hunterwildcard.client.hud;
+
+import com.xiaoming.hunterwildcard.HunterWildcardMod;
+import com.xiaoming.hunterwildcard.client.BackroomsClient;
+import com.xiaoming.hunterwildcard.client.ClientGameStatus;
+import com.xiaoming.hunterwildcard.client.console.ConsoleScreen;
+import com.xiaoming.hunterwildcard.game.GameState;
+import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.SyncConfigPayload;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.resources.Identifier;
+
+/**
+ * The in-game HUD of the 2.0 prototype ({@code ui-prototype/index.html}, section 5), drawn as one HUD element so the
+ * parts can hand layout to each other within a frame. Drawing order follows the prototype: compass rail and chips
+ * ({@link TopRail}), current wildcard card ({@link WildcardDrawOverlay}), status card ({@link GameStatusHud}),
+ * wildcard countdown and reveal, supply-drop alert, round-start band ({@link Banners}), death band
+ * ({@link DeathWaitOverlay}), key panel and weapon heat ({@link EffectPanels}), kill feed and points toasts
+ * ({@link CombatFeed}), result banner.
+ *
+ * <p>Everything is drawn at the HUD scale preference. Motion uses the toolkit's three shapes only (one-frame snap,
+ * stepped jumps, fast-then-slow) with local one-frame inverts, and reduced motion shows every end state. The vanilla
+ * boss bars are moved below the rail and chips so they never sit under them. Changes of the synced round state start
+ * the round-start band, the slam and the result banner here; packets reach the parts through their own entry
+ * points.</p>
+ */
+public final class GameHud {
+    private static final Identifier ID = Identifier.fromNamespaceAndPath(HunterWildcardMod.MOD_ID, "game_hud");
+    static final Deadline PHASE = new Deadline();
+    static final Deadline NEXT_CARD = new Deadline();
+    static final Deadline CARD_END = new Deadline();
+    static final Deadline SURVIVE_END = new Deadline();
+    private static GameState lastState;
+    /** GUI pixels the vanilla boss bars move down, from the previous frame's rail and chips. */
+    private static int bossBarShift;
+
+    private GameHud() {
+    }
+
+    public static void register() {
+        HudElementRegistry.replaceElement(VanillaHudElements.BOSS_BAR, vanilla -> (g, delta) -> {
+            if (bossBarShift <= 0) {
+                vanilla.extractRenderState(g, delta);
+                return;
+            }
+            g.pose().pushMatrix();
+            g.pose().translate(0.0F, bossBarShift);
+            vanilla.extractRenderState(g, delta);
+            g.pose().popMatrix();
+        });
+        HudElementRegistry.attachElementAfter(VanillaHudElements.BOSS_BAR, ID, GameHud::render);
+    }
+
+    /** Clears every part (leaving a server). */
+    public static void reset() {
+        lastState = null;
+        bossBarShift = 0;
+        PHASE.clear();
+        NEXT_CARD.clear();
+        CARD_END.clear();
+        SURVIVE_END.clear();
+        TopRail.reset();
+        WildcardDrawOverlay.reset();
+        GameStatusHud.reset();
+        Banners.reset();
+        DuelHud.reset();
+        DeathWaitOverlay.reset();
+        EffectPanels.reset();
+        CombatFeed.clear();
+    }
+
+    private static void render(GuiGraphicsExtractor g, DeltaTracker delta) {
+        Minecraft mc = Minecraft.getInstance();
+        bossBarShift = 0;
+        if (mc.player == null) {
+            return;
+        }
+        float scale = HudLayout.scale();
+        HudFrame f = HudFrame.capture(g, mc, scale);
+        // Round changes are followed even while the HUD is hidden, so nothing starts late when it returns.
+        poll(f);
+        if (mc.options.hideGui || Minecraft.getInstance().screen instanceof ConsoleScreen || BackroomsClient.isCoverVisible()) {
+            return;
+        }
+        g.pose().pushMatrix();
+        g.pose().scale(scale, scale);
+        TopRail.render(f);
+        WildcardDrawOverlay.renderCard(f);
+        GameStatusHud.render(f);
+        WildcardDrawOverlay.renderCountdown(f);
+        WildcardDrawOverlay.renderReveal(f);
+        TopRail.renderDropAlert(f);
+        Banners.renderVersus(f);
+        DuelHud.render(f);
+        DeathWaitOverlay.render(f);
+        EffectPanels.render(f);
+        CombatFeed.render(f);
+        Banners.renderResult(f);
+        g.pose().popMatrix();
+        bossBarShift = f.topBottom > 0 ? Math.round(f.topBottom * scale) : 0;
+    }
+
+    /** Clocks from the latest sync, round state changes, and the events the parts watch for. */
+    private static void poll(HudFrame f) {
+        SyncConfigPayload sync = f.sync;
+        if (sync != null) {
+            long at = ClientGameStatus.receivedAt;
+            PHASE.report(sync.phaseRemainingSeconds(), at);
+            NEXT_CARD.report(sync.nextWildcardSeconds(), at);
+            CARD_END.report(sync.activeWildcardRemainingSeconds(), at);
+            // Elapsed seconds are rounded up, so one second more keeps every report at or after the true moment.
+            int survive = sync.config().surviveTimeSeconds() - sync.roundSeconds() + 1;
+            SURVIVE_END.report(f.running() ? Math.max(0, survive) : -1, at);
+        }
+        if (f.state != lastState) {
+            onStateChange(lastState, f);
+            lastState = f.state;
+        }
+        Banners.tick(f);
+        DeathWaitOverlay.tick(f);
+        TopRail.pollDrops(f);
+        CombatFeed.pollPoints(f);
+        WildcardDrawOverlay.tick(f);
+    }
+
+    private static void onStateChange(GameState from, HudFrame f) {
+        GameState to = f.state;
+        if (to != GameState.ENDING) {
+            Banners.clearResult();
+        }
+        if (to != GameState.PREPARING) {
+            Banners.clearVersus();
+        }
+        if (to == GameState.PREPARING) {
+            Banners.intro(f);
+        } else if (to == GameState.RUNNING && from == GameState.PREPARING) {
+            Banners.slam(f);
+        }
+        if (to != GameState.RUNNING) {
+            TopRail.roundLeft();
+        }
+    }
+}

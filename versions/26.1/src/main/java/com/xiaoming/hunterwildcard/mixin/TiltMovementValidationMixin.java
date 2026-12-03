@@ -15,7 +15,8 @@ public abstract class TiltMovementValidationMixin {
     @Shadow public ServerPlayer player;
     @Shadow private boolean clientIsFloating;
     @Unique private Vec3 hunterwildcard$beforeMove;
-    @Inject(method="handleMovePlayer",at=@At("HEAD"))
+    // After the hop to the server thread: at HEAD this also ran once on the network thread.
+    @Inject(method="handleMovePlayer",at=@At(value="INVOKE",target="Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread",shift=At.Shift.AFTER))
     private void hunterwildcard$start(ServerboundMovePlayerPacket packet,CallbackInfo ci) {
         hunterwildcard$beforeMove=TiltFrame.active(player)?player.position():null;
     }

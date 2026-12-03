@@ -1,5 +1,6 @@
 package com.xiaoming.hunterwildcard.wildcard.rules;
 
+import com.xiaoming.hunterwildcard.block.RiftGate;
 import com.xiaoming.hunterwildcard.game.GameContext;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
 import com.xiaoming.hunterwildcard.wildcard.WildcardRule;
@@ -39,14 +40,24 @@ public class PortalRule implements WildcardRule {
     private static final double ENTER_RADIUS_SQUARED = 0.7 * 0.7;
     private static final int AMBIENT_SOUND_TICKS = 50;
 
-    private static final Set<GlobalPos> MANAGED_GATEWAYS = new HashSet<>();
+    /** Rift gates this rule placed; any other rift gate removes itself (see RiftGate.GateEntity). */
+    private static final Set<GlobalPos> MANAGED_RIFTS = new HashSet<>();
 
     private final List<PortalGroup> groups = new ArrayList<>();
     private int ticks;
+    private int nextColor;
 
-    /** True for gateway blocks this rule placed; the mixin on EndGatewayBlock skips vanilla travel for those. */
-    public static boolean isManagedGateway(Level world, BlockPos pos) {
-        return !MANAGED_GATEWAYS.isEmpty() && MANAGED_GATEWAYS.contains(GlobalPos.of(world.dimension(), pos));
+    public static boolean isManagedRift(Level world, BlockPos pos) {
+        return !MANAGED_RIFTS.isEmpty() && MANAGED_RIFTS.contains(GlobalPos.of(world.dimension(), pos));
+    }
+
+    /** Claims a rift gate placed by other code (tests); unclaimed gates remove themselves within a second. */
+    public static void claimRift(Level world, BlockPos pos) {
+        MANAGED_RIFTS.add(GlobalPos.of(world.dimension(), pos.immutable()));
+    }
+
+    public static void releaseRift(Level world, BlockPos pos) {
+        MANAGED_RIFTS.remove(GlobalPos.of(world.dimension(), pos));
     }
 
     @Override
@@ -64,8 +75,10 @@ public class PortalRule implements WildcardRule {
             spawnPortals(context);
         }
 
-        for (PortalGroup group : groups) {
-            renderGroup(context, group);
+        if (ticks % AMBIENT_SOUND_TICKS == 0) {
+            for (PortalGroup group : groups) {
+                hum(context, group);
+            }
         }
 
         for (ServerPlayer player : context.getParticipants()) {
@@ -95,7 +108,7 @@ public class PortalRule implements WildcardRule {
             if (used != null) {
                 travel(context, player, used, entered);
                 groups.remove(used);
-                removeGatewayBlocks(context, used);
+                removeRifts(context, used);
                 break; // one traversal per tick keeps the iteration simple
             }
         }
@@ -116,46 +129,44 @@ public class PortalRule implements WildcardRule {
 
     private void clearAllGateways(GameContext context) {
         for (PortalGroup group : new ArrayList<>(groups)) {
-            removeGatewayBlocks(context, group);
+            removeRifts(context, group);
         }
         groups.clear();
-        MANAGED_GATEWAYS.clear();
+        MANAGED_RIFTS.clear();
     }
 
-    /** Two gateway blocks (feet and head) make the portal visible from afar; they are ours, so vanilla travel is off. */
-    private static void placeGatewayBlocks(ServerLevel world, Portal portal) {
-        for (BlockPos pos : gatewayBlocks(portal)) {
-            if (world.getBlockState(pos).getCollisionShape(world, pos).isEmpty()) {
-                world.setBlock(pos, Blocks.END_GATEWAY.defaultBlockState(), Block.UPDATE_ALL);
-                MANAGED_GATEWAYS.add(GlobalPos.of(world.dimension(), pos));
-            }
+    /**
+     * One rift gate block at the feet position, drawn two blocks tall. Only ever placed into air (the spot search
+     * already requires feet and head to be air), so removing it never deletes anything the world had.
+     */
+    private static boolean placeRift(ServerLevel world, Portal portal, int color) {
+        BlockPos feet = BlockPos.containing(portal.center());
+        if (!world.getBlockState(feet).isAir() || !world.getBlockState(feet.above()).isAir()) {
+            return false;
         }
+        world.setBlock(feet, RiftGate.BLOCK.defaultBlockState().setValue(RiftGate.COLOR, color), Block.UPDATE_ALL);
+        MANAGED_RIFTS.add(GlobalPos.of(world.dimension(), feet));
+        Vec3 c = portal.center();
+        world.playSound(null, c.x, c.y, c.z, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.8F, 1.6F);
+        world.sendParticles(ParticleTypes.END_ROD, c.x, c.y + 1.0, c.z, 24, 0.2, 0.6, 0.2, 0.08);
+        return true;
     }
 
-    private static void removeGatewayBlocks(GameContext context, PortalGroup group) {
+    private static void removeRifts(GameContext context, PortalGroup group) {
         for (Portal portal : group.portals()) {
             ServerLevel world = context.getServer().getLevel(portal.worldKey());
-            for (BlockPos pos : gatewayBlocks(portal)) {
-                GlobalPos key = GlobalPos.of(portal.worldKey(), pos);
-                if (MANAGED_GATEWAYS.remove(key) && world != null && world.getBlockState(pos).is(Blocks.END_GATEWAY)) {
-                    world.removeBlock(pos, false);
-                }
+            BlockPos feet = BlockPos.containing(portal.center());
+            if (MANAGED_RIFTS.remove(GlobalPos.of(portal.worldKey(), feet)) && world != null && world.getBlockState(feet).is(RiftGate.BLOCK)) {
+                world.removeBlock(feet, false);
             }
         }
-    }
-
-    private static List<BlockPos> gatewayBlocks(Portal portal) {
-        BlockPos feet = BlockPos.containing(portal.center());
-        return List.of(feet, feet.above());
     }
 
     private void spawnPortals(GameContext context) {
         Random random = context.getRandom();
         Map<ResourceKey<Level>, List<ServerPlayer>> byWorld = new LinkedHashMap<>();
-        for (ServerPlayer player : context.getParticipants()) {
-            if (player.isAlive() && !player.isSpectator()) {
-                byWorld.computeIfAbsent(player.level().dimension(), ignored -> new ArrayList<>()).add(player);
-            }
+        for (ServerPlayer player : context.getActiveParticipants()) {
+            byWorld.computeIfAbsent(player.level().dimension(), ignored -> new ArrayList<>()).add(player);
         }
 
         for (List<ServerPlayer> players : byWorld.values()) {
@@ -182,13 +193,19 @@ public class PortalRule implements WildcardRule {
                 if (portals.size() < 2) {
                     continue;
                 }
-                groups.add(new PortalGroup(portals));
+                int color = nextColor++ % RiftGate.COLORS.length;
+                List<Portal> placed = new ArrayList<>();
                 for (Portal portal : portals) {
                     ServerLevel portalWorld = context.getServer().getLevel(portal.worldKey());
-                    if (portalWorld != null) {
-                        placeGatewayBlocks(portalWorld, portal);
+                    if (portalWorld != null && placeRift(portalWorld, portal, color)) {
+                        placed.add(portal);
                     }
                 }
+                if (placed.size() < 2) {
+                    removeRifts(context, new PortalGroup(placed));
+                    continue;
+                }
+                groups.add(new PortalGroup(placed));
                 for (ServerPlayer player : bucket) {
                     player.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.portal.spawned").withStyle(ChatFormatting.DARK_PURPLE), false);
                     player.playSound(SoundEvents.END_PORTAL_SPAWN, 0.5F, 1.5F);
@@ -206,7 +223,7 @@ public class PortalRule implements WildcardRule {
             double angle = random.nextDouble() * Math.PI * 2.0;
             BlockPos column = BlockPos.containing(player.getX() + Math.cos(angle) * distance, player.getY(), player.getZ() + Math.sin(angle) * distance);
             BlockPos feet = findStanding(world, column);
-            if (feet != null) {
+            if (feet != null && world.getBlockState(feet).isAir() && world.getBlockState(feet.above()).isAir()) {
                 return new Portal(world.dimension(), new Vec3(feet.getX() + 0.5, feet.getY(), feet.getZ() + 0.5));
             }
         }
@@ -245,8 +262,7 @@ public class PortalRule implements WildcardRule {
             if (!state.getCollisionShape(world, pos).isEmpty() || !world.getFluidState(pos).isEmpty()
                     || state.is(Blocks.FIRE) || state.is(Blocks.SOUL_FIRE) || state.is(Blocks.POWDER_SNOW)
                     || state.is(Blocks.WITHER_ROSE) || state.is(Blocks.SWEET_BERRY_BUSH)
-                    || state.is(Blocks.NETHER_PORTAL) || state.is(Blocks.END_PORTAL)
-                    || (state.is(Blocks.END_GATEWAY) && !isManagedGateway(world, pos))) return false;
+                    || state.is(Blocks.NETHER_PORTAL) || state.is(Blocks.END_PORTAL) || state.is(Blocks.END_GATEWAY)) return false;
         }
         return true;
     }
@@ -272,12 +288,14 @@ public class PortalRule implements WildcardRule {
         Vec3 from = player.position();
         ServerLevel fromWorld = player.level() instanceof ServerLevel current ? current : world;
         fromWorld.playSound(null, from.x, from.y, from.z, SoundEvents.PORTAL_TRAVEL, SoundSource.PLAYERS, 0.4F, 1.4F);
-        fromWorld.sendParticles(ParticleTypes.REVERSE_PORTAL, from.x, from.y + 1.0, from.z, 60, 0.4, 0.8, 0.4, 0.4);
+        fromWorld.playSound(null, from.x, from.y, from.z, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.0F, 1.2F);
+        burst(fromWorld, from, ParticleTypes.REVERSE_PORTAL);
 
         player.setDeltaMovement(Vec3.ZERO);
         player.teleportTo(world, exit.center().x, exit.center().y, exit.center().z, Set.of(), player.getYRot(), player.getXRot(), false);
         player.fallDistance = 0.0F;
-        world.sendParticles(ParticleTypes.PORTAL, exit.center().x, exit.center().y + 1.0, exit.center().z, 60, 0.4, 0.8, 0.4, 0.4);
+        burst(world, exit.center(), ParticleTypes.PORTAL);
+        world.playSound(null, exit.center().x, exit.center().y, exit.center().z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.9F, 1.3F);
         player.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.portal.used").withStyle(ChatFormatting.DARK_PURPLE), true);
 
         for (Portal portal : group.portals()) {
@@ -289,25 +307,22 @@ public class PortalRule implements WildcardRule {
         }
     }
 
-    private void renderGroup(GameContext context, PortalGroup group) {
+    /** The gates draw their own light and particles on the client; the server only adds a low hum. */
+    private static void hum(GameContext context, PortalGroup group) {
         for (Portal portal : group.portals()) {
             ServerLevel world = context.getServer().getLevel(portal.worldKey());
-            if (world == null) {
-                continue;
-            }
-            Vec3 c = portal.center();
-            if (ticks % 2 == 0) {
-                world.sendParticles(ParticleTypes.PORTAL, c.x, c.y + 1.0, c.z, 12, 0.35, 0.9, 0.35, 0.15);
-            }
-            if (ticks % 5 == 0) {
-                double angle = (ticks % 40) / 40.0 * Math.PI * 2.0;
-                world.sendParticles(ParticleTypes.END_ROD, c.x + Math.cos(angle) * 0.6, c.y + 0.2 + (ticks % 40) / 40.0 * 1.8, c.z + Math.sin(angle) * 0.6, 1, 0.0, 0.0, 0.0, 0.0);
-                world.sendParticles(ParticleTypes.END_ROD, c.x - Math.cos(angle) * 0.6, c.y + 2.0 - (ticks % 40) / 40.0 * 1.8, c.z - Math.sin(angle) * 0.6, 1, 0.0, 0.0, 0.0, 0.0);
-            }
-            if (ticks % AMBIENT_SOUND_TICKS == 0) {
-                world.playSound(null, c.x, c.y, c.z, SoundEvents.PORTAL_AMBIENT, SoundSource.AMBIENT, 0.5F, 1.2F);
+            if (world != null) {
+                Vec3 c = portal.center();
+                world.playSound(null, c.x, c.y, c.z, SoundEvents.PORTAL_AMBIENT, SoundSource.AMBIENT, 0.4F, 1.3F);
             }
         }
+    }
+
+    /** One-frame-strong burst where someone goes through: a flash of sparks and portal motes. */
+    private static void burst(ServerLevel world, Vec3 at, net.minecraft.core.particles.SimpleParticleType motes) {
+        world.sendParticles(ParticleTypes.END_ROD, at.x, at.y + 1.0, at.z, 40, 0.15, 0.5, 0.15, 0.25);
+        world.sendParticles(motes, at.x, at.y + 1.0, at.z, 80, 0.4, 0.8, 0.4, 0.6);
+        world.sendParticles(ParticleTypes.FIREWORK, at.x, at.y + 1.0, at.z, 16, 0.1, 0.3, 0.1, 0.18);
     }
 
     private record Portal(ResourceKey<Level> worldKey, Vec3 center) {

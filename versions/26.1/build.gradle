@@ -24,9 +24,7 @@ processResources {
         expand version: project.version
         filter { line -> line.replace('"minecraft": "1.21.11"', '"minecraft": "' + minecraft_version + '"').replace('"java": ">=21"', '"java": ">=25"') }
     }
-    filesMatching('hunterwildcard.mixins.json') {
-        filter { line -> line.replace('JAVA_21', 'JAVA_25').replace('"TiltGeometryMixin",', '"TiltGeometryMixin", "TiltFluidEyesMixin",') }
-    }
+    // hunterwildcard.mixins.json for 26.x lives in versions/26.1/src/main/resources and takes precedence.
 }
 tasks.withType(JavaCompile).configureEach { options.release = 25; options.encoding = 'UTF-8'; options.compilerArgs += ['-Xmaxerrs', '500'] }
 java { sourceCompatibility = JavaVersion.VERSION_25; targetCompatibility = JavaVersion.VERSION_25; withSourcesJar() }
@@ -43,4 +41,6 @@ fabricApi {
         clearRunDirectory = true
     }
 }
+// The 26.x test entry list (versions/26.1/src/gametest/resources) takes precedence over the shared one.
 sourceSets.gametest.resources.srcDir '../../src/gametest/resources'
+tasks.named('processGametestResources') { duplicatesStrategy = DuplicatesStrategy.EXCLUDE }

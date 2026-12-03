@@ -1,24 +1,18 @@
 package com.xiaoming.hunterwildcard.test;
 
-import com.mojang.authlib.GameProfile;
 import com.xiaoming.hunterwildcard.client.hud.DeathWaitOverlay;
 import com.xiaoming.hunterwildcard.config.ModConfig;
 import com.xiaoming.hunterwildcard.game.GameManager;
 import com.xiaoming.hunterwildcard.game.GameState;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.team.PlayerRole;
+import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.network.Connection;
-import net.minecraft.network.protocol.PacketFlow;
-import net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket;
-import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.server.players.PlayerList;
 import net.minecraft.world.entity.Entity;
@@ -28,7 +22,6 @@ import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -37,6 +30,7 @@ public final class DeathSpectateClientGameTest implements FabricClientGameTest {
     private UUID viewerId;
     @Override
     public void runTest(ClientGameTestContext c) {
+        if ("1".equals(System.getenv("HW_VISUAL_TEST_ONLY")) || "1".equals(System.getenv("HW_CONSOLE_TEST_ONLY")) || "1".equals(System.getenv("HW_DUEL_TEST_ONLY"))) return;
         if ("1".equals(System.getenv("HW_WATER_INPUT_TEST_ONLY"))) return;
         if ("1".equals(System.getenv("HW_NETWORK_TEST_ONLY")) || "1".equals(System.getenv("HW_INVENTORY_TEST_ONLY"))) return;
         try (TestSingleplayerContext world = c.worldBuilder().adjustSettings(creator -> creator.setAllowCommands(true)).create()) {
@@ -57,15 +51,15 @@ public final class DeathSpectateClientGameTest implements FabricClientGameTest {
                 config.runnerRespawnSeconds = 12;
                 config.randomRespawnEnabled = false;
                 config.hunterPrepareBoundaryEnabled = false;
-                config.enabledWildcards.replaceAll((key, value) -> false);
+                WildcardIds.ALL.forEach(id -> config.setWildcardEnabled(id, false));
                 manager.applyConfig(config);
                 var player = player(server);
                 player.setGameMode(GameType.SURVIVAL);
                 originalSpawn.set(player.position());
                 manager.join(player, PlayerRole.RUNNER);
-                bots.add(addBot(server, "TeammateOne", PlayerRole.RUNNER, player.position().add(10, 0, 0)));
-                bots.add(addBot(server, "TeammateTwo", PlayerRole.RUNNER, player.position().add(20, 0, 0)));
-                bots.add(addBot(server, "EnemyHunter", PlayerRole.HUNTER, player.position().add(30, 0, 0)));
+                bots.add(TestBots.add(server, "TeammateOne", PlayerRole.RUNNER, player.position().add(10, 0, 0)));
+                bots.add(TestBots.add(server, "TeammateTwo", PlayerRole.RUNNER, player.position().add(20, 0, 0)));
+                bots.add(TestBots.add(server, "EnemyHunter", PlayerRole.HUNTER, player.position().add(30, 0, 0)));
                 manager.start(server.createCommandSourceStack());
             });
             c.waitTicks(40);
@@ -85,18 +79,9 @@ public final class DeathSpectateClientGameTest implements FabricClientGameTest {
                 check(client.getCameraEntity() != client.player, "Client camera attached to teammate");
             });
             c.takeScreenshot("death-spectate-teammate");
-            c.runOnClient(client -> {
-                var screen = new com.xiaoming.hunterwildcard.client.screen.HunterWildcardConfigScreen();
-                client.setScreen(screen);
-                try {
-                    var format = screen.getClass().getDeclaredMethod("formatSeconds", int.class);
-                    format.setAccessible(true);
-                    String seconds = (String) format.invoke(screen, 14);
-                    check(seconds.equals(net.minecraft.client.resources.language.I18n.get("hunterwildcard.screen.time.seconds", 14))
-                            && !seconds.contains("hunterwildcard.") && !seconds.contains("\u001f"), "Respawn duration is translated before concatenating member row");
-                } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
-            });
-            c.waitTicks(2);
+            // The console's roster shows the waiting member's respawn countdown.
+            c.runOnClient(client -> client.setScreen(com.xiaoming.hunterwildcard.client.console.ConsoleScreen.open()));
+            c.waitTicks(30);
             c.takeScreenshot("member-respawn-localized");
             c.runOnClient(client -> client.setScreen(null));
             c.getInput().pressKey(GLFW.GLFW_KEY_X);
@@ -177,7 +162,7 @@ public final class DeathSpectateClientGameTest implements FabricClientGameTest {
             testOverworldRespawns(c, world, bots, originalSpawn.get());
             PearlFrenzyAssertions.run(c, world, viewerId, bots.getFirst().getUUID());
             world.getServer().runOnServer(server -> {
-                for (var bot : bots) removeBot(server, bot);
+                for (var bot : bots) TestBots.remove(server, bot);
             });
         }
     }
@@ -194,7 +179,7 @@ public final class DeathSpectateClientGameTest implements FabricClientGameTest {
                     config.runnerRespawnDistance = 12;
                     config.randomRespawnEnabled = random;
                     config.hunterPrepareBoundaryEnabled = false;
-                    config.enabledWildcards.replaceAll((key, value) -> false);
+                    WildcardIds.ALL.forEach(id -> config.setWildcardEnabled(id, false));
                     manager.applyConfig(config);
                     manager.join(player(server), PlayerRole.RUNNER);
                     for (int i = 0; i < bots.size(); i++) {
@@ -341,37 +326,6 @@ public final class DeathSpectateClientGameTest implements FabricClientGameTest {
     }
 
     private ServerPlayer player(MinecraftServer server) { return server.getPlayerList().getPlayer(viewerId); }
-
-    private ServerPlayer addBot(MinecraftServer server, String name, PlayerRole role, Vec3 pos) {
-        var profile = new GameProfile(UUID.randomUUID(), name);
-        var bot = new ServerPlayer(server, server.overworld(), profile, ClientInformation.createDefault());
-        bot.connection = new ServerGamePacketListenerImpl(server, new Connection(PacketFlow.SERVERBOUND), bot, CommonListenerCookie.createInitial(profile, false));
-        bot.setGameMode(GameType.SURVIVAL);
-        bot.setPos(pos);
-        bot.setNoGravity(true);
-        server.getPlayerList().getPlayers().add(bot);
-        playerMap(server).put(bot.getUUID(), bot);
-        player(server).connection.send(ClientboundPlayerInfoUpdatePacket.createPlayerInitializing(List.of(bot)));
-        server.overworld().addNewPlayer(bot);
-        GameManager.getInstance().getTeamManager().join(bot, role);
-        return bot;
-    }
-
-    private void removeBot(MinecraftServer server, ServerPlayer bot) {
-        server.getPlayerList().getPlayers().remove(bot);
-        playerMap(server).remove(bot.getUUID());
-        bot.level().removePlayerImmediately(bot, Entity.RemovalReason.DISCARDED);
-        player(server).connection.send(new ClientboundPlayerInfoRemovePacket(List.of(bot.getUUID())));
-    }
-
-    @SuppressWarnings("unchecked")
-    private static Map<UUID, ServerPlayer> playerMap(MinecraftServer server) {
-        try {
-            var field = PlayerList.class.getDeclaredField("playersByUUID");
-            field.setAccessible(true);
-            return (Map<UUID, ServerPlayer>) field.get(server.getPlayerList());
-        } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
-    }
 
     private static void check(boolean condition, String message) { if (!condition) throw new AssertionError(message); }
 }

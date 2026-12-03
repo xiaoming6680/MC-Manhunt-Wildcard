@@ -1,0 +1,129 @@
+{
+  "backrooms_ambience": {
+    "sounds": [
+      {
+        "name": "hunterwildcard:backrooms/ambience",
+        "stream": true
+      }
+    ]
+  },
+  "ui.alert": {
+    "sounds": [
+      {
+        "name": "hunterwildcard:ui/alert"
+      }
+    ]
+  },
+  "ui.blip": {
+    "sounds": [
+      {
+        "name": "hunterwildcard:ui/blip"
+      }
+    ]
+  },
+  "ui.click": {
+    "sounds": [
+      {
+        "name": "hunterwildcard:ui/click"
+      }
+    ]
+  },
+  "ui.confirm": {
+    "sounds": [
+      {
+        "name": "hunterwildcard:ui/confirm"
+      }
+    ]
+  },
+  "ui.deny": {
+    "sounds": [
+      {
+        "name": "hunterwildcard:ui/deny"
+      }
+    ]
+  },
+  "ui.end": {
+    "sounds": [
+      {
+        "name": "hunterwildcard:ui/end"
+      }
+    ]
+  },
+  "ui.fight": {
+    "sounds": [
+      {
+        "name": "hunterwildcard:ui/fight"
+      }
+    ]
+  },
+  "ui.hover": {
+    "sounds": [
+      {
+        "name": "hunterwildcard:ui/hover"
+      }
+    ]
+  },
+  "ui.points": {
+    "sounds": [
+      {
+        "name": "hunterwildcard:ui/points"
+      }
+    ]
+  },
+  "ui.reveal": {
+    "sounds": [
+      {
+        "name": "hunterwildcard:ui/reveal"
+      }
+    ]
+  },
+  "ui.swap": {
+    "sounds": [
+      {
+        "name": "hunterwildcard:ui/swap"
+      }
+    ]
+  },
+  "ui.tab": {
+    "sounds": [
+      {
+        "name": "hunterwildcard:ui/tab"
+      }
+    ]
+  },
+  "ui.tick": {
+    "sounds": [
+      {
+        "name": "hunterwildcard:ui/tick"
+      }
+    ]
+  },
+  "ui.tick_last": {
+    "sounds": [
+      {
+        "name": "hunterwildcard:ui/tick_last"
+      }
+    ]
+  },
+  "ui.unlock": {
+    "sounds": [
+      {
+        "name": "hunterwildcard:ui/unlock"
+      }
+    ]
+  },
+  "ui.vote": {
+    "sounds": [
+      {
+        "name": "hunterwildcard:ui/vote"
+      }
+    ]
+  },
+  "ui.vs": {
+    "sounds": [
+      {
+        "name": "hunterwildcard:ui/vs"
+      }
+    ]
+  }
+}

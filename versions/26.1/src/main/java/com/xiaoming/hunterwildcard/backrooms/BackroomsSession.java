@@ -1,5 +1,6 @@
 package com.xiaoming.hunterwildcard.backrooms;
 
+import com.xiaoming.hunterwildcard.wildcard.SafeSpots;
 import com.xiaoming.hunterwildcard.HunterWildcardMod;
 import com.xiaoming.hunterwildcard.game.GameContext;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
@@ -79,6 +80,7 @@ public final class BackroomsSession {
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) ->
                 !(entity instanceof ServerPlayer player && source.is(DamageTypes.FALL) && DESCENDING.containsKey(player.getUUID())));
         ServerPlayerEvents.JOIN.register(BackroomsSession::recoverOnJoin);
+        net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> landBeforeLeaving(handler.getPlayer()));
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
             // Vanilla already placed them at their bed / world spawn; only the bookkeeping is ours.
             newPlayer.removeAttached(BackroomsReturnData.ATTACHMENT);
@@ -124,10 +126,12 @@ public final class BackroomsSession {
         int baseCellX = BackroomsLayout.cell(RANDOM.nextInt(-ENTRY_RANGE, ENTRY_RANGE));
         int baseCellZ = BackroomsLayout.cell(RANDOM.nextInt(-ENTRY_RANGE, ENTRY_RANGE));
 
-        List<ServerPlayer> runners = new ArrayList<>(context.getRunners());
-        List<ServerPlayer> hunters = new ArrayList<>(context.getHunters());
+        // Only players in the field: an out player left inside would keep "a whole side has left" from ever
+        // coming true, and a death-wait player would be pulled back out by the respawn anyway.
+        List<ServerPlayer> runners = new ArrayList<>(context.getActiveRunners());
+        List<ServerPlayer> hunters = new ArrayList<>(context.getActiveHunters());
         List<ServerPlayer> others = new ArrayList<>();
-        for (ServerPlayer participant : context.getParticipants()) {
+        for (ServerPlayer participant : context.getActiveParticipants()) {
             if (!runners.contains(participant) && !hunters.contains(participant)) {
                 others.add(participant);
             }
@@ -225,7 +229,7 @@ public final class BackroomsSession {
             if (pending.entering) {
                 arrive(server, player, pending.target);
             } else {
-                returnHome(server, player);
+                returnHome(server, player, true);
             }
         }
 
@@ -270,8 +274,12 @@ public final class BackroomsSession {
         place(player, layer, target, player.getYRot(), player.getXRot());
     }
 
-    /** Sky return over the recorded position when the source has open sky; straight back otherwise. */
-    private static void returnHome(MinecraftServer server, ServerPlayer player) {
+    /**
+     * Sky return over the recorded position when the player entered under open sky; straight back to a safe spot
+     * otherwise (caves and buildings would put them inside rock or on the roof), and always when {@code allowSky}
+     * is false: on server stop or rejoin nobody watches over the descent.
+     */
+    private static void returnHome(MinecraftServer server, ServerPlayer player, boolean allowSky) {
         BackroomsReturnData data = player.getAttached(BackroomsReturnData.ATTACHMENT);
         ServerLevel source = null;
         BlockPos entry;
@@ -296,7 +304,7 @@ public final class BackroomsSession {
         }
 
         BlockPos target;
-        if (!source.dimensionType().hasCeiling()) {
+        if (allowSky && !source.dimensionType().hasCeiling() && source.canSeeSky(entry)) {
             int ceiling = source.getMinY() + source.getHeight() - SKY_RETURN_HEADROOM;
             int y = Math.min(ceiling, entry.getY() + SKY_RETURN_HEIGHT);
             target = new BlockPos(entry.getX(), y, entry.getZ());
@@ -311,15 +319,21 @@ public final class BackroomsSession {
     }
 
     private static BlockPos safeSpot(ServerLevel world, BlockPos entry) {
-        BlockPos.MutableBlockPos cursor = entry.mutable();
-        for (int up = 0; up < 6; up++) {
-            if (world.getBlockState(cursor).getCollisionShape(world, cursor).isEmpty()
-                    && world.getBlockState(cursor.above()).getCollisionShape(world, cursor.above()).isEmpty()) {
-                return cursor.immutable();
-            }
-            cursor.move(0, 1, 0);
+        BlockPos spot = SafeSpots.nearestInColumn(world, entry, 6);
+        return spot != null ? spot : entry;
+    }
+
+    /** Someone who disconnects during the sky descent is put on the ground first, or they rejoin mid-air. */
+    private static void landBeforeLeaving(ServerPlayer player) {
+        if (DESCENDING.remove(player.getUUID()) == null || !(player.level() instanceof ServerLevel world)) {
+            return;
         }
-        return entry;
+        LANDED_AT.remove(player.getUUID());
+        BlockPos top = world.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, player.blockPosition());
+        BlockPos ground = SafeSpots.isSafeStanding(world, top) ? top : SafeSpots.nearestInColumn(world, top, 8);
+        if (ground != null) {
+            place(player, world, ground, player.getYRot(), player.getXRot());
+        }
     }
 
     private static void place(ServerPlayer player, ServerLevel world, BlockPos target, float yaw, float pitch) {
@@ -339,7 +353,7 @@ public final class BackroomsSession {
             if (active && SENT.contains(player.getUUID())) {
                 return;
             }
-            returnHome(server, player);
+            returnHome(server, player, false);
             return;
         }
         player.removeAttached(BackroomsReturnData.ATTACHMENT);
@@ -349,7 +363,9 @@ public final class BackroomsSession {
     public static void returnEveryone(MinecraftServer server) {
         for (ServerPlayer player : List.copyOf(server.getPlayerList().getPlayers())) {
             if (BackroomsDimension.isInBackrooms(player)) {
-                returnHome(server, player);
+                returnHome(server, player, false);
+            } else {
+                landBeforeLeaving(player);
             }
         }
         PENDING.clear();

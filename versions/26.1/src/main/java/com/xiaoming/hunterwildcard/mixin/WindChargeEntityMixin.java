@@ -19,7 +19,10 @@ public class WindChargeEntityMixin {
     )
     private float hunterwildcard$boostWindChargeExplosion(float power) {
         GameManager gameManager = GameManager.getInstance();
-        if (gameManager.getWildcardManager().getActiveRule() instanceof WindChargeBrawlRule windChargeBrawlRule) {
+        // Only charges thrown by players in the round; dispensers and breezes keep vanilla power.
+        boolean thrownByParticipant = ((WindCharge) (Object) this).getOwner() instanceof net.minecraft.server.level.ServerPlayer owner
+                && gameManager.isWildcardParticipant(owner);
+        if (thrownByParticipant && gameManager.getWildcardManager().getActiveRule() instanceof WindChargeBrawlRule windChargeBrawlRule) {
             return power * windChargeBrawlRule.getExplosionPowerMultiplier(gameManager.getConfig());
         }
 

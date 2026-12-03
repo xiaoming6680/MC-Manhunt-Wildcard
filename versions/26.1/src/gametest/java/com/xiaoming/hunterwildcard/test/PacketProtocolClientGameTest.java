@@ -26,6 +26,7 @@ import java.util.Set;
 public final class PacketProtocolClientGameTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
+        if ("1".equals(System.getenv("HW_VISUAL_TEST_ONLY")) || "1".equals(System.getenv("HW_CONSOLE_TEST_ONLY")) || "1".equals(System.getenv("HW_DUEL_TEST_ONLY"))) return;
         if ("1".equals(System.getenv("HW_WATER_INPUT_TEST_ONLY"))) return;
         if ("1".equals(System.getenv("HW_INVENTORY_TEST_ONLY")) || "1".equals(System.getenv("HW_SPECTATE_TEST_ONLY"))) return;
         ConfigSnapshot base = ConfigSnapshot.from(new ModConfig());
@@ -40,7 +41,7 @@ public final class PacketProtocolClientGameTest implements FabricClientGameTest 
         ConfigSnapshot edited = ConfigSnapshot.from(changed);
         for (ConfigSnapshot config : List.of(base, edited)) {
             roundTripS2C(new SyncConfigPayload(GameState.WAITING, 2, 3, "地动山摇", "HUNTER",
-                    true, false, 17, 0, 120, true, false, config));
+                    true, false, 17, 0, 120, true, false, config, 754));
             roundTrip(UpdateConfigPayload.CODEC, new UpdateConfigPayload(config, base, 123456789L));
         }
         roundTripS2C(new OperationResultPayload(true, "hunterwildcard.msg.config.saved", 123456789L));
@@ -102,28 +103,26 @@ public final class PacketProtocolClientGameTest implements FabricClientGameTest 
             });
             context.getInput().resizeWindow(1920, 1080);
             context.runOnClient(client -> {
-                var screen = new com.xiaoming.hunterwildcard.client.screen.HunterWildcardConfigScreen();
                 client.options.guiScale().set(3);
-                client.setScreen(screen);
-                screen.selectPageForTesting("BALANCE");
-                screen.scrollForTesting(100);
+                client.setScreen(com.xiaoming.hunterwildcard.client.console.ConsoleScreen.open());
             });
-            context.waitTicks(3);
+            context.waitTicks(10);
+            context.runOnClient(client -> ((com.xiaoming.hunterwildcard.client.console.ConsoleScreen) client.screen).showTab("rules"));
+            context.waitTicks(30);
             context.takeScreenshot("blaze-drop-config");
             context.runOnClient(client -> client.setScreen(null));
             world.getServer().runOnServer(server -> BlazeRodAssertions.run(server.getPlayerList().getPlayers().getFirst()));
+            context.runOnClient(client -> client.setScreen(com.xiaoming.hunterwildcard.client.console.ConsoleScreen.open()));
+            context.waitTicks(10);
             context.runOnClient(client -> {
-                ClientGameStatus.update(new SyncConfigPayload(GameState.RUNNING, 2, 1, "", "hunterwildcard.role.hunter", true, false, 0, 0, 89, true, false, ClientGameStatus.latest().config()));
+                ClientGameStatus.update(new SyncConfigPayload(GameState.RUNNING, 2, 1, "", "hunterwildcard.role.hunter", true, false, 0, 0, 89, true, false, ClientGameStatus.latest().config(), 0));
                 ClientGameStatus.details = new RoundDetailsPayload(List.of(
                         new MemberEntry("QIAN996", "hunterwildcard.role.hunter", "hunterwildcard.ui.member.respawning", -1, 14),
                         new MemberEntry("Teammate", "hunterwildcard.role.hunter", "hunterwildcard.ui.member.alive", -1, 0),
                         new MemberEntry("Runner", "hunterwildcard.role.runner", "hunterwildcard.ui.member.hidden", -2, 0)),
                         "", "", List.of(), "", "", "hunterwildcard.ui.member.alive", -1);
-                var screen = new com.xiaoming.hunterwildcard.client.screen.HunterWildcardConfigScreen();
-                client.setScreen(screen);
-                com.xiaoming.hunterwildcard.client.screen.HunterWildcardConfigScreen.receiveSync(ClientGameStatus.latest());
-                screen.scrollForTesting(1000);
             });
+            context.waitTicks(20);
             context.takeScreenshot("member-time-fixed");
             context.runOnClient(client -> client.setScreen(null));
             world.getServer().runOnServer(server -> PortalSafetyAssertions.run(server.getPlayerList().getPlayers().getFirst()));

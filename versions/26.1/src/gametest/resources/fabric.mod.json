@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "hunterwildcard-test",
+  "version": "1.0.0",
+  "name": "Manhunt Wildcard Client Tests",
+  "environment": "client",
+  "entrypoints": {
+    "fabric-client-gametest": [
+      "com.xiaoming.hunterwildcard.test.DeathSpectateClientGameTest",
+      "com.xiaoming.hunterwildcard.test.PreparingInventoryClientGameTest",
+      "com.xiaoming.hunterwildcard.test.PacketProtocolClientGameTest",
+      "com.xiaoming.hunterwildcard.test.WildcardHudClientGameTest",
+      "com.xiaoming.hunterwildcard.test.VisualEffectsClientGameTest",
+      "com.xiaoming.hunterwildcard.test.ConsoleClientGameTest",
+      "com.xiaoming.hunterwildcard.test.DuelClientGameTest"
+    ]
+  },
+  "depends": {
+    "hunterwildcard": "*",
+    "fabric-api": "*"
+  }
+}

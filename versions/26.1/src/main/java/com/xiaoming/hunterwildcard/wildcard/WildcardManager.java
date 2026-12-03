@@ -39,13 +39,21 @@ public class WildcardManager {
     private int pendingRuleDrawTicks;
     private int ticksUntilNextWildcard = -1;
     private boolean stopRequested;
+    /** Told the id of every card that starts (after its draw animation), for the round log. */
+    private java.util.function.Consumer<String> startListener = id -> {
+    };
 
     public WildcardManager(BossBarManager bossBarManager, MessageManager messageManager) {
         this.bossBarManager = bossBarManager;
         this.messageManager = messageManager;
     }
 
+    public void onRuleStarted(java.util.function.Consumer<String> listener) {
+        startListener = listener;
+    }
+
     public void reset() {
+        CardItems.endSession();
         drawCounts.clear();
         lastDrawnRuleClass = null;
         activeRule = null;
@@ -91,6 +99,10 @@ public class WildcardManager {
         }
         stopRequested = false;
 
+        if (context.getConfig().wildcardsOff()) {
+            ticksUntilNextWildcard = -1;
+            return;
+        }
         if (ticksUntilNextWildcard < 0) {
             ticksUntilNextWildcard = rollInterval(context);
         }
@@ -98,6 +110,19 @@ public class WildcardManager {
         ticksUntilNextWildcard--;
         if (ticksUntilNextWildcard <= 0) {
             startRandomRule(context);
+        }
+    }
+
+    /** Called before the player is taken off their team, so the rule still sees them as a participant. */
+    public void onPlayerLeave(GameContext context, ServerPlayer player) {
+        if (activeRule != null) {
+            activeRule.onPlayerLeave(context, player);
+        }
+    }
+
+    public void onPlayerRespawn(GameContext context, ServerPlayer player) {
+        if (shouldForwardRuleEvent(context, player)) {
+            activeRule.onPlayerRespawn(context, player);
         }
     }
 
@@ -137,9 +162,9 @@ public class WildcardManager {
         }
     }
 
-    public void onBlockPlaced(GameContext context, ServerPlayer player, ServerLevel world, BlockPos pos, BlockState state) {
+    public void onBlockPlaced(GameContext context, ServerPlayer player, ServerLevel world, BlockPos pos, BlockState state, BlockState before) {
         if (shouldForwardRuleEvent(context, player)) {
-            activeRule.onBlockPlaced(context, player, world, pos, state);
+            activeRule.onBlockPlaced(context, player, world, pos, state, before);
         }
     }
 
@@ -177,6 +202,7 @@ public class WildcardManager {
         if (activeRule != null) {
             activeRule.onStop(context);
         }
+        CardItems.endSession();
 
         activeRule = null;
         pendingRule = null;
@@ -269,6 +295,7 @@ public class WildcardManager {
 
     private boolean startRandomRule(GameContext context) {
         List<WildcardRule> candidates = getEnabledRules(context.getConfig());
+        candidates.removeIf(rule -> !drawable(context, rule));
         if (lastDrawnRuleClass != null && candidates.size() > 1) {
             candidates.removeIf(rule -> rule.getClass() == lastDrawnRuleClass);
         }
@@ -282,12 +309,42 @@ public class WildcardManager {
         return startRule(context, pickWeighted(candidates, context.getRandom()));
     }
 
-    /** Rules drawn earlier this round weigh less (1 / (1 + times drawn)), so fresh ones surface first. */
+    /** Big events weigh this much of an ordinary card. */
+    private static final double EVENT_WEIGHT = 0.35;
+
+    /**
+     * Only cards of the 2.0 deck are drawn. Big events come at most once per round and never while a participant is
+     * in the End, so the dragon fight is not turned upside down.
+     */
+    private boolean drawable(GameContext context, WildcardRule rule) {
+        WildcardCatalog.Card card = WildcardCatalog.get(rule.getName());
+        if (card == null || !rule.canStart(context)) {
+            return false;
+        }
+        if (!card.event()) {
+            return true;
+        }
+        if (drawCounts.getOrDefault(rule.getClass(), 0) > 0) {
+            return false;
+        }
+        for (ServerPlayer player : context.getActiveParticipants()) {
+            if (player.level().dimension() == net.minecraft.world.level.Level.END) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Rules drawn earlier this round weigh less (1 / (1 + times drawn)), so fresh ones surface first; big events weigh
+     * {@link #EVENT_WEIGHT} of that.
+     */
     private WildcardRule pickWeighted(List<WildcardRule> candidates, Random random) {
         double total = 0.0;
         double[] weights = new double[candidates.size()];
         for (int i = 0; i < candidates.size(); i++) {
-            weights[i] = 1.0 / (1 + drawCounts.getOrDefault(candidates.get(i).getClass(), 0));
+            WildcardCatalog.Card card = WildcardCatalog.get(candidates.get(i).getName());
+            weights[i] = (card != null && card.event() ? EVENT_WEIGHT : 1.0) / (1 + drawCounts.getOrDefault(candidates.get(i).getClass(), 0));
             total += weights[i];
         }
         double roll = random.nextDouble() * total;
@@ -326,10 +383,12 @@ public class WildcardManager {
         activeRuleDurationTicks = Math.max(20, activeRule.getDurationTicks(context.getConfig(), context.getRandom()));
         activeRuleRemainingTicks = activeRuleDurationTicks;
 
+        CardItems.beginSession();
         activeRule.onStart(context);
         bossBarManager.updateWildcardBar(context, activeRule.getName(), activeRuleRemainingTicks, activeRuleDurationTicks);
         HunterWildcardPackets.sendWildcardIntro(context, activeRule.getName(), activeRule.getDescriptionKey());
         messageManager.toParticipants(context, HunterWildcardText.translatable("msg.wildcard.triggered", activeRule.getDisplayName()));
+        startListener.accept(activeRule.getName());
         HunterWildcardPackets.syncAll(context.getServer());
     }
 
@@ -349,6 +408,7 @@ public class WildcardManager {
             messageManager.toParticipants(context, HunterWildcardText.translatable("msg.wildcard.ended", activeRule.getDisplayName()));
             activeRule.onStop(context);
         }
+        CardItems.endSession();
 
         activeRule = null;
         activeRuleRemainingTicks = 0;

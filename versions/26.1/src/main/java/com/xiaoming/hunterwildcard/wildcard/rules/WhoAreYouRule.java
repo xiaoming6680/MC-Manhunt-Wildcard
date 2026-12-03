@@ -44,6 +44,8 @@ public class WhoAreYouRule implements WildcardRule {
             team = scoreboard.addPlayerTeam(TEAM_NAME);
         }
         team.setNameTagVisibility(Team.Visibility.NEVER);
+        // Everyone shares this team; vanilla would let both sides see each other through invisibility.
+        team.setSeeFriendlyInvisibles(false);
 
         for (ServerPlayer player : context.getParticipants()) {
             String holder = player.getScoreboardName();
@@ -70,7 +72,8 @@ public class WhoAreYouRule implements WildcardRule {
                     scoreboard.removePlayerFromTeam(holder, team);
                 }
                 String previous = previousTeams.get(player.getUUID());
-                if (previous != null) {
+                // Someone who left the round during the card has no team to go back to.
+                if (previous != null && context.getTeamManager().getRole(player) != null) {
                     PlayerTeam previousTeam = scoreboard.getPlayerTeam(previous);
                     if (previousTeam != null) {
                         scoreboard.addPlayerToTeam(holder, previousTeam);
@@ -82,6 +85,17 @@ public class WhoAreYouRule implements WildcardRule {
         previousTeams.clear();
 
         refreshNames(server);
+    }
+
+    @Override
+    public void onPlayerLeave(GameContext context, ServerPlayer player) {
+        Scoreboard scoreboard = context.getServer().getScoreboard();
+        PlayerTeam team = scoreboard.getPlayerTeam(TEAM_NAME);
+        String holder = player.getScoreboardName();
+        if (team != null && scoreboard.getPlayersTeam(holder) == team) {
+            scoreboard.removePlayerFromTeam(holder, team);
+        }
+        previousTeams.remove(player.getUUID());
     }
 
     /** Pushes the (possibly anonymised) tab-list names to every client and refreshes the HUD status sync. */

@@ -27,7 +27,8 @@ final class WorldTiltAssertions {
                 client.player.setYRot(37); client.player.setXRot(21);
                 WorldTiltClient.set(true, 1, direction[0], direction[1]);
             });
-            c.waitTicks(3);
+            // The camera eases into a new gravity frame over 0.3 s; compare once it has arrived.
+            c.waitTicks(15);
             c.runOnClient(client -> {
                 WorldTiltClient.handleMouse(client.player, 23, -17);
                 var aim=client.player.getViewVector(1);

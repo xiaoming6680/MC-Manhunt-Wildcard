@@ -1,0 +1,143 @@
+package com.xiaoming.hunterwildcard.test;
+
+import com.xiaoming.hunterwildcard.client.ClientGameStatus;
+import com.xiaoming.hunterwildcard.client.console.ClientPoints;
+import com.xiaoming.hunterwildcard.config.ModConfig;
+import com.xiaoming.hunterwildcard.duel.Arena;
+import com.xiaoming.hunterwildcard.game.GameManager;
+import com.xiaoming.hunterwildcard.game.GameState;
+import com.xiaoming.hunterwildcard.team.PlayerRole;
+import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * The duel card end to end: the test client is a runner, a stand-in player is the hunter. The card is drawn in a
+ * running round, both fighters go to the arena, the countdown and the fight are screenshotted, the runner loses, and
+ * then: the hunter is back where they were, the runner kept their items, lost one life, respawned where they stood
+ * before the duel, and got the duel-loss points.
+ */
+public final class DuelClientGameTest implements FabricClientGameTest {
+    /** The test client's player; looked up by id because a respawn moves the player to the end of the list. */
+    private static UUID clientId;
+
+    @Override
+    public void runTest(ClientGameTestContext c) {
+        for (String only : List.of("HW_WATER_INPUT_TEST_ONLY", "HW_NETWORK_TEST_ONLY", "HW_INVENTORY_TEST_ONLY",
+                "HW_SPECTATE_TEST_ONLY", "HW_UI_TEST_ONLY", "HW_VISUAL_TEST_ONLY", "HW_CONSOLE_TEST_ONLY")) {
+            if ("1".equals(System.getenv(only))) {
+                return;
+            }
+        }
+        c.getInput().resizeWindow(1920, 1080);
+        try (TestSingleplayerContext world = c.worldBuilder()
+                .adjustSettings(creator -> {
+                    creator.setGameMode(WorldCreationUiState.SelectedGameMode.SURVIVAL);
+                    creator.setAllowCommands(true);
+                })
+                .create()) {
+            world.getClientLevel().waitForChunksRender();
+            world.getServer().runCommand("time set 6000");
+            world.getServer().runCommand("gamerule advance_time false");
+            world.getServer().runCommand("difficulty peaceful");
+            AtomicReference<ServerPlayer> hunter = new AtomicReference<>();
+            AtomicReference<Vec3> runnerOrigin = new AtomicReference<>();
+            AtomicReference<Vec3> hunterOrigin = new AtomicReference<>();
+            world.getServer().runOnServer(server -> {
+                var manager = GameManager.getInstance();
+                ModConfig config = new ModConfig();
+                config.preparingSeconds = 1;
+                config.runnerRespawnSeconds = 3;
+                config.randomRespawnEnabled = false;
+                config.hunterPrepareBoundaryEnabled = false;
+                // A fresh config has no explicit toggles (missing ones count as on), so switch every card off by id.
+                WildcardIds.ALL.forEach(id -> config.setWildcardEnabled(id, WildcardIds.DUEL.equals(id)));
+                manager.applyConfig(config);
+                clientId = server.getPlayerList().getPlayers().getFirst().getUUID();
+                ServerPlayer runner = player(server);
+                runner.setGameMode(GameType.SURVIVAL);
+                manager.join(runner, PlayerRole.RUNNER);
+                hunter.set(TestBots.add(server, "Rival", PlayerRole.HUNTER, runner.position().add(40, 0, 0)));
+                manager.start(server.createCommandSourceStack());
+            });
+            c.waitTicks(40);
+            world.getServer().runOnServer(server -> {
+                check(GameManager.getInstance().getState() == GameState.RUNNING, "Round is running");
+                ServerPlayer runner = player(server);
+                runner.getInventory().add(new ItemStack(Items.DIAMOND, 3));
+                runnerOrigin.set(runner.position());
+                hunterOrigin.set(hunter.get().position());
+                GameManager.getInstance().rollWildcard(server.createCommandSourceStack());
+            });
+            c.waitTicks(105);
+            world.getServer().runOnServer(server -> {
+                check(WildcardIds.DUEL.equals(GameManager.getInstance().getWildcardManager().getActiveRuleName()), "The duel card is running");
+                check(Arena.isArenaLevel(player(server).level()) && Arena.isArenaLevel(hunter.get().level()), "Both fighters are in the arena");
+            });
+            c.waitTicks(30);
+            c.takeScreenshot("duel-countdown");
+            c.waitTicks(90);
+            c.takeScreenshot("duel-fight");
+            // The diamonds above also complete an advancement (one point), so compare against the points before the loss.
+            var pointsBefore = new java.util.concurrent.atomic.AtomicInteger();
+            c.runOnClient(client -> pointsBefore.set(ClientPoints.points()));
+            world.getServer().runOnServer(server -> {
+                ServerPlayer runner = player(server);
+                runner.hurtServer((ServerLevel) runner.level(), runner.damageSources().playerAttack(hunter.get()), 1000.0F);
+            });
+            c.waitTicks(10);
+            c.takeScreenshot("duel-decided");
+            c.waitTicks(50);
+            world.getServer().runOnServer(server -> {
+                ServerPlayer h = hunter.get();
+                check(h.level().dimension() == Level.OVERWORLD && h.position().distanceTo(hunterOrigin.get()) < 1.0,
+                        "The winner is back where they were: " + h.level().dimension() + " " + h.position());
+                check(Arena.level(server).players().isEmpty(), "Nobody is left in the arena");
+            });
+            c.waitTicks(80);
+            world.getServer().runOnServer(server -> {
+                ServerPlayer runner = player(server);
+                check(runner.isAlive() && runner.gameMode.getGameModeForPlayer() == GameType.SURVIVAL, "The loser respawned");
+                check(runner.level().dimension() == Level.OVERWORLD && runner.position().distanceTo(runnerOrigin.get()) < 3.0,
+                        "The loser respawned where they stood before the duel: " + runner.position() + " vs " + runnerOrigin.get());
+                check(runner.getInventory().countItem(Items.DIAMOND) == 3, "The loser kept their items");
+            });
+            c.waitTicks(5);
+            c.runOnClient(client -> {
+                var details = ClientGameStatus.details;
+                check(details != null && details.ownLives() == 2, "The loser lost one life: " + (details == null ? "none" : details.ownLives()));
+                check(ClientPoints.points() == pointsBefore.get() + 2, "Duel-loss points: " + pointsBefore.get() + " -> " + ClientPoints.points());
+            });
+            c.takeScreenshot("duel-after");
+            world.getServer().runOnServer(server -> {
+                GameManager.getInstance().stop(server.createCommandSourceStack());
+                GameManager.getInstance().leave(player(server));
+                TestBots.remove(server, hunter.get());
+            });
+            c.waitTicks(10);
+        }
+    }
+
+    private static ServerPlayer player(MinecraftServer server) {
+        return server.getPlayerList().getPlayer(clientId);
+    }
+
+    private static void check(boolean ok, String message) {
+        if (!ok) {
+            throw new AssertionError(message);
+        }
+    }
+}

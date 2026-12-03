@@ -527,6 +527,7 @@ public class RespawnManager {
         HunterWildcardPackets.sendDeathWait(player, false, 0, "", "");
         HunterWildcardPackets.sendObjectiveTo(player);
         player.sendSystemMessage(HunterWildcardText.translatable("msg.respawn.rejoined"), false);
+        com.xiaoming.hunterwildcard.game.GameManager.getInstance().handleParticipantRevived(player);
         HunterWildcardPackets.sendHudFeedback(
                 context,
                 HunterWildcardText.spec("hud.feedback.respawn.title"),
@@ -630,7 +631,11 @@ public class RespawnManager {
 
     private void scheduleRespawn(GameContext context, ServerPlayer player, PlayerRole role, int respawnTicks, String reasonSpec) {
         ModConfig config = context.getConfig();
-        WaitingPlayer wait = new WaitingPlayer(role, player.level().dimension(), player.position(), Math.max(1, respawnTicks));
+        // A duel loser respawns from where they stood before the duel, not from the arena.
+        var duelOrigin = com.xiaoming.hunterwildcard.duel.DuelRule.takeDeathOrigin(player);
+        WaitingPlayer wait = duelOrigin != null
+                ? new WaitingPlayer(role, duelOrigin.dimension(), duelOrigin.pos(), Math.max(1, respawnTicks))
+                : new WaitingPlayer(role, player.level().dimension(), player.position(), Math.max(1, respawnTicks));
         wait.reasonSpec = reasonSpec;
         wait.livesSpec = HunterWildcardText.spec("hud.death_wait.lives", remainingLivesArgAfterDeath(player, role, config));
         waiting.put(player.getUUID(), wait);

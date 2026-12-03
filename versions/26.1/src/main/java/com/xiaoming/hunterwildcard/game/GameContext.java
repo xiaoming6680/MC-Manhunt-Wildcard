@@ -64,6 +64,36 @@ public class GameContext {
         return participants;
     }
 
+    /**
+     * Participants who are in the field right now. Players waiting to respawn and players who are out stay
+     * on their team as spectators; cards that move, equip or count players must use this list instead.
+     */
+    public List<ServerPlayer> getActiveParticipants() {
+        return inField(getParticipants());
+    }
+
+    public List<ServerPlayer> getActiveHunters() {
+        return inField(getHunters());
+    }
+
+    public List<ServerPlayer> getActiveRunners() {
+        return inField(getRunners());
+    }
+
+    public static boolean isInField(ServerPlayer player) {
+        return player != null && player.isAlive() && !player.isSpectator() && !player.isRemoved();
+    }
+
+    private static List<ServerPlayer> inField(List<ServerPlayer> players) {
+        List<ServerPlayer> result = new ArrayList<>(players.size());
+        for (ServerPlayer player : players) {
+            if (isInField(player)) {
+                result.add(player);
+            }
+        }
+        return result;
+    }
+
     public List<ServerPlayer> getHunters() {
         return teamManager.getHunters(server);
     }

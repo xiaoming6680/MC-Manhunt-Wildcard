@@ -1,205 +1,229 @@
 package com.xiaoming.hunterwildcard.client.hud;
 
 import com.xiaoming.hunterwildcard.client.ClientGameStatus;
-import com.xiaoming.hunterwildcard.client.ui.DisplayPreferences;
-import com.xiaoming.hunterwildcard.client.HunterWildcardClientText;
-import com.xiaoming.hunterwildcard.client.key.HunterWildcardKeyBindings;
+import com.xiaoming.hunterwildcard.client.console.Icons;
+import com.xiaoming.hunterwildcard.client.console.Ui;
 import com.xiaoming.hunterwildcard.game.GameState;
 import com.xiaoming.hunterwildcard.game.HunterVictoryType;
 import com.xiaoming.hunterwildcard.game.RunnerVictoryType;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.ConfigSnapshot;
+import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.MemberEntry;
+import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.RoundDetailsPayload;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.SyncConfigPayload;
 import com.xiaoming.hunterwildcard.respawn.RespawnMode;
-import com.xiaoming.hunterwildcard.util.HunterWildcardText;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.network.chat.Component;
+import net.minecraft.client.resources.language.I18n;
 
 /**
- * Top-left panel summarising the round. Shown automatically in the lobby while a game is being set up,
- * and toggled with the menu key by non-operators once the round has started.
+ * The status card at the left middle of the HUD, with a strip in the player's team colour.
+ *
+ * <ul>
+ * <li>Lobby ("大厅 LOBBY"): state, team sizes, own team, cards in the deck. Shown automatically while a round is being
+ * set up, hidden while an operator tests a wildcard in the lobby.</li>
+ * <li>Running ("本局目标 OBJECTIVE"): the runners' goal and progress (survival time, items, distance to the target
+ * point, or the dragon), the hunters' progress as reported by the server, and the player's own lives (hearts) or
+ * kills. A thin blue bar under the runners' row fills toward the survival time. Toggled with the status-card
+ * preference and its key.</li>
+ * </ul>
+ *
+ * <p>Motion: none; the card appears and disappears in one frame, as in the prototype.</p>
  */
 public final class GameStatusHud {
-    private static final int PANEL_WIDTH = 150;
-    private static final int MAX_PANEL_WIDTH = 300;
-    private static final int ROW_HEIGHT = 11;
-    private static final int MARGIN = 6;
-    private static final int COLOR_LABEL = 0xFF9FAAB4;
-    private static final int COLOR_VALUE = 0xFFFFFFFF;
-    private static final int COLOR_ACCENT_LOBBY = 0xFF7FC2FF;
-    private static final int COLOR_ACCENT_GAME = 0xFFFFD966;
-    private static final int COLOR_HINT = 0xFF7D8790;
+    private static final int MIN_W = 108;
+    private static final int MAX_W = 150;
+    private static final int ROW = 11;
+    private static boolean objectiveVisible;
+    private static String objectiveText = "";
+    private static String hunterText = "";
+
+    /** One row; {@code hearts} is -1 for a text row, otherwise the hearts filled out of {@code maxHearts}. */
+    private record Row(String label, String value, int color, int hearts, int maxHearts) {
+        Row(String label, String value, int color) {
+            this(label, value, color, -1, 0);
+        }
+    }
 
     private GameStatusHud() {
     }
 
+    /** Lobby: while a round is being set up and no wildcard test runs. In a running round: the status-card preference. */
     public static boolean shouldRender() {
         SyncConfigPayload sync = ClientGameStatus.latest();
         if (sync == null) {
             return false;
         }
-
         if (sync.gameState() == GameState.WAITING) {
-            // Lobby panel: only while a round is being set up, and never on top of a wildcard test.
             return (sync.playerInTeam() || sync.hunterCount() + sync.runnerCount() > 0) && !sync.activeWildcardRunning();
         }
-
-        return ClientGameStatus.isStatusHudToggled();
+        return sync.gameState() == GameState.RUNNING && ClientGameStatus.isStatusHudToggled();
     }
 
-    /** @param topY y position to start at; callers pass the bottom of whatever panel sits above. */
-    public static void render(GuiGraphicsExtractor context, int topY) {
-        Minecraft client = Minecraft.getInstance();
-        SyncConfigPayload sync = ClientGameStatus.latest();
-        if (sync == null || client.options.hideGui) {
+    /** Objective packet: the runners' objective text and the hunters' progress, both translation specs. */
+    public static void setObjective(boolean visible, String text, String style, String hunterProgress) {
+        objectiveVisible = visible;
+        objectiveText = text == null ? "" : text;
+        hunterText = hunterProgress == null ? "" : hunterProgress;
+    }
+
+    static void reset() {
+        setObjective(false, "", "", "");
+    }
+
+    static void render(HudFrame f) {
+        if (!shouldRender()) {
             return;
         }
-
-        Font textRenderer = client.font;
-        boolean lobby = sync.gameState() == GameState.WAITING;
-        List<Row> rows = lobby ? lobbyRows(sync) : gameRows(sync);
-        String title = tr(HunterWildcardText.key(lobby ? "hud.status.lobby_title" : "hud.status.game_title"));
-        String keyName = HunterWildcardKeyBindings.openPanelKeyName();
-        String hint = tr(HunterWildcardText.spec(lobby ? "hud.status.hint_open" : "hud.status.hint_close", keyName));
-        int accent = lobby ? COLOR_ACCENT_LOBBY : COLOR_ACCENT_GAME;
-
-        int screenWidth = HudLayout.width();
-        int labelWidth = 0;
-        int valueWidth = 0;
-        for (Row row : rows) {
-            labelWidth = Math.max(labelWidth, textRenderer.width(row.label));
-            valueWidth = Math.max(valueWidth, textRenderer.width(row.value));
+        boolean lobby = f.state == GameState.WAITING;
+        List<Row> rows = lobby ? lobbyRows(f) : objectiveRows(f);
+        GuiGraphicsExtractor g = f.g;
+        Font font = f.font;
+        int w = width(font, rows);
+        int h = 15 + rows.size() * ROW + 3;
+        int x = HudLayout.inset();
+        int y = Math.round(f.gh / 2.0F - h / 2.0F) - 8;
+        Ui.plate(g, x, y, w, h, HudLayout.panel(0.0F), 3);
+        Ui.fill(g, x, y + 3, x + 2, y + h - 3, HudLayout.teamColor(f.team));
+        String title = HudLayout.tr(lobby ? "hud2.lobby.title" : "hud2.objective.title");
+        String micro = HudLayout.tr(lobby ? "hud2.micro.lobby" : "hud2.micro.objective");
+        Ui.text(g, font, title, x + 7, y + 4, Ui.MUTED, false);
+        int microX = x + w - 6 - Ui.spacedWidth(font, micro, 1);
+        if (microX >= x + 7 + font.width(title) + 6) {
+            Ui.spaced(g, font, micro, microX, y + 4, Ui.DIM, 1);
         }
-        int maxPanelWidth = Math.max(120, Math.min(MAX_PANEL_WIDTH, screenWidth * 45 / 100));
-        labelWidth = Math.min(labelWidth, maxPanelWidth / 2 - 6);
-        int neededWidth = 6 + labelWidth + 4 + Math.max(valueWidth, textRenderer.width(hint)) + 6;
-        int panelWidth = Math.max(PANEL_WIDTH, Math.min(maxPanelWidth, neededWidth));
-        int panelHeight = 16 + rows.size() * ROW_HEIGHT + 12;
-        int panelX = DisplayPreferences.get.inset;
-        int panelY = Math.max(DisplayPreferences.get.inset, topY);
-
-        context.fill(panelX, panelY, panelX + panelWidth, panelY + panelHeight, ((DisplayPreferences.get.opacity * 255 / 100) << 24) | 0x1C232C);
-        context.fill(panelX, panelY, panelX + 2, panelY + panelHeight, accent);
-        context.fill(panelX, panelY, panelX + panelWidth, panelY + 1, accent);
-        context.text(textRenderer, Component.literal(trim(textRenderer, title, panelWidth - 10)), panelX + 6, panelY + 4, accent, false);
-
-        int valueX = panelX + 6 + labelWidth + 4;
-        int valueAreaWidth = panelX + panelWidth - 5 - valueX;
         for (int i = 0; i < rows.size(); i++) {
-            Row row = rows.get(i);
-            int rowY = panelY + 16 + i * ROW_HEIGHT;
-            context.text(textRenderer, Component.literal(trim(textRenderer, row.label, labelWidth)), panelX + 6, rowY, COLOR_LABEL, false);
-            context.text(textRenderer, Component.literal(trim(textRenderer, row.value, valueAreaWidth)), valueX, rowY, row.color, false);
+            Row r = rows.get(i);
+            int ry = y + 15 + i * ROW;
+            Ui.text(g, font, r.label(), x + 7, ry, r.color() == Ui.PAPER ? Ui.MUTED : r.color(), false);
+            if (r.hearts() >= 0) {
+                hearts(g, font, r, x, w, ry);
+            } else {
+                String v = Ui.fit(font, r.value(), w - 14 - font.width(r.label()) - 6);
+                Ui.text(g, font, v, x + w - 6 - font.width(v), ry, Ui.PAPER, false);
+            }
         }
-        context.text(textRenderer, Component.literal(trim(textRenderer, hint, panelWidth - 10)), panelX + 6, panelY + panelHeight - 10, COLOR_HINT, false);
+        if (!lobby && surviveGoal(f.sync.config())) {
+            long total = f.sync.config().surviveTimeSeconds() * 1000L;
+            long left = GameHud.SURVIVE_END.left(f.now);
+            float done = total <= 0 || left < 0 ? 0.0F : Math.clamp(1.0F - left / (float) total, 0.0F, 1.0F);
+            Ui.fill(g, x + 7, y + 24, x + w - 6, y + 25, Ui.alpha(Ui.PAPER, 0.12F));
+            Ui.fill(g, x + 7, y + 24, x + 7 + Math.round((w - 13) * done), y + 25, Ui.RUN);
+        }
     }
 
-    public static int panelHeightFor(SyncConfigPayload sync) {
-        boolean lobby = sync.gameState() == GameState.WAITING;
-        int rows = lobby ? lobbyRows(sync).size() : gameRows(sync).size();
-        return 16 + rows * ROW_HEIGHT + 12;
+    /** As wide as the widest row needs, within the prototype's width and a little more for long server texts. */
+    private static int width(Font font, List<Row> rows) {
+        int need = MIN_W;
+        for (Row r : rows) {
+            int value = r.hearts() >= 0 ? (r.maxHearts() > 5 ? font.width(r.hearts() + " / " + r.maxHearts()) + 9 : r.maxHearts() * 8)
+                    : font.width(r.value());
+            need = Math.max(need, 7 + font.width(r.label()) + 6 + value + 6);
+        }
+        return Math.min(MAX_W, need);
     }
 
-    private static List<Row> lobbyRows(SyncConfigPayload sync) {
-        ConfigSnapshot config = sync.config();
+    private static void hearts(GuiGraphicsExtractor g, Font font, Row r, int x, int w, int ry) {
+        int max = r.maxHearts();
+        int cur = r.hearts();
+        if (max > 5) {
+            String s = cur + " / " + max;
+            int sx = x + w - 6 - font.width(s);
+            Ui.text(g, font, s, sx, ry, Ui.PAPER, false);
+            Icons.heart(g, sx - 9, ry + 1, Ui.HEART);
+            return;
+        }
+        for (int l = 0; l < max; l++) {
+            Icons.heart(g, x + w - 7 - (max - l) * 8, ry + 1, l < cur ? Ui.HEART : Ui.alpha(Ui.PAPER, 0.2F));
+        }
+    }
+
+    private static List<Row> lobbyRows(HudFrame f) {
+        SyncConfigPayload s = f.sync;
         List<Row> rows = new ArrayList<>();
-        rows.add(new Row(label("hud.status.state"), tr(HunterWildcardText.key("state.waiting")), COLOR_ACCENT_LOBBY));
-        rows.add(new Row(label("hud.status.teams"), tr(HunterWildcardText.spec("hud.status.teams_value", sync.hunterCount(), sync.runnerCount())), COLOR_VALUE));
-        rows.add(new Row(label("hud.status.my_team"), tr(sync.playerRole()), sync.playerInTeam() ? COLOR_VALUE : COLOR_ACCENT_GAME));
-        if (DisplayPreferences.get.compact) return rows;
-        rows.add(new Row(label("hud.status.runner_win"), runnerWinText(config), COLOR_VALUE));
-        rows.add(new Row(label("hud.status.hunter_win"), hunterWinText(config), COLOR_VALUE));
-        rows.add(new Row(label("hud.status.runner_respawn"), respawnText(config.runnerRespawnMode(), config.runnerLives(), RespawnMode.LIMITED_LIVES), COLOR_VALUE));
-        rows.add(new Row(label("hud.status.wildcards"), tr(HunterWildcardText.spec("hud.status.wildcards_value",
-                timingText("RANDOM".equals(config.wildcardIntervalMode()), config.wildcardIntervalSeconds(), config.wildcardIntervalMinSeconds(), config.wildcardIntervalMaxSeconds()),
-                timingText("RANDOM".equals(config.wildcardDurationMode()), config.wildcardDurationSeconds(), config.wildcardDurationMinSeconds(), config.wildcardDurationMaxSeconds()),
-                ClientGameStatus.enabledWildcardCount(config), ClientGameStatus.totalWildcardCount())), COLOR_VALUE));
+        rows.add(new Row(HudLayout.tr("hud2.lobby.state"), HudLayout.tr("console.phase.waiting"), Ui.PAPER));
+        rows.add(new Row(HudLayout.tr("hud2.lobby.teams"), HudLayout.tr("hud2.lobby.teams_value", s.hunterCount(), s.runnerCount()), Ui.PAPER));
+        rows.add(new Row(HudLayout.tr("hud2.lobby.my_team"), HudLayout.teamName(f.team), HudLayout.teamColor(f.team)));
+        rows.add(new Row(HudLayout.tr("hud2.lobby.wildcards"),
+                HudLayout.tr("hud2.lobby.wildcards_value", ClientGameStatus.enabledWildcardCount(s.config())), Ui.PAPER));
         return rows;
     }
 
-    private static String timingText(boolean random, int fixed, int min, int max) {
-        return random ? min + "~" + max : Integer.toString(fixed);
-    }
-
-    private static List<Row> gameRows(SyncConfigPayload sync) {
-        ConfigSnapshot config = sync.config();
+    private static List<Row> objectiveRows(HudFrame f) {
         List<Row> rows = new ArrayList<>();
-        String stateName = tr(HunterWildcardText.key("state." + sync.gameState().name().toLowerCase()));
-        String stateValue = sync.phaseRemainingSeconds() >= 0
-                ? tr(HunterWildcardText.spec("hud.status.with_remaining", stateName, sync.phaseRemainingSeconds()))
-                : stateName;
-        rows.add(new Row(label("hud.status.state"), stateValue, COLOR_ACCENT_GAME));
-        rows.add(new Row(label("hud.status.my_team"), tr(sync.playerRole()), COLOR_VALUE));
-        String wildcardValue;
-        if (sync.activeWildcardRunning() && !sync.activeWildcard().isBlank()) {
-            String name = tr(HunterWildcardText.wildcardNameKey(sync.activeWildcard()));
-            wildcardValue = sync.activeWildcardRemainingSeconds() >= 0
-                    ? tr(HunterWildcardText.spec("hud.status.with_remaining", name, sync.activeWildcardRemainingSeconds()))
-                    : name;
-        } else if (sync.nextWildcardSeconds() >= 0) {
-            wildcardValue = tr(HunterWildcardText.spec("hud.status.wildcard_next", sync.nextWildcardSeconds()));
-        } else {
-            wildcardValue = tr(HunterWildcardText.key("common.none"));
+        rows.add(new Row(HudLayout.teamName("runner"), runnerGoal(f), Ui.RUN));
+        rows.add(new Row(HudLayout.teamName("hunter"), hunterGoal(f.sync.config()), Ui.HUNT));
+        if ("runner".equals(f.team)) {
+            rows.add(livesRow(f.sync.config()));
+        } else if ("hunter".equals(f.team)) {
+            rows.add(new Row(HudLayout.tr("hud2.objective.my_kills"), Integer.toString(ownKills()), Ui.PAPER));
         }
-        rows.add(new Row(label("hud.status.wildcard"), wildcardValue, COLOR_ACCENT_LOBBY));
         return rows;
     }
 
-    private static String runnerWinText(ConfigSnapshot config) {
-        RunnerVictoryType type = RunnerVictoryType.fromConfig(config.runnerVictoryType(), RunnerVictoryType.DRAGON);
-        String base = tr(type.getTranslationKey());
-        return switch (type) {
-            case DRAGON -> base;
-            case SURVIVE_TIME -> base + " " + tr(HunterWildcardText.spec("hud.status.paren_seconds", config.surviveTimeSeconds()));
-            case REACH_LOCATION -> base + " (" + config.targetX() + ", " + config.targetY() + ", " + config.targetZ() + ")";
-            case COLLECT_ITEM -> base + " (" + config.targetItemCount() + "x " + shortItemId(config.targetItemId()) + ")";
+    private static boolean surviveGoal(ConfigSnapshot config) {
+        return RunnerVictoryType.fromConfig(config.runnerVictoryType(), RunnerVictoryType.DRAGON) == RunnerVictoryType.SURVIVE_TIME;
+    }
+
+    /** Survival time and the distance to the target point are counted here; other goals use the server's text. */
+    private static String runnerGoal(HudFrame f) {
+        ConfigSnapshot c = f.sync.config();
+        RunnerVictoryType type = RunnerVictoryType.fromConfig(c.runnerVictoryType(), RunnerVictoryType.DRAGON);
+        if (type == RunnerVictoryType.SURVIVE_TIME && GameHud.SURVIVE_END.known()) {
+            return HudLayout.tr("hud2.objective.survive", HudLayout.clock(GameHud.SURVIVE_END.left(f.now)));
+        }
+        if (type == RunnerVictoryType.REACH_LOCATION && f.dimension.identifier().toString().equals(c.targetDimension())) {
+            double dx = c.targetX() + 0.5 - f.eye.x;
+            double dz = c.targetZ() + 0.5 - f.eye.z;
+            return HudLayout.tr("hud2.objective.reach", Math.round(Math.sqrt(dx * dx + dz * dz)));
+        }
+        if (objectiveVisible && !objectiveText.isBlank()) {
+            return HudLayout.spec(objectiveText);
+        }
+        return I18n.get(type.getTranslationKey());
+    }
+
+    private static String hunterGoal(ConfigSnapshot c) {
+        if (!hunterText.isBlank()) {
+            return HudLayout.spec(hunterText);
+        }
+        RoundDetailsPayload details = ClientGameStatus.details;
+        if (details != null && !details.hunterObjective().isBlank()) {
+            return HudLayout.spec(details.hunterObjective());
+        }
+        return I18n.get(HunterVictoryType.fromConfig(c.hunterVictoryType(), HunterVictoryType.RUNNERS_OUT).getTranslationKey());
+    }
+
+    /** Own lives as hearts (as a count above five), or "unlimited". */
+    private static Row livesRow(ConfigSnapshot c) {
+        String label = HudLayout.tr("hud2.objective.my_lives");
+        RoundDetailsPayload d = ClientGameStatus.details;
+        boolean out = d != null && d.ownState().endsWith("ui.member.out");
+        return switch (RespawnMode.fromConfig(c.runnerRespawnMode(), RespawnMode.LIMITED_LIVES)) {
+            case INFINITE -> new Row(label, HudLayout.tr("common.infinite"), Ui.PAPER);
+            case NO_RESPAWN -> new Row(label, "", Ui.PAPER, out ? 0 : 1, 1);
+            case LIMITED_LIVES -> {
+                int max = Math.max(1, c.runnerLives());
+                int cur = d == null || d.ownLives() < 0 ? max : Math.min(max, d.ownLives());
+                yield new Row(label, "", Ui.PAPER, out ? 0 : cur, max);
+            }
         };
     }
 
-    private static String hunterWinText(ConfigSnapshot config) {
-        HunterVictoryType type = HunterVictoryType.fromConfig(config.hunterVictoryType(), HunterVictoryType.RUNNERS_OUT);
-        String base = tr(type.getTranslationKey());
-        if (type == HunterVictoryType.RUNNER_KILL_COUNT) {
-            return base + " " + tr(HunterWildcardText.spec("hud.status.paren_kills", config.hunterRunnerKillTarget()));
+    private static int ownKills() {
+        RoundDetailsPayload d = ClientGameStatus.details;
+        var player = Minecraft.getInstance().player;
+        if (d == null || player == null) {
+            return 0;
         }
-        return base;
-    }
-
-    private static String respawnText(String modeValue, int lives, RespawnMode fallback) {
-        RespawnMode mode = RespawnMode.fromConfig(modeValue, fallback);
-        String base = tr(HunterWildcardText.key("config.respawn_mode." + mode.name().toLowerCase()));
-        if (mode == RespawnMode.LIMITED_LIVES) {
-            return base + " " + tr(HunterWildcardText.spec("hud.status.paren_lives", lives));
+        String self = player.getName().getString();
+        for (MemberEntry e : d.members()) {
+            if (HudLayout.spec(e.name()).equals(self)) {
+                return e.kills();
+            }
         }
-        return base;
-    }
-
-    private static String shortItemId(String itemId) {
-        if (itemId == null) {
-            return "";
-        }
-        int colon = itemId.indexOf(':');
-        return colon >= 0 ? itemId.substring(colon + 1) : itemId;
-    }
-
-    private static String label(String path) {
-        return tr(HunterWildcardText.key(path));
-    }
-
-    private static String tr(String spec) {
-        return HunterWildcardClientText.translate(spec);
-    }
-
-    private static String trim(Font textRenderer, String text, int maxWidth) {
-        if (textRenderer.width(text) <= maxWidth) {
-            return text;
-        }
-        return textRenderer.plainSubstrByWidth(text, Math.max(0, maxWidth - textRenderer.width("..."))) + "...";
-    }
-
-    private record Row(String label, String value, int color) {
+        return 0;
     }
 }
