@@ -18,9 +18,13 @@ import org.lwjgl.glfw.GLFW;
  * the look switched off the game's own title screen shows, and with reduced motion the look shows settled at once.
  */
 public final class TitleClientGameTest implements FabricClientGameTest {
-    /** Beats of the entrance to screenshot: hold, crack, recede, drift, gather, land, flip, floor, chase, breath, drop. */
-    private static final double[] KEYFRAMES = {-1.0, 0.45, 2.75, 4.2, 6.6, 7.9, 8.25, 9.05, 9.6, 12.6, 14.0, 15.8,
-            16.02, 17.2, 19.4};
+    /**
+     * Beats of the entrance to screenshot: hold, crack and its widening, recede, burst, gather with speed lines, land,
+     * the card falling and turned, a beat punch, the first button outline, a riser pulse, all outlines, breath, the drop's
+     * impact frame, its speed lines, the rows slamming in, settling.
+     */
+    private static final double[] KEYFRAMES = {-1.0, 0.45, 1.6, 2.75, 4.2, 6.6, 7.9, 8.25, 9.0, 9.4, 11.1, 13.1, 14.0,
+            15.2, 15.8, 16.0, 16.06, 16.6, 17.2, 19.4};
 
     @Override
     public void runTest(ClientGameTestContext c) {
@@ -62,16 +66,26 @@ public final class TitleClientGameTest implements FabricClientGameTest {
     }
 
     /**
-     * Hovering, then clicking Singleplayer opens the world list (the world creation screen when there are no worlds yet);
-     * back again, the title has its look and settles.
+     * One button is lit at a time: Singleplayer while the mouse is on no button, the hovered one otherwise. Then a click
+     * on Singleplayer opens the world list (the world creation screen when there are no worlds yet); back again, the
+     * title has its look and settles.
      */
     private static void singleplayer(ClientGameTestContext c) {
         String label = c.computeOnClient(client -> I18n.get("menu.singleplayer"));
+        String multi = c.computeOnClient(client -> I18n.get("menu.multiplayer"));
+        check(label.equals(c.computeOnClient(client -> TitleSkin.of(client.screen).litLabel())),
+                "With the mouse on no button, Singleplayer is lit");
+        int[] m = c.computeOnClient(client -> TitleSkin.of(client.screen).buttonRect(multi));
+        check(m != null, "The Multiplayer button is in the column");
+        cursor(c, m[0] + m[2] / 2.0, m[1] + m[3] / 2.0);
+        c.waitTicks(3);
+        check(multi.equals(c.computeOnClient(client -> TitleSkin.of(client.screen).litLabel())),
+                "The hovered button is lit, and only that one");
+        c.takeScreenshot("title-hover");
         int[] r = c.computeOnClient(client -> TitleSkin.of(client.screen).buttonRect(label));
         check(r != null, "The Singleplayer button is in the column");
         cursor(c, r[0] + r[2] / 2.0, r[1] + r[3] / 2.0);
         c.waitTicks(3);
-        c.takeScreenshot("title-hover");
         c.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
         c.waitFor(client -> client.screen instanceof SelectWorldScreen || client.screen instanceof CreateWorldScreen, 100);
         c.takeScreenshot("title-singleplayer");

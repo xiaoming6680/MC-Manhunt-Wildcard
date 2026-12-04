@@ -14,7 +14,17 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
  * The title screen's world, everything but the buttons and the footer. Each element enters on its hit of the entrance
- * ({@link TitleClock}) and then keeps moving with one layer of the music ({@link Rhythm}):
+ * ({@link TitleClock}); the entrance builds up to the drop and then everything keeps moving with one layer of the music
+ * ({@link Rhythm}).
+ *
+ * <p>The entrance's hits: the letters land on an impact frame (paper, the letters in ink) with a shock outline running
+ * out from them; the card falls onto its place, lands with a shake and turns face up. From the beat after the card the
+ * world punches in on every beat, the horizon pulses on the riser's beats, closer and closer together, and on the breath
+ * before the drop the world pulls back and dims. The drop is a second impact frame, the card staying lime on it, then
+ * the letters' pop and a burst of speed lines out of the vanishing point. At most two impact frames in the entrance,
+ * seconds apart, and none when one-frame flashes are off.</p>
+ *
+ * <p>Then, with the music:</p>
  *
  * <ul>
  * <li>the floor grid under the horizon comes one row closer every beat, the step taken in the first third of the beat
@@ -32,6 +42,22 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  */
 final class TitleScene {
     private static final float[] LAND = {1.42F, 1.16F, 1.05F, 1.0F};
+    /** The letters' pop on the drop. */
+    private static final float[] DROP_POP = {1.1F, 1.05F, 1.02F, 1.0F};
+    /** How much the world zooms in per beat punch of the build-up, and on the breath. */
+    private static final float PUNCH = 0.012F;
+    private static final float[] PUNCH_HIT = {1.006F, 1.0F};
+    private static final float BREATH_ZOOM = 0.985F;
+    /** The shock outline after the landing: how far out of the letters, and how bright, frame by frame. */
+    private static final float[] SHOCK_GROW = {3.0F, 8.0F, 15.0F, 24.0F, 35.0F};
+    private static final float[] SHOCK_ALPHA = {0.9F, 0.7F, 0.5F, 0.3F, 0.15F};
+    /** The card's fall onto its place, in frames, before it lands and shakes the screen. */
+    private static final int FALL_FRAMES = 6;
+    /** The drop's speed lines: where each starts and ends (as fractions of the farthest corner) and how bright, per frame. */
+    private static final int BURST_RAYS = 28;
+    private static final float[] BURST_IN = {0.04F, 0.1F, 0.2F, 0.32F, 0.46F, 0.62F};
+    private static final float[] BURST_OUT = {0.3F, 0.42F, 0.52F, 0.6F, 0.68F, 0.76F};
+    private static final float[] BURST_ALPHA = {0.9F, 0.75F, 0.6F, 0.45F, 0.3F, 0.15F};
     private static final float[] FLIP_SCALE = {0.75F, 0.42F, 0.12F, 0.12F, 0.42F, 0.75F, 1.0F};
     /** How much the letters swell on a kick, decaying by {@link #KICK_DECAY} every frame. */
     private static final float KICK_SWELL = 0.03F;
@@ -59,6 +85,38 @@ final class TitleScene {
                 "MINECRAFT " + SharedConstants.getCurrentVersion().name());
     }
 
+    /**
+     * How much the world is zoomed about the vanishing point: one punch per beat from the beat after the card has turned,
+     * pulled back for the breath, back to normal on the drop.
+     */
+    static float zoom(TitleClock clock) {
+        double beat = clock.beat();
+        if (Ui.reduce() || beat >= TitleClock.MAIN) {
+            return 1.0F;
+        }
+        if (beat >= clock.hit(TitleClock.BREATH)) {
+            return BREATH_ZOOM;
+        }
+        double first = Math.ceil(clock.hit(TitleClock.FLIP)) + 1.0;
+        if (beat < first) {
+            return 1.0F;
+        }
+        int punches = (int) (Math.floor(beat) - first) + 1;
+        return (1.0F + PUNCH * punches) * Ui.pop(clock.sinceBeat(Math.floor(beat)), PUNCH_HIT);
+    }
+
+    /** The screen shake of the landing letters, the landing card and the drop. */
+    static int shake(TitleClock clock) {
+        return Ui.shake(clock.since(TitleClock.LAND))
+                + Ui.shake(clock.since(TitleClock.FLIP) - Math.round(FALL_FRAMES * Ui.FRAME_MS))
+                + Ui.shake(clock.sinceBeat(TitleClock.MAIN));
+    }
+
+    /** The impact frames: the first frame of the landing and of the drop, when one-frame flashes are on. */
+    static boolean impact(TitleClock clock) {
+        return Ui.first(clock.since(TitleClock.LAND)) || Ui.first(clock.sinceBeat(TitleClock.MAIN));
+    }
+
     /** How bright the world is: dimmed for the breath before the drop, full from the drop on. */
     static float light(TitleClock clock) {
         double beat = clock.beat();
@@ -83,6 +141,12 @@ final class TitleScene {
             int half = Math.round(w / 2.0F * grow);
             float a = beat >= TitleClock.MAIN ? 0.55F : 1.0F;
             Ui.fill(g, w / 2 - half, layout.horizon(), w / 2 + half, layout.horizon() + 1, Ui.alpha(Ui.LIME, a * light));
+            // On a beat of the riser the horizon swells to three pixels and thins back over three frames.
+            long pulse = clock.sinceRiser();
+            if (pulse >= 0 && pulse < 3 * Ui.FRAME_MS && !Ui.reduce()) {
+                int t = 3 - (int) (pulse / Ui.FRAME_MS);
+                Ui.fill(g, w / 2 - half, layout.horizon() - t / 2, w / 2 + half, layout.horizon() + 1 + t / 2, Ui.LIME);
+            }
         }
         if (beat >= clock.hit(TitleClock.CHASE)) {
             float prev = Ui.fade;
@@ -99,6 +163,7 @@ final class TitleScene {
             backdrop.spectrum(g, w, top, height, false, Ui.RUN, b);
             int drop = Math.round(Ui.steps(dt, 1, -TitleLayout.MARQUEE_H, -4, 0));
             backdrop.marquee(g, font, 0, drop, w, tokens, b);
+            burst(g, layout, dt);
         }
         if (beat >= clock.hit(TitleClock.RECEDE)) {
             Ui.scanlines(g, 0, 0, w, h, Ui.alpha(Ui.INK, 0.22F));
@@ -147,6 +212,27 @@ final class TitleScene {
             g.pose().translate(cx, hy);
             g.pose().rotate((float) Math.atan2(depth, dx));
             Ui.fill(g, 0, 0, Math.round(len), 1, ray);
+            g.pose().popMatrix();
+        }
+    }
+
+    /** The drop's speed lines, out of the vanishing point and past the screen's edges over six frames. */
+    private static void burst(GuiGraphicsExtractor g, TitleLayout layout, long dt) {
+        if (Ui.reduce() || dt < 0 || dt >= BURST_IN.length * Ui.FRAME_MS) {
+            return;
+        }
+        int frame = (int) (dt / Ui.FRAME_MS);
+        float cx = layout.w() / 2.0F;
+        float reach = (float) Math.hypot(layout.w() / 2.0, Math.max(layout.horizon(), layout.h() - layout.horizon()));
+        int r0 = Math.round(reach * BURST_IN[frame]);
+        int r1 = Math.round(reach * BURST_OUT[frame]);
+        for (int i = 0; i < BURST_RAYS; i++) {
+            double angle = Math.PI * 2.0 * i / BURST_RAYS + 0.07 * Math.floorMod(i * 5, 3);
+            int color = Ui.alpha(i % 3 == 0 ? Ui.LIME : Ui.PAPER, BURST_ALPHA[frame]);
+            g.pose().pushMatrix();
+            g.pose().translate(cx, layout.horizon());
+            g.pose().rotate((float) angle);
+            Ui.fill(g, r0, 0, r1, i % 2 == 0 ? 2 : 1, color);
             g.pose().popMatrix();
         }
     }
@@ -218,7 +304,7 @@ final class TitleScene {
 
     private static void letters(GuiGraphicsExtractor g, TitleClock clock, TitleLayout layout, Rhythm.Beat b) {
         long dt = clock.since(TitleClock.LAND);
-        float scale = Ui.pop(dt, LAND);
+        float scale = Ui.pop(dt, LAND) * Ui.pop(clock.sinceBeat(TitleClock.MAIN), DROP_POP);
         boolean main = clock.beat() >= TitleClock.MAIN;
         if (main && !Ui.reduce() && !Double.isInfinite(b.sinceKick())) {
             scale *= 1.0F + KICK_SWELL * (float) Math.pow(KICK_DECAY, b.sinceKick() * 1000.0 / Ui.FRAME_MS);
@@ -230,6 +316,18 @@ final class TitleScene {
         g.pose().translate(cx, cy);
         g.pose().scale(scale, scale);
         g.pose().translate(-cx, -cy);
+        if (impact(clock)) {
+            // Wider than the screen: the shakes move everything a few pixels sideways.
+            g.pose().popMatrix();
+            Ui.fill(g, -16, -16, layout.w() + 16, layout.h() + 16, Ui.PAPER);
+            g.pose().pushMatrix();
+            g.pose().translate(cx, cy);
+            g.pose().scale(scale, scale);
+            g.pose().translate(-cx, -cy);
+            IntroLogo.letters(g, layout.logoX(), layout.logoY(), k, Ui.INK);
+            g.pose().popMatrix();
+            return;
+        }
         boolean ghost = Ui.first(dt, 3)
                 || main && b.live() && b.whole() % 16 == 0 && Ui.first(b.sinceBeatMs(), 3);
         if (ghost) {
@@ -237,13 +335,37 @@ final class TitleScene {
         }
         IntroLogo.letters(g, layout.logoX(), layout.logoY(), k, 0xFFFFFFFF);
         g.pose().popMatrix();
+        shock(g, layout, dt);
     }
 
-    /** The card drops onto its place face down, turns face up, and from the drop on sways and catches glints. */
+    /** The outline that runs out of the letters after they land, fading over five frames. */
+    private static void shock(GuiGraphicsExtractor g, TitleLayout layout, long dt) {
+        if (Ui.reduce() || dt < 0 || dt >= SHOCK_GROW.length * Ui.FRAME_MS) {
+            return;
+        }
+        int frame = (int) (dt / Ui.FRAME_MS);
+        float k = layout.k();
+        int grow = Math.round(SHOCK_GROW[frame] * k);
+        int x = Math.round(layout.logoX()) - grow;
+        int y = Math.round(layout.logoY()) - grow;
+        int w = Math.round(IntroLogo.W * k) + grow * 2;
+        int h = Math.round(IntroLogo.CARD_Y * k) + grow * 2;
+        int color = Ui.alpha(Ui.PAPER, SHOCK_ALPHA[frame]);
+        Ui.frame(g, x, y, w, h, color);
+        if (frame < 2) {
+            Ui.frame(g, x + 1, y + 1, w - 2, h - 2, color);
+        }
+    }
+
+    /**
+     * The card falls onto its place face down, faster and faster, lands with a shake, turns face up, and from the drop on
+     * sways and catches glints.
+     */
     private static void card(GuiGraphicsExtractor g, Font font, TitleClock clock, TitleLayout layout, Rhythm.Beat b) {
         int[] c = layout.card();
         long dt = clock.since(TitleClock.FLIP);
-        int drop = Math.round(-60 * (1 - Ui.remain(dt)));
+        float fall = Ui.reduce() ? 1.0F : (float) Math.clamp(dt / (FALL_FRAMES * Ui.FRAME_MS), 0.0, 1.0);
+        int drop = Math.round(-60 * (1 - fall * fall));
         long flip = dt - Math.round(8 * Ui.FRAME_MS);
         float sx = flip < 0 ? 1.0F : Ui.steps(flip, 1, FLIP_SCALE);
         boolean face = flip >= 3 * Ui.FRAME_MS || Ui.reduce();

@@ -75,6 +75,8 @@ public final class TitleSkin {
     /** The music switch: {x, y, w, h}, or null when this build has no music. */
     private int[] musicSwitch;
     private AbstractWidget hovered;
+    /** The label of the button lit on the last frame, for the tests. */
+    private String litLabel = "";
 
     private TitleSkin(TitleScreen screen, TitleClock clock) {
         this.screen = screen;
@@ -135,6 +137,11 @@ public final class TitleSkin {
 
     public void settle() {
         clock.settle();
+    }
+
+    /** The label of the button lit on the last frame: the one under the mouse, else the focused one, else the first. */
+    public String litLabel() {
+        return litLabel;
     }
 
     /** The plate of the text button whose label is {@code label}: {x, y, w, h}, or null. */
@@ -229,17 +236,25 @@ public final class TitleSkin {
         int w = layout.w();
         int h = layout.h();
         Ui.fill(g, 0, 0, w, h, Ui.INK);
-        int shake = Ui.shake(clock.since(TitleClock.CRACK)) + Ui.shake(clock.since(TitleClock.LAND))
-                + Ui.shake(clock.sinceBeat(TitleClock.MAIN));
+        int shake = TitleRelay.shake(clock) + TitleScene.shake(clock);
+        // The world zooms about the vanishing point (the beat punches of the build-up); the buttons and the footer do not.
+        float zoom = TitleScene.zoom(clock);
         g.pose().pushMatrix();
         g.pose().translate(shake, 0);
+        g.pose().translate(w / 2.0F, layout.horizon());
+        g.pose().scale(zoom, zoom);
+        g.pose().translate(-w / 2.0F, -layout.horizon());
         scene.back(g, font, clock, layout, b);
         TitleRelay.render(g, clock, layout);
         scene.logo(g, font, clock, layout, b);
         g.pose().popMatrix();
+        if (TitleScene.impact(clock)) {
+            // The impact frame is paper and ink only.
+            return;
+        }
         buttons(g, font, mouseX, mouseY);
-        if (beat >= TitleClock.MAIN + 4) {
-            long dt = clock.sinceBeat(TitleClock.MAIN + 4);
+        if (beat >= TitleClock.FOOTER) {
+            long dt = clock.sinceBeat(TitleClock.FOOTER);
             int rise = Math.round(Ui.steps(dt, 1, 6.0F, 2.0F, 0.0F));
             footer(g, font, rise);
             for (AbstractWidget icon : icons) {
@@ -255,54 +270,105 @@ public final class TitleSkin {
         }
     }
 
-    /** The text buttons as slanted plates, one row arriving per beat from the drop on. */
+    /**
+     * The text buttons as slanted plates. Before the drop each row's outline is traced in, one row every half beat;
+     * from the drop on the rows themselves slam in, one every half beat. One button is lit at a time: the one under the
+     * mouse, else the one with the keyboard focus, else Singleplayer.
+     */
     private void buttons(GuiGraphicsExtractor g, Font font, int mouseX, int mouseY) {
-        AbstractWidget now = null;
         boolean ready = clock.settled();
-        for (int r = 0; r < rows.size(); r++) {
-            long dt = clock.sinceBeat(TitleClock.MAIN + r);
-            if (dt < 0) {
-                continue;
-            }
-            int slide = Math.round(Ui.steps(dt, 1, 28.0F, 10.0F, 3.0F, 0.0F));
-            boolean arrive = Ui.first(dt);
-            for (AbstractWidget wdg : rows.get(r)) {
-                boolean primary = r == 0 && wdg == rows.get(r).getFirst();
-                boolean over = ready && Ui.inside(mouseX, mouseY, wdg.getX(), wdg.getY(), wdg.getWidth(), wdg.getHeight());
-                boolean lit = wdg.active && (over || wdg.isFocused());
-                if (over && wdg.active) {
-                    now = wdg;
+        AbstractWidget over = null;
+        AbstractWidget focused = null;
+        for (List<AbstractWidget> row : rows) {
+            for (AbstractWidget wdg : row) {
+                if (wdg.active && ready && Ui.inside(mouseX, mouseY, wdg.getX(), wdg.getY(), wdg.getWidth(), wdg.getHeight())) {
+                    over = wdg;
                 }
-                plate(g, font, wdg, slide + (lit ? 3 : 0), primary, lit, arrive);
+                if (wdg.active && wdg.isFocused()) {
+                    focused = wdg;
+                }
             }
         }
-        if (now != hovered) {
-            if (now != null) {
+        AbstractWidget primary = rows.isEmpty() ? null : rows.getFirst().getFirst();
+        AbstractWidget lit = over != null ? over : focused != null ? focused : primary;
+        litLabel = lit == null ? "" : lit.getMessage().getString();
+        double step = rowStep();
+        for (int r = 0; r < rows.size(); r++) {
+            long dt = clock.sinceBeat(TitleClock.MAIN + r * step);
+            if (dt < 0) {
+                outline(g, r);
+                continue;
+            }
+            int slide = Math.round(Ui.steps(dt, 1, 24.0F, 8.0F, 2.0F, 0.0F));
+            boolean arrive = Ui.first(dt);
+            for (AbstractWidget wdg : rows.get(r)) {
+                plate(g, font, wdg, slide, wdg == lit && wdg.active, arrive);
+            }
+        }
+        if (over != hovered) {
+            if (over != null) {
                 Sfx.hover();
             }
-            hovered = now;
+            hovered = over;
+        }
+    }
+
+    /** Beats between two rows, for both the outlines and the rows: half a beat, a quarter when a mod adds many rows. */
+    private double rowStep() {
+        return rows.size() <= 5 ? 0.5 : 0.25;
+    }
+
+    /**
+     * Row {@code r}'s outline before its plates arrive: traced in from the left over three frames from its beat after
+     * the floor has unfolded, brighter on each beat of the riser.
+     */
+    private void outline(GuiGraphicsExtractor g, int r) {
+        long dt = clock.sinceBeat(Math.ceil(clock.hit(TitleClock.FLOOR)) + r * rowStep());
+        if (dt < 0) {
+            return;
+        }
+        long pulse = clock.sinceRiser();
+        float a = pulse >= 0 && pulse < 3 * Ui.FRAME_MS ? 0.9F : 0.45F;
+        float traced = Ui.steps(dt, 1, 0.35F, 0.7F, 1.0F);
+        for (AbstractWidget wdg : rows.get(r)) {
+            int h = wdg.getHeight();
+            int x = wdg.getX() - slant(h) / 2;
+            int w = wdg.getWidth();
+            g.enableScissor(x, wdg.getY(), x + Math.round((w + slant(h)) * traced), wdg.getY() + h);
+            slabOutline(g, x, wdg.getY(), w, h, Ui.alpha(Ui.LIME, a));
+            g.disableScissor();
+        }
+    }
+
+    /** The edge of {@link Ui#slab}: its top and bottom rows and one pixel at each end of the rows between. */
+    private static void slabOutline(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
+        for (int r = 0; r < h; r++) {
+            int o = (h - 1 - r) / 2;
+            if (r == 0 || r == h - 1) {
+                Ui.fill(g, x + o, y + r, x + w + o, y + r + 1, color);
+            } else {
+                Ui.fill(g, x + o, y + r, x + o + 1, y + r + 1, color);
+                Ui.fill(g, x + w + o - 1, y + r, x + w + o, y + r + 1, color);
+            }
         }
     }
 
     /**
      * A button's plate, centred on the button as the eye sees it: a slab leans right by {@link #slant} pixels over its
-     * height, so it starts half of that left of the button and ends half of it past the button's right edge.
+     * height, so it starts half of that left of the button and ends half of it past the button's right edge. The lit
+     * button is lime; a plate shows paper for the frame it arrives on.
      */
-    private void plate(GuiGraphicsExtractor g, Font font, AbstractWidget wdg, int dx, boolean primary, boolean lit, boolean arrive) {
+    private void plate(GuiGraphicsExtractor g, Font font, AbstractWidget wdg, int dx, boolean lit, boolean arrive) {
         int y = wdg.getY();
         int w = wdg.getWidth();
         int h = wdg.getHeight();
         int x = wdg.getX() + dx - slant(h) / 2;
         Ui.fade = wdg.active ? 1.0F : 0.4F;
-        int fill = arrive ? Ui.PAPER : primary ? Ui.LIME : lit ? Ui.HOVER : Ui.alpha(Ui.PANEL2, 0.94F);
+        int fill = arrive ? Ui.PAPER : lit ? Ui.LIME : Ui.alpha(Ui.PANEL2, 0.94F);
         Ui.slab(g, x, y, w, h, fill);
-        if (lit && !primary) {
-            Ui.slab(g, x, y + h - 1, w, 1, Ui.LIME);
-            Ui.fill(g, x + h / 2 - 1, y + 3, x + h / 2 + 1, y + h - 3, Ui.LIME);
-        }
         String label = Ui.fit(font, wdg.getMessage().getString(), w - 16);
         int ty = y + (h - 8) / 2;
-        int ink = arrive || primary ? Ui.INK : wdg.active ? Ui.PAPER : Ui.MUTED;
+        int ink = arrive || lit ? Ui.INK : wdg.active ? Ui.PAPER : Ui.MUTED;
         Ui.text(g, font, label, Ui.slabCenterX(font, label, x, y, w, h, ty, 1), ty, ink, false);
         Ui.fade = 1.0F;
     }

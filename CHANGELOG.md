@@ -22,7 +22,7 @@ For Minecraft **26.1–26.2** only; 1.21.x stays on 1.4.6.
 
 ### Console and HUD
 
-- **Title screen.** Minecraft's title screen takes the mod's look. When the game starts, the Mojang logo of the loading screen breaks apart and gathers into the mod logo, then the buttons slide in one per beat; a click or key press skips to the end. Later visits go straight to the buttons. The game's own buttons and keyboard navigation work as before. Turn off **Mod title screen** on the Display page to use the game's own title screen; with Interface motion off, the title screen appears complete at once.
+- **Title screen.** Minecraft's title screen takes the mod's look. When the game starts, the Mojang logo of the loading screen breaks apart over three beats of the music and its pieces gather into the mod logo, which lands; the view then punches in on every beat while the button outlines are traced, and when the song proper starts the buttons drop in, one row every half beat. A click or key press skips to the end; later visits start from the buttons dropping in. The landing and the start of the song each show one inverted frame, left out with Flash effects off. The button under the mouse is highlighted. The game's own buttons and keyboard navigation work as before. Turn off **Mod title screen** on the Display page to use the game's own title screen; with Interface motion off, the title screen appears complete at once.
 - The title logo becomes a MANHUNT block title with a WILDCARD card, and the mod icon is redrawn to match.
 - **Console.** Press **M** to open the new console, which replaces the previous match, rules and wildcard menus. Its five pages are switched from the left or with **Tab**; everyone can look, and operators can change things.
 - The **Match** page sets the hunters against the runners, one row per member with state and lives, under a large phase clock. The **Rules** page first states how each side wins, then lists lives, respawns and death drops; it offers the Classic, Dragon Run, Survival and Collection presets and a wildcard pace of Relaxed, Standard, Intense, Off or Custom. Changes stay a draft until **Apply**, and operators editing at the same time do not overwrite each other.
@@ -70,7 +70,7 @@ Install the 2.0 file for your exact Minecraft version on both the client and the
 
 ### 控制台与 HUD
 
-- **主界面**：Minecraft 主界面改用模组样式。游戏启动时，加载画面的 Mojang 标志碎开并聚成模组标志，随后按钮逐拍滑入，单击或按任意键可直接跳到最终画面；之后再回到主界面时直接从按钮入场开始。原版按钮与键盘操作保持不变。在「显示」页关闭「模组主界面」可恢复原版主界面；关闭「界面动效」时，主界面直接显示最终画面。
+- **主界面**：Minecraft 主界面改用模组样式。游戏启动时，加载画面的 Mojang 标志随音乐分三拍碎开，碎块聚成模组标志并落地；随后画面逐拍推近，按钮轮廓依次描出，音乐正式开始时按钮每半拍落下一行。单击或按任意键可直接跳到最终画面；之后再回到主界面时从按钮落下开始。标志落地与音乐正式开始时各有一帧反白画面，关闭「闪光效果」后不显示。鼠标所指的按钮整块高亮。原版按钮与键盘操作保持不变。在「显示」页关闭「模组主界面」可恢复原版主界面；关闭「界面动效」时，主界面直接显示最终画面。
 - 标题标志改为 MANHUNT 方块立体字与 WILDCARD 卡片，模组图标随之重绘。
 - **控制台**：按 **M** 打开新控制台，取代原来的对局、规则与外卡菜单。五个页面可在左侧导航或按 **Tab** 切换；所有玩家均可查看，管理员可以修改。
 - 「对局」页为对阵台：猎人在左、逃亡者在右，每行显示一名成员的状态与剩余生命，上方大字为当前阶段的计时。「规则」页每一栏先写明该方的获胜条件，再列出生命、复活与死亡掉落等设置；提供经典玩法、经典追龙、限时生存与收集竞赛四种赛制，外卡节奏可选舒缓、标准、密集、关闭或自定义。修改先存为草稿，单击「应用」后生效；多名管理员同时修改时不会互相覆盖。

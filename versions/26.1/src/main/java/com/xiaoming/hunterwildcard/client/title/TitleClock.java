@@ -29,8 +29,15 @@ final class TitleClock {
     static final double HOLD = -1.0;
     /** First beat of the song proper: the whole title lights up. */
     static final double MAIN = 16.0;
+    /** The footer, the icons and the music switch come in once the buttons have arrived. */
+    static final double FOOTER = MAIN + 3.0;
     /** The entrance is over: the buttons have arrived and the footer is in. */
-    static final double SETTLED = MAIN + 5.0;
+    static final double SETTLED = MAIN + 4.0;
+    /**
+     * The riser before the drop, in beats: the horizon pulses on each, closer and closer together; a beat less than a
+     * quarter beat before the breath is left out, so the breath stays still.
+     */
+    static final double[] RISER = {MAIN - 2.0, MAIN - 1.5, MAIN - 1.0, MAIN - 0.75, MAIN - 0.5};
     /**
      * The hits of the entrance track's two lead-in sections, in beats: the logo cracks, the brand colour recedes, the
      * pieces gather, the letters land, the card flips, the floor unfolds, the chase lights, the breath before the drop.
@@ -104,6 +111,22 @@ final class TitleClock {
 
     long sinceBeat(double beat) {
         return Math.round((beat() - beat) * beatMs());
+    }
+
+    /** Milliseconds since the last beat of the {@link #RISER}, or -1 before the first one and from the breath on. */
+    long sinceRiser() {
+        double beat = beat();
+        double breath = hit(BREATH);
+        long since = -1L;
+        if (beat >= breath) {
+            return since;
+        }
+        for (double r : RISER) {
+            if (r <= breath - 0.25 && beat >= r) {
+                since = sinceBeat(r);
+            }
+        }
+        return since;
     }
 
     double beat() {
