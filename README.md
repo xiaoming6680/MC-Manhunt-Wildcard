@@ -157,14 +157,14 @@ The Duel! wildcard picks a random hunter and a random runner and takes them to a
 
 | Category | Wildcard | Lean | Effect |
 | --- | --- | --- | --- |
-| Combat | Last Stand | Neutral | At 4 hearts or less from an enemy player, your melee hits kill players in one blow and you glow; a lethal mark shows under the crosshair |
-| Combat | Weapon Overheat | Neutral | Attacking players in a row builds heat; at full heat you must cool down. Heat shows under the crosshair |
-| Combat | Stay Away! | Runner | Runners get a Sharpness 255 golden sword good for 5 one-blow kills on hunters, then a plain sword. The Sharpness only works on players; mobs take plain golden sword damage. Holding it makes you glow, and it cannot be dropped or picked up by hunters. The kills left show under the crosshair |
+| Combat | Last Stand | Neutral | At 4 hearts or less from an enemy player, your melee hits kill players in one blow and you glow; a lethal mark shows under the wildcard card |
+| Combat | Weapon Overheat | Neutral | Attacking players in a row builds heat; at full heat you must cool down. Heat shows under the wildcard card |
+| Combat | Stay Away! | Runner | Runners get a Sharpness 255 golden sword good for 5 one-blow kills on hunters, then a plain sword. The Sharpness only works on players; mobs take plain golden sword damage. Holding it makes you glow, and it cannot be dropped or picked up by hunters. The kills left show under the wildcard card |
 | Combat | Duel! | Neutral | A random hunter and runner fight one-on-one in the arena with the same kit (full iron armour, iron sword, shield, bow and 16 arrows, 8 steak); their own items return when they leave the arena. The loser loses a life, and a winning runner gains one (big event) |
 | Combat | Loaner Gear | Neutral | Armour below diamond is swapped for temporary diamond armour, and everyone gets a Sharpness III diamond sword; the original gear returns when the card ends or the player leaves |
 | Combat | Underdog | Neutral | On each side, the player with the most deaths gets double max health plus Resistance II, Strength II and Speed II until the card ends |
 | Mobility | Flash | Runner | Everyone gets Speed X |
-| Mobility | Shadow Step | Runner | Dodges a hit and blinks to a safe spot 6–16 blocks away; 3 dodges each, one back every 20 seconds. Dodges left and the time to the next one show under the crosshair |
+| Mobility | Shadow Step | Runner | Dodges a hit and blinks to a safe spot 6–16 blocks away; 3 dodges each, one back every 20 seconds. Dodges left and the time to the next one show under the wildcard card |
 | Mobility | Space Shift | Neutral | At intervals, everyone in a dimension swaps to another player's position, always onto safe ground |
 | Mobility | Portals | Hunter | Hunters and runners are paired first; a single-use rift gate near each leads to the other |
 | Mobility | Pearl Frenzy | Runner | A temporary Ender Pearl every 20 seconds, up to 8, with possible side effects; unused grants are taken back at the end, your own pearls stay |
@@ -173,7 +173,7 @@ The Duel! wildcard picks a random hunter and a random runner and takes them to a
 | Mobility | Rubber Band | Neutral | The farther hunters are from the nearest runner, the faster they run: Speed III, VI and X from 100, 300 and 800 blocks; runners get Speed V when a hunter comes within 32 blocks |
 | Mobility | Airdrop | Hunter | While the nearest runner is more than 200 blocks away, hunters get an Airdrop Beacon every 45 seconds; 3 seconds after use it lands them 40–70 blocks from that runner. The landing spot shows on the compass rail in advance, and the runner is warned |
 | Vision | Still Glow | Hunter | Standing still for over 1 second makes you glow until 5 seconds after you move; every second a runner stands still gives all hunters 2 more seconds of Speed V, up to 30 seconds |
-| Vision | Sneak Freeze | Runner | Sneaking makes you invisible and invulnerable but unable to move; up to 5 seconds, then a 15-second cooldown. The freeze and the cooldown show under the crosshair |
+| Vision | Sneak Freeze | Runner | Sneaking makes you invisible and invulnerable but unable to move; up to 5 seconds, then a 15-second cooldown. The freeze and the cooldown show under the wildcard card |
 | Vision | Hunter Radar | Hunter | Runners glow; a runner a hunter comes within 64 blocks of is warned and gets Speed II. Hunter compasses update every second and, while the runner is in another dimension, point to where the runner left the hunter's dimension |
 | Vision | Who Are You? | Runner | Everyone shows the default skin, no name tag, and the name "Player" |
 | Vision | Tiny Players | Neutral | Everyone shrinks to about one block tall |
@@ -397,14 +397,14 @@ Minecraft `26.1–26.2`（2.0）· `1.21.1–1.21.11`（1.4.6）· Fabric · 30 
 
 | 分类 | 外卡 | 倾向 | 效果 |
 | --- | --- | --- | --- |
-| 战斗 | 背水一战 | 中立 | 被敌方玩家打到 4 颗心及以下后，近战攻击玩家一击必杀，同时持续发光；准星下方显示「一击必杀」标记 |
-| 战斗 | 武器过热 | 中立 | 连续攻击玩家积累热量，满后须冷却；准星下方显示热度 |
-| 战斗 | 别过来！ | 利逃亡者 | 逃亡者获得锋利 255 的金剑，可一击必杀猎人 5 次，用尽后变为普通金剑；锋利只对玩家生效，打怪物按普通金剑计算；手持时发光，不可丢弃，猎人无法拾取；准星下方显示剩余次数 |
+| 战斗 | 背水一战 | 中立 | 被敌方玩家打到 4 颗心及以下后，近战攻击玩家一击必杀，同时持续发光；外卡卡片下方显示「一击必杀」标记 |
+| 战斗 | 武器过热 | 中立 | 连续攻击玩家积累热量，满后须冷却；外卡卡片下方显示热度 |
+| 战斗 | 别过来！ | 利逃亡者 | 逃亡者获得锋利 255 的金剑，可一击必杀猎人 5 次，用尽后变为普通金剑；锋利只对玩家生效，打怪物按普通金剑计算；手持时发光，不可丢弃，猎人无法拾取；外卡卡片下方显示剩余次数 |
 | 战斗 | 决斗！ | 中立 | 随机一名猎人与一名逃亡者换上同一套装备（全套铁甲、铁剑、盾、弓与 16 支箭、8 块牛排）进擂台单挑，原物品在离开擂台时归还；败方失去 1 条生命，逃亡者获胜时增加 1 条生命（大事件） |
 | 战斗 | 临时装备 | 中立 | 低于钻石的盔甲换为临时钻石盔甲，全员获得一把锋利 III 钻石剑；外卡结束或玩家退出时归还原装备 |
 | 战斗 | 不屈 | 中立 | 双方各自死亡次数最多的玩家生命上限翻倍，并获得抗性提升 II、力量 II 与速度 II，直至外卡结束 |
 | 机动 | 闪电侠 | 利逃亡者 | 全体玩家速度 X |
-| 机动 | 移形换影 | 利逃亡者 | 受到伤害时闪避该次伤害，并传送到 6～16 格外的安全位置；每人 3 次，每 20 秒恢复 1 次；准星下方显示剩余次数与恢复倒计时 |
+| 机动 | 移形换影 | 利逃亡者 | 受到伤害时闪避该次伤害，并传送到 6～16 格外的安全位置；每人 3 次，每 20 秒恢复 1 次；外卡卡片下方显示剩余次数与恢复倒计时 |
 | 机动 | 空间波动 | 中立 | 定期随机交换同一维度内所有玩家的位置，只落在安全地点 |
 | 机动 | 传送门 | 利猎人 | 猎人与逃亡者优先两两配对，各自附近出现一次性裂隙门，通往同组另一人 |
 | 机动 | 珍珠狂潮 | 利逃亡者 | 每 20 秒发放一颗临时末影珍珠，最多 8 颗，投掷可能有副作用；结束时收回未用的赠送珍珠，自有珍珠保留 |
@@ -413,7 +413,7 @@ Minecraft `26.1–26.2`（2.0）· `1.21.1–1.21.11`（1.4.6）· Fabric · 30 
 | 机动 | 橡皮筋 | 中立 | 猎人离最近的逃亡者越远速度越高：100、300、800 格以上分别为速度 III、VI、X；有猎人进入 32 格内时，逃亡者获得速度 V |
 | 机动 | 空降 | 利猎人 | 最近的逃亡者在 200 格外时，猎人每 45 秒获得一枚空降信标，使用后 3 秒落在该逃亡者 40～70 格处；落点提前标在罗盘条上，该逃亡者收到预警 |
 | 视野 | 静止发光 | 利猎人 | 原地不动超过 1 秒就发光，重新移动后仍持续 5 秒；逃亡者每静止 1 秒，所有猎人获得 2 秒速度 V，最多累积 30 秒 |
-| 视野 | 潜行冻结 | 利逃亡者 | 潜行时隐身且无敌但不能移动，每次最多 5 秒，之后冷却 15 秒；准星下方显示冻结与冷却时间 |
+| 视野 | 潜行冻结 | 利逃亡者 | 潜行时隐身且无敌但不能移动，每次最多 5 秒，之后冷却 15 秒；外卡卡片下方显示冻结与冷却时间 |
 | 视野 | 猎人雷达 | 利猎人 | 逃亡者持续发光；猎人进入 64 格内时，逃亡者收到警告并获得速度 II；猎人罗盘每秒刷新，逃亡者在其他维度时指向其离开猎人所在维度的位置 |
 | 视野 | 你是谁？ | 利逃亡者 | 全员默认皮肤、隐藏名牌，名字统一显示为「玩家」 |
 | 视野 | 全体变小 | 中立 | 所有玩家缩小到约一格高 |

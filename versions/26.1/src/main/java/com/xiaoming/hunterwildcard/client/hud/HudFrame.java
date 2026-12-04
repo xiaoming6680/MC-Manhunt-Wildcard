@@ -52,8 +52,14 @@ final class HudFrame {
      */
     int topLeft;
     int topRight;
-    /** Bottom of the current wildcard card on the left (0 while it is not shown). */
+    /**
+     * Bottom of the left column's top block: the current wildcard card, then the card meters under it (0 while
+     * neither is shown). The status card goes below it.
+     */
     int leftBottom;
+    /** Left edge (following its slide) and width of the current wildcard card; the card meters hang under it. */
+    int cardX;
+    int cardW;
     /**
      * Right edge and bottom of the wildcard reveal in the centre, with its description (0 while it is not shown); the
      * kill feed and the points toasts keep clear of it.

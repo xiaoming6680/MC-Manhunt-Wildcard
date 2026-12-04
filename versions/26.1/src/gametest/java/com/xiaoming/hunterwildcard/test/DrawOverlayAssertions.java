@@ -37,8 +37,9 @@ final class DrawOverlayAssertions {
 
     /**
      * Window sizes and GUI scales from wide to portrait: the rail and chips, the wildcard card, the status card and the
-     * kill feed never overlap. The chips are far wider than the rail, which the side panels used to ignore. Needs the
-     * lobby with a team member, so the status card is shown; leaves the window at 1920x1080.
+     * kill feed never overlap. The chips are far wider than the rail, which the side panels used to ignore. The card
+     * has a count meter under it. Needs the lobby with a team member, so the status card is shown; leaves the window
+     * at 1920x1080.
      */
     static void layoutSweep(ClientGameTestContext context) {
         int[][] sizes = {{1920, 1080, 3}, {1920, 1080, 4}, {1280, 1024, 3}, {1024, 768, 2}, {1920, 820, 3},
@@ -53,15 +54,21 @@ final class DrawOverlayAssertions {
                 GameStatusHud.setObjective(true, "Survive for 04:35", "runner", "Hunter kills: 4 / 10");
                 CombatFeed.kill("HunterLongName123", "RunnerLongName456", 4, 10, false);
                 CombatFeed.notice("Respawn", "Runner returned to the chase", "3 lives remaining", "respawn");
+                CardMeters.set(WildcardIds.SHADOW_STEP, 2, 3, 200, 400, true);
             });
             waitMillis(context, 900);
             String name = "hud-layout-" + size[0] + "x" + size[1] + "-gui" + size[2];
             context.takeScreenshot(name);
             context.runOnClient(client -> {
                 var boxes = GameHud.layoutBoxes();
-                for (String key : java.util.List.of("top", "card", "status", "feed")) {
+                for (String key : java.util.List.of("top", "card", "meters", "status", "feed")) {
                     check(boxes.containsKey(key), name + ": " + key + " is drawn");
                 }
+                // The card meters hang under the wildcard card, on its left edge, not under the crosshair.
+                int[] card = boxes.get("card");
+                int[] meters = boxes.get("meters");
+                check(meters[0] == card[0] && meters[1] >= card[1] + card[3] && meters[1] <= card[1] + card[3] + 6,
+                        name + ": meters " + java.util.Arrays.toString(meters) + " are not under the card " + java.util.Arrays.toString(card));
                 var keys = java.util.List.copyOf(boxes.keySet());
                 for (int i = 0; i < keys.size(); i++) {
                     for (int j = i + 1; j < keys.size(); j++) {
@@ -159,7 +166,7 @@ final class DrawOverlayAssertions {
     }
 
     /**
-     * The wildcard meters under the crosshair, all four at once (one wildcard runs at a time, so a round shows one; this
+     * The wildcard meters under the card, all four at once (one wildcard runs at a time, so a round shows one; this
      * only sets them side by side, without the weapon heat above them): settled, then just after a blink and a strike
      * were spent, then a freeze about to end and a spent sword.
      */

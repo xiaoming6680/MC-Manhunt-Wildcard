@@ -42,6 +42,8 @@ public final class WildcardDrawOverlay {
     private static final int CARD_H = 40;
     /** Height of the current card's head. */
     private static final int HEAD_H = 14;
+    /** Narrowest the current card gets: it sits beside the rail only with at least this much room. */
+    public static final int MIN_CARD_WIDTH = 108;
 
     private static String revealId = "";
     private static long revealAt = -100_000L;
@@ -165,11 +167,8 @@ public final class WildcardDrawOverlay {
         GuiGraphicsExtractor g = f.g;
         Font font = f.font;
         int inset = HudLayout.inset();
-        // The chips can be much wider than the rail; measuring against the rail alone let them run under the card.
-        int room = f.topLeft - inset - 6;
-        boolean beside = room >= 108;
-        int cw = Math.min(beside ? Math.min(150, room) : 140, f.gw - 2 * inset);
-        int y = beside ? inset : Math.max(inset, f.topBottom + 4);
+        int cw = cardWidth(f);
+        int y = cardTop(f);
         List<String> lines = Ui.wrap(font, HudLayout.spec(introDescription), cw - 14, 3);
         int bodyH = 4 + lines.size() * 10 + 7;
         int h = HEAD_H + bodyH;
@@ -182,6 +181,8 @@ public final class WildcardDrawOverlay {
             x = inset - Math.round(headOut < 0 ? 0.0F : Ui.steps(headOut, 1, 20.0F, 60.0F, 200.0F));
         }
         f.leftBottom = y + h;
+        f.cardX = x;
+        f.cardW = cw;
         f.box("card", Math.max(x, inset), y, cw, h);
         long rem = GameHud.CARD_END.left(f.now);
         boolean urgent = rem >= 0 && rem < 10_000;
@@ -194,6 +195,24 @@ public final class WildcardDrawOverlay {
         }
         int headColor = Ui.first(dt) || urgent && Ui.first(f.now - urgentAt) ? Ui.PAPER : urgent ? Ui.MAG : Ui.LIME;
         head(g, font, x, y, cw, headColor, rem);
+    }
+
+    /** Beside the rail when the chips leave room on the left, otherwise below them. */
+    private static boolean beside(HudFrame f) {
+        // The chips can be much wider than the rail; measuring against the rail alone let them run under the card.
+        return f.topLeft - HudLayout.inset() - 6 >= MIN_CARD_WIDTH;
+    }
+
+    /** Width of the current card; the card meters use it too while no card is shown. */
+    static int cardWidth(HudFrame f) {
+        int inset = HudLayout.inset();
+        return Math.min(beside(f) ? Math.min(150, f.topLeft - inset - 6) : 140, f.gw - 2 * inset);
+    }
+
+    /** Top of the current card; the card meters start here while no card is shown. */
+    static int cardTop(HudFrame f) {
+        int inset = HudLayout.inset();
+        return beside(f) ? inset : Math.max(inset, f.topBottom + 4);
     }
 
     /**

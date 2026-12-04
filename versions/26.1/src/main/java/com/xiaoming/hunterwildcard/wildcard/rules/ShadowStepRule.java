@@ -31,7 +31,7 @@ import net.minecraft.world.phys.Vec3;
  * <p>Each player holds {@link #MAX_CHARGES} blinks and gets one back every {@link #RECHARGE_TICKS}. With only a short
  * cooldown a player could not be hit at all for the whole card; now steady pressure gets through.</p>
  *
- * <p>Each player sees their blinks under the crosshair (a card meter), sent when they change and once a second; a
+ * <p>Each player sees their blinks under the wildcard card (a card meter), sent when they change and once a second; a
  * client without it is told in the action bar.</p>
  */
 public class ShadowStepRule implements WildcardRule {

@@ -4,10 +4,14 @@ import com.xiaoming.hunterwildcard.client.console.Ui;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
- * Weapon heat (under the crosshair, while the weapon-overheat card runs), drawn as a channel bar: a plate with the
- * level above one segment per heat level, lime while filling and magenta when full; the segment just filled is paper
- * for one frame, the next one to fill is framed in lime, and reaching full turns every segment paper for two frames.
- * The other wildcards' meters ({@link CardMeters}) stack below it.
+ * Weapon heat (while the weapon-overheat card runs), drawn as a channel bar: a plate with the level above one segment
+ * per heat level, lime while filling and magenta when full; the segment just filled is paper for one frame, the next
+ * one to fill is framed in lime, and reaching full turns every segment paper for two frames. The other wildcards'
+ * meters ({@link CardMeters}) stack below it.
+ *
+ * <p>The stack hangs under the current wildcard card on the left, as wide as the card and following its slide, so the
+ * state of a card sits with the card and the middle of the screen stays clear. Without a card it takes the card's
+ * place. The status card goes below it.</p>
  */
 public final class EffectPanels {
     private static boolean heatVisible;
@@ -35,22 +39,33 @@ public final class EffectPanels {
         CardMeters.reset();
     }
 
+    /** Draws the stack under the wildcard card, which is drawn first, and moves {@link HudFrame#leftBottom} below it. */
     static void render(HudFrame f) {
-        int y = f.gh / 2 + 27;
+        boolean card = f.leftBottom > 0;
+        int x = card ? f.cardX : HudLayout.inset();
+        int w = card ? f.cardW : WildcardDrawOverlay.cardWidth(f);
+        int start = card ? f.leftBottom + CardMeters.GAP : WildcardDrawOverlay.cardTop(f);
+        int top = start;
         if (heatVisible) {
-            weaponHeat(f, y);
-            y += CardMeters.HEIGHT + CardMeters.GAP;
+            weaponHeat(f, x, top, w);
+            top += CardMeters.HEIGHT + CardMeters.GAP;
         }
-        CardMeters.render(f, y);
+        top = CardMeters.render(f, x, top, w);
+        if (top > start) {
+            f.box("meters", x, start, w, top - CardMeters.GAP - start);
+            f.leftBottom = top - CardMeters.GAP;
+        }
     }
 
-    private static void weaponHeat(HudFrame f, int y) {
+    /** The plate spans {@code width} from {@code x0}, its top at {@code top}. */
+    private static void weaponHeat(HudFrame f, int x0, int top, int width) {
         GuiGraphicsExtractor g = f.g;
         int shown = Math.min(heat, maxHeat);
         boolean full = shown >= maxHeat;
         String label = HudLayout.tr(full ? "hud2.overheat.full" : "hud2.overheat.label", shown, maxHeat);
-        int w = Math.max(64, f.font.width(label));
-        int x = f.gw / 2 - w / 2;
+        int w = Math.max(width - 10, f.font.width(label));
+        int x = x0 + 5;
+        int y = top + 13;
         long dt = f.now - heatChangedAt;
         boolean fresh = Ui.first(dt);
         boolean fullFlash = full && Ui.first(dt, 2);

@@ -9,14 +9,14 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
- * Meters of the wildcards that leave each player something to count, stacked under the crosshair below the weapon
- * heat: Last Stand's lethal band, the one-blow kills left on the Stay Away! sword, Shadow Step's blinks with the time
- * to the next one, and Sneak Freeze's freeze and cooldown. The server sends a meter when it changes and once a second;
- * the timers run on here in between.
+ * Meters of the wildcards that leave each player something to count, stacked under the current wildcard card below
+ * the weapon heat ({@link EffectPanels}): Last Stand's lethal band, the one-blow kills left on the Stay Away! sword,
+ * Shadow Step's blinks with the time to the next one, and Sneak Freeze's freeze and cooldown. The server sends a meter
+ * when it changes and once a second; the timers run on here in between.
  *
- * <p>A meter opens from the middle in three steps and folds the same way, and its outline is paper for the first
- * frame it stands open. A change marks what it concerns in paper for one frame; a loss also turns the lost cells
- * magenta for a moment and shakes the meter. A spent sword and a freeze that is ready again stay for
+ * <p>A meter opens from the card's left edge in three steps and folds back the same way, and its outline is paper for
+ * the first frame it stands open. A change marks what it concerns in paper for one frame; a loss also turns the lost
+ * cells magenta for a moment and shakes the meter. A spent sword and a freeze that is ready again stay for
  * {@link #LINGER_MS} and then fold. Nothing here flashes the whole screen.</p>
  */
 public final class CardMeters {
@@ -113,8 +113,11 @@ public final class CardMeters {
         METERS.replaceAll((card, meter) -> new Meter());
     }
 
-    /** Draws the meters, the cell row of the first one at {@code y}; returns where the next element's cell row goes. */
-    static int render(HudFrame f, int y) {
+    /**
+     * Draws the meters from {@code x0}, at least {@code width} wide, the plate of the first one at {@code top};
+     * returns where the next element's plate goes.
+     */
+    static int render(HudFrame f, int x0, int top, int width) {
         for (Map.Entry<String, Meter> entry : METERS.entrySet()) {
             Meter m = entry.getValue();
             settle(m, f.now);
@@ -122,10 +125,10 @@ public final class CardMeters {
             if (open <= 0.0F) {
                 continue;
             }
-            draw(f, entry.getKey(), m, y, open);
-            y += HEIGHT + GAP;
+            draw(f, entry.getKey(), m, x0, top, width, open);
+            top += HEIGHT + GAP;
         }
-        return y;
+        return top;
     }
 
     /** A spent sword and a ready freeze: shown for a moment after the change, never opened for. */
@@ -142,23 +145,24 @@ public final class CardMeters {
         }
     }
 
-    private static void draw(HudFrame f, String card, Meter m, int y, float open) {
+    private static void draw(HudFrame f, String card, Meter m, int x0, int top, int width, float open) {
         GuiGraphicsExtractor g = f.g;
         Font font = f.font;
         boolean band = WildcardIds.BLOOD_RAGE.equals(card);
-        int w = Math.max(72, labelWidth(font, card, m) + timerWidth(font, card));
+        int w = Math.max(width - 10, labelWidth(font, card, m) + timerWidth(font, card));
         long sinceOpen = f.now - m.shownAt - (long) (2 * Ui.FRAME_MS);
         long sinceChange = f.now - m.changedAt;
         boolean lost = m.value < m.previous && sinceChange < LOSS_MS;
         int shake = lost ? Ui.shake(sinceChange) : band ? Ui.shake(sinceOpen) : 0;
-        int x = f.gw / 2 - w / 2 + shake;
+        int x = x0 + 5 + shake;
+        int y = top + 13;
         if (open < 1.0F) {
-            // Opening or folding: only the plate, growing from or shrinking to the middle.
+            // Opening or folding: only the plate, growing from or shrinking to the card's left edge.
             int pw = Math.max(2, Math.round((w + 10) * open));
             if (band) {
-                Ui.slab(g, f.gw / 2 - pw / 2, y - 13, pw, 15, Ui.MAG);
+                Ui.slab(g, x0, top, pw, 15, Ui.MAG);
             } else {
-                Ui.plate(g, f.gw / 2 - pw / 2, y - 13, pw, HEIGHT, Ui.alpha(Ui.INK, 0.7F), 3);
+                Ui.plate(g, x0, top, pw, HEIGHT, Ui.alpha(Ui.INK, 0.7F), 3);
             }
             return;
         }

@@ -37,8 +37,8 @@ import net.minecraft.world.item.enchantment.Enchantments;
  * "Stay away!": every runner in the field holds exactly one Sharpness 255 golden sword, good for
  * {@link #STRIKES} melee hits on hunters. After the last one it turns into a plain golden sword. While a runner holds a
  * sharp one in the main hand they glow, so hunters can tell who to avoid. An unlimited sword kept every hunter away for
- * the whole card; now the runner has to choose when to strike. Each runner sees the strikes left under the crosshair
- * (a card meter), sent when they change and once a second; a client without it is told in the action bar.
+ * the whole card; now the runner has to choose when to strike. Each runner sees the strikes left under the wildcard
+ * card (a card meter), sent when they change and once a second; a client without it is told in the action bar.
  *
  * <p>The Sharpness only counts against players (StayAwaySwordMobDamageMixin): on mobs the sword hits like a plain
  * golden sword. Sharpness 255 deals about 130 damage a swing, so a runner who drew the card in the End could kill the
@@ -57,7 +57,7 @@ public class StayAwayRule implements WildcardRule {
     private static final String CARD_ID = "stay_away";
     private static final int SHARPNESS_LEVEL = 255;
     private static final int REFRESH_INTERVAL_TICKS = 20;
-    /** One-blow kills per runner; the meter under the crosshair shows this many cells. */
+    /** One-blow kills per runner; the meter under the wildcard card shows this many cells. */
     public static final int STRIKES = 5;
     /** Refreshed every second while the sharp sword is in the main hand. */
     private static final int GLOW_TICKS = 30;

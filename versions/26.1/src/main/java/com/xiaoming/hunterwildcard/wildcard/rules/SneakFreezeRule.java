@@ -32,7 +32,7 @@ import net.minecraft.world.entity.player.Player;
  * <p>Falls, the void, lava and commands still hurt a frozen player. Invisibility is short and refreshed while
  * frozen, so it fades by itself on thawing instead of being removed (which also deleted invisibility potions).</p>
  *
- * <p>The freeze and the cooldown run as a card meter under the crosshair, sent when the state changes and once a
+ * <p>The freeze and the cooldown run as a card meter under the wildcard card, sent when the state changes and once a
  * second; a client without it is told in the action bar.</p>
  */
 public class SneakFreezeRule implements WildcardRule {

@@ -17,9 +17,9 @@ import net.minecraft.resources.Identifier;
 /**
  * The in-game HUD of the 2.0 prototype ({@code ui-prototype/index.html}, section 5), drawn as one HUD element so the
  * parts can hand layout to each other within a frame. Drawing order follows the prototype: compass rail and chips
- * ({@link TopRail}), current wildcard card ({@link WildcardDrawOverlay}), status card ({@link GameStatusHud}),
- * wildcard countdown and reveal, supply-drop alert, round-start band ({@link Banners}), death band
- * ({@link DeathWaitOverlay}), key panel and weapon heat ({@link EffectPanels}), kill feed and points toasts
+ * ({@link TopRail}), current wildcard card ({@link WildcardDrawOverlay}) with the weapon heat and card meters under it
+ * ({@link EffectPanels}), status card ({@link GameStatusHud}), wildcard countdown and reveal, supply-drop alert,
+ * round-start band ({@link Banners}), death band ({@link DeathWaitOverlay}), kill feed and points toasts
  * ({@link CombatFeed}), result banner.
  *
  * <p>Everything is drawn at the HUD scale preference. Motion uses the toolkit's three shapes only (one-frame snap,
@@ -93,6 +93,8 @@ public final class GameHud {
         g.pose().scale(scale, scale);
         TopRail.render(f);
         WildcardDrawOverlay.renderCard(f);
+        // The card meters hang under the card; the status card goes below both.
+        EffectPanels.render(f);
         GameStatusHud.render(f);
         WildcardDrawOverlay.renderCountdown(f);
         WildcardDrawOverlay.renderReveal(f);
@@ -103,7 +105,6 @@ public final class GameHud {
         }
         DuelHud.render(f);
         DeathWaitOverlay.render(f);
-        EffectPanels.render(f);
         CombatFeed.render(f);
         Banners.renderResult(f);
         g.pose().popMatrix();

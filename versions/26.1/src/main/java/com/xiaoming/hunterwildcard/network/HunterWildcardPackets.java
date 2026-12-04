@@ -447,7 +447,7 @@ public class HunterWildcardPackets {
     public static final int FREEZE_COOLING = 2;
 
     /**
-     * A wildcard's meter under the player's crosshair, keyed by the wildcard id: a count out of a maximum and a timer
+     * A wildcard's meter under the wildcard card, keyed by the wildcard id: a count out of a maximum and a timer
      * of {@code timerTicks} left out of {@code timerTotalTicks}. Returns false when the player's client cannot show it,
      * so the rule can say the same in the action bar instead.
      */

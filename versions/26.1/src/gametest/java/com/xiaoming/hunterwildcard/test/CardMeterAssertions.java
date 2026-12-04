@@ -15,8 +15,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The wildcard meters under the crosshair as the server drives them, with the test player as a runner and a bot
- * hunter landing the hits: Shadow Step's dodges (a hit costs one and the runner blinks away), Sneak Freeze's freeze and
+ * The wildcard meters under the card as the server drives them, with the test player as a runner and a bot hunter
+ * landing the hits: Shadow Step's dodges (a hit costs one and the runner blinks away), Sneak Freeze's freeze and
  * cooldown (holding and letting go of sneak), and Last Stand's band (at four hearts, gone after healing). Each meter
  * folds when its wildcard ends. Stay Away! is covered with the sword in {@link WildcardHudClientGameTest}.
  */

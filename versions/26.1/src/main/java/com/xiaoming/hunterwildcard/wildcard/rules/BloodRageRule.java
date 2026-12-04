@@ -21,7 +21,8 @@ import net.minecraft.world.entity.LivingEntity;
 /**
  * At four hearts or less every hit you land is lethal, and you glow for everyone to see. Runners sit that low far
  * more often than hunters, so without the glow the card leaned their way; now a lethal player is also a marked one.
- * While lethal a player sees a band under the crosshair (a card meter); a client without it is told in the action bar.
+ * While lethal a player sees a band under the wildcard card (a card meter); a client without it is told in the
+ * action bar.
  */
 public class BloodRageRule implements WildcardRule {
     /** Health (four hearts) at or below which hits on opponents are lethal; three hearts came too rarely to matter. */

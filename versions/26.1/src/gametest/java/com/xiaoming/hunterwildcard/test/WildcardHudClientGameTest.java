@@ -148,7 +148,7 @@ public final class WildcardHudClientGameTest implements FabricClientGameTest {
                 check(swordSlot(player) >= 0, "Sword cannot be dropped");
             });
             c.waitTicks(5);
-            // The strikes left show under the crosshair; a strike on a hunter takes one off.
+            // The strikes left show under the wildcard card; a strike on a hunter takes one off.
             c.waitFor(client -> CardMeters.shown(WildcardIds.STAY_AWAY) == StayAwayRule.STRIKES, 40);
             AtomicReference<ServerPlayer> target = new AtomicReference<>();
             world.getServer().runOnServer(server -> {
