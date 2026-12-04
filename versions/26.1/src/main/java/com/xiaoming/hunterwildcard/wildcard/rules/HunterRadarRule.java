@@ -1,5 +1,6 @@
 package com.xiaoming.hunterwildcard.wildcard.rules;
 
+import com.xiaoming.hunterwildcard.util.PlayerSounds;
 import com.xiaoming.hunterwildcard.wildcard.RuleEffects;
 import com.xiaoming.hunterwildcard.game.GameContext;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
@@ -63,7 +64,7 @@ public class HunterRadarRule implements WildcardRule {
             int distance = PlayerUtil.roundDistance(Math.sqrt(nearestSquared));
             RuleEffects.refresh(runner, MobEffects.SPEED, WARNING_SPEED_AMPLIFIER, WARNING_SPEED_TICKS, true);
             runner.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.hunter_radar.warning", distance).withStyle(ChatFormatting.RED), true);
-            runner.playSound(SoundEvents.NOTE_BLOCK_BIT.value(), 0.8F, distance <= warningDistance / 2 ? 1.8F : 1.2F);
+            PlayerSounds.cue(runner, SoundEvents.NOTE_BLOCK_BIT, 0.8F, distance <= warningDistance / 2 ? 1.8F : 1.2F);
         }
     }
 

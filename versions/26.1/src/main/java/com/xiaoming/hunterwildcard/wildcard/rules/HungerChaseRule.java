@@ -8,6 +8,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.ItemStack;
 
@@ -26,7 +27,8 @@ public class HungerChaseRule implements WildcardRule {
         }
 
         RuleEffects.refresh(player, MobEffects.SPEED, SPEED_AMPLIFIER, SPEED_TICKS, true);
-        player.playSound(SoundEvents.PLAYER_BURP, 0.8F, 1.4F);
+        // A body sound: the eater hears it too (playSound on a server player skips them), and so does anyone nearby.
+        player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.PLAYER_BURP, SoundSource.PLAYERS, 0.8F, 1.4F);
         player.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.hunger_chase.boost").withStyle(ChatFormatting.GOLD), true);
     }
 

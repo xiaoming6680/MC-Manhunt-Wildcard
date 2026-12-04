@@ -1,5 +1,6 @@
 package com.xiaoming.hunterwildcard.wildcard.rules;
 
+import com.xiaoming.hunterwildcard.util.PlayerSounds;
 import com.xiaoming.hunterwildcard.wildcard.SafeSpots;
 import net.minecraft.core.BlockPos;
 import com.xiaoming.hunterwildcard.game.GameContext;
@@ -76,7 +77,7 @@ public class SpaceShiftRule implements WildcardRule {
                         .withStyle(seconds <= COUNTDOWN_SECONDS ? ChatFormatting.RED : ChatFormatting.LIGHT_PURPLE), true);
             }
             if (seconds <= COUNTDOWN_SECONDS) {
-                player.playSound(SoundEvents.NOTE_BLOCK_PLING.value(), 1.0F, seconds == 1 ? 1.6F : 1.0F);
+                PlayerSounds.cue(player, SoundEvents.NOTE_BLOCK_PLING, 1.0F, seconds == 1 ? 1.6F : 1.0F);
             }
         }
     }

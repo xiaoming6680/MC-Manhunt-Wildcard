@@ -6,6 +6,7 @@ import com.xiaoming.hunterwildcard.game.GameManager;
 import com.xiaoming.hunterwildcard.game.RunnerVictoryType;
 import com.xiaoming.hunterwildcard.network.CardHintsPayload;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
+import com.xiaoming.hunterwildcard.util.PlayerSounds;
 import com.xiaoming.hunterwildcard.wildcard.Landings;
 import com.xiaoming.hunterwildcard.wildcard.RunProgress;
 import com.xiaoming.hunterwildcard.wildcard.WildcardRule;
@@ -158,7 +159,7 @@ public class DeadlineRule implements WildcardRule {
         if (speed > 0) {
             runner.addEffect(new MobEffectInstance(MobEffects.SPEED, speed, config.deadlineRewardSpeedLevel - 1, false, false, true));
         }
-        runner.playSound(SoundEvents.PLAYER_LEVELUP, 1.0F, 1.2F);
+        PlayerSounds.cue(runner, SoundEvents.PLAYER_LEVELUP, 1.0F, 1.2F);
         runner.sendSystemMessage(HunterWildcardText.translatable(life ? "msg.wildcard.deadline.done_life" : "msg.wildcard.deadline.done",
                 config.deadlineRewardLives).withStyle(ChatFormatting.GREEN), false);
         Component notice = HunterWildcardText.translatable("msg.wildcard.deadline.done_notice", runner.getName());

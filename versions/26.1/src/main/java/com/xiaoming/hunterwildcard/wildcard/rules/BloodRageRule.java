@@ -3,6 +3,7 @@ package com.xiaoming.hunterwildcard.wildcard.rules;
 import com.xiaoming.hunterwildcard.game.GameContext;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
+import com.xiaoming.hunterwildcard.util.PlayerSounds;
 import com.xiaoming.hunterwildcard.wildcard.RuleEffects;
 import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
 import com.xiaoming.hunterwildcard.wildcard.WildcardRule;
@@ -53,7 +54,7 @@ public class BloodRageRule implements WildcardRule {
                 if (!sync(player)) {
                     player.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.blood_rage.armed").withStyle(ChatFormatting.DARK_RED), true);
                 }
-                player.playSound(SoundEvents.WARDEN_HEARTBEAT, 1.0F, 1.2F);
+                PlayerSounds.cue(player, SoundEvents.WARDEN_HEARTBEAT, 1.0F, 1.2F);
             } else if (!low && raging.remove(id) && !sync(player)) {
                 player.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.blood_rage.calmed").withStyle(ChatFormatting.GRAY), true);
             }

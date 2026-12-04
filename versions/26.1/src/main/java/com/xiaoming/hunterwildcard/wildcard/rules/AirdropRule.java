@@ -5,6 +5,7 @@ import com.xiaoming.hunterwildcard.game.GameContext;
 import com.xiaoming.hunterwildcard.network.CardHintsPayload;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
+import com.xiaoming.hunterwildcard.util.PlayerSounds;
 import com.xiaoming.hunterwildcard.wildcard.CardItems;
 import com.xiaoming.hunterwildcard.wildcard.Landings;
 import com.xiaoming.hunterwildcard.wildcard.Reach;
@@ -144,7 +145,7 @@ public class AirdropRule implements WildcardRule {
                     && runner.position().distanceTo(Vec3.atBottomCenterOf(spot)) <= WARN_RADIUS) {
                 runner.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.airdrop.warning", player.getName())
                         .withStyle(ChatFormatting.RED), false);
-                runner.playSound(SoundEvents.NOTE_BLOCK_BELL.value(), 1.0F, 0.6F);
+                PlayerSounds.cue(runner, SoundEvents.NOTE_BLOCK_BELL, 1.0F, 0.6F);
                 drop.warned.add(runner.getUUID());
             }
         }

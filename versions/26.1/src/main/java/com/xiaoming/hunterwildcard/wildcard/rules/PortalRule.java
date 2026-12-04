@@ -3,6 +3,7 @@ package com.xiaoming.hunterwildcard.wildcard.rules;
 import com.xiaoming.hunterwildcard.block.RiftGate;
 import com.xiaoming.hunterwildcard.game.GameContext;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
+import com.xiaoming.hunterwildcard.util.PlayerSounds;
 import com.xiaoming.hunterwildcard.wildcard.WildcardRule;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -207,7 +208,7 @@ public class PortalRule implements WildcardRule {
                 groups.add(new PortalGroup(placed));
                 for (ServerPlayer player : bucket) {
                     player.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.portal.spawned").withStyle(ChatFormatting.DARK_PURPLE), false);
-                    player.playSound(SoundEvents.END_PORTAL_SPAWN, 0.5F, 1.5F);
+                    PlayerSounds.cue(player, SoundEvents.END_PORTAL_SPAWN, 0.5F, 1.5F);
                 }
             }
         }

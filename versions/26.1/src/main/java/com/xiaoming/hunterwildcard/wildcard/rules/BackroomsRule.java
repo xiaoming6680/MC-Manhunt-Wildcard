@@ -8,6 +8,7 @@ import com.xiaoming.hunterwildcard.game.GameManager;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.team.PlayerRole;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
+import com.xiaoming.hunterwildcard.util.PlayerSounds;
 import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
 import com.xiaoming.hunterwildcard.wildcard.WildcardRule;
 import java.util.ArrayList;
@@ -65,7 +66,7 @@ public class BackroomsRule implements WildcardRule {
                     if (!meter(participant)) {
                         participant.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.backrooms.glow", GLOW_TICKS / 20).withStyle(ChatFormatting.YELLOW), true);
                     }
-                    participant.playSound(SoundEvents.NOTE_BLOCK_BIT.value(), 0.8F, 1.5F);
+                    PlayerSounds.cue(participant, SoundEvents.NOTE_BLOCK_BIT, 0.8F, 1.5F);
                 } else {
                     meter(participant);
                 }

@@ -8,6 +8,7 @@ import com.xiaoming.hunterwildcard.mixin.DisplayInvoker;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.shop.ShopCatalog;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
+import com.xiaoming.hunterwildcard.util.PlayerSounds;
 import com.xiaoming.hunterwildcard.wildcard.CardItems;
 import com.xiaoming.hunterwildcard.wildcard.SafeSpots;
 import com.xiaoming.hunterwildcard.wildcard.WildcardRule;
@@ -332,7 +333,7 @@ public class SupplyDropRule implements WildcardRule {
         ).withStyle(ChatFormatting.GOLD));
         for (ServerPlayer player : context.getParticipants()) {
             player.sendSystemMessage(message, false);
-            player.playSound(SoundEvents.BELL_BLOCK, 1.0F, 1.2F);
+            PlayerSounds.cue(player, SoundEvents.BELL_BLOCK, 1.0F, 1.2F);
         }
         for (DropPoint point : points) {
             playDropStartEffects(world, point.landingPos());
@@ -363,7 +364,7 @@ public class SupplyDropRule implements WildcardRule {
         ).withStyle(ChatFormatting.GOLD));
         for (ServerPlayer player : context.getParticipants()) {
             player.sendSystemMessage(message, false);
-            player.playSound(SoundEvents.BELL_BLOCK, 1.0F, 1.2F);
+            PlayerSounds.cue(player, SoundEvents.BELL_BLOCK, 1.0F, 1.2F);
         }
         playDropStartEffects(world, pos);
         return pos;

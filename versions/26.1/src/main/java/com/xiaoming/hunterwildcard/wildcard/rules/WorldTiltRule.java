@@ -4,6 +4,7 @@ import com.xiaoming.hunterwildcard.config.ModConfig;
 import com.xiaoming.hunterwildcard.game.GameContext;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
+import com.xiaoming.hunterwildcard.util.PlayerSounds;
 import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
 import com.xiaoming.hunterwildcard.wildcard.WildcardRule;
 import java.util.Random;
@@ -85,7 +86,7 @@ public class WorldTiltRule implements WildcardRule {
                                 .withStyle(seconds <= 5 ? ChatFormatting.RED : ChatFormatting.YELLOW), true);
                     }
                     if (seconds <= 5) {
-                        player.playSound(SoundEvents.NOTE_BLOCK_BASS.value(), 1.0F, 0.6F);
+                        PlayerSounds.cue(player, SoundEvents.NOTE_BLOCK_BASS, 1.0F, 0.6F);
                     }
                 }
             }
@@ -99,8 +100,8 @@ public class WorldTiltRule implements WildcardRule {
         }
         for (ServerPlayer player : context.getParticipants()) {
             player.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.world_tilt.tilted").withStyle(ChatFormatting.RED), true);
-            player.playSound(SoundEvents.ENDER_DRAGON_GROWL, 1.0F, 0.6F);
-            player.playSound(SoundEvents.ANVIL_LAND, 0.8F, 0.5F);
+            PlayerSounds.cue(player, SoundEvents.ENDER_DRAGON_GROWL, 1.0F, 0.6F);
+            PlayerSounds.cue(player, SoundEvents.ANVIL_LAND, 0.8F, 0.5F);
         }
     }
 
