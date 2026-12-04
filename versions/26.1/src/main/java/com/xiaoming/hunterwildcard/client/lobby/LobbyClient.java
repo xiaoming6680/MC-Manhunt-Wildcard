@@ -87,20 +87,20 @@ public final class LobbyClient {
     }
 
     /** Opens the lobby screen (the panel key while a lobby is open). */
-    public static void reopen(Minecraft mc) {
-        if (state != null && mc.player != null) {
-            mc.setScreen(new LobbyScreen());
+    public static void reopen(Minecraft client) {
+        if (state != null && client.player != null) {
+            client.setScreen(new LobbyScreen());
         }
     }
 
     static void receive(LobbyStatePayload next) {
-        Minecraft mc = Minecraft.getInstance();
+        Minecraft client = Minecraft.getInstance();
         LobbyStatePayload prev = state;
         if (!next.open()) {
             state = null;
             wantsScreen = false;
-            if (mc.screen instanceof LobbyScreen) {
-                mc.setScreen(null);
+            if (client.screen instanceof LobbyScreen) {
+                client.setScreen(null);
             }
             if (STARTED.equals(next.reason())) {
                 tailUntil = Util.getMillis() + COUNTDOWN_TAIL_MS;
@@ -117,28 +117,28 @@ public final class LobbyClient {
             wantsScreen = true;
         }
         MusicDirector.cue(counting ? Scene.LOBBY_COUNTDOWN : Scene.LOBBY);
-        if (mc.screen instanceof LobbyScreen screen) {
+        if (client.screen instanceof LobbyScreen screen) {
             screen.update(prev, next);
         } else if (wantsScreen) {
-            show(mc);
+            show(client);
         }
     }
 
     /** Pops the lobby up unless the player is in the middle of something else. */
-    private static void show(Minecraft mc) {
-        if (mc.player == null || mc.level == null) {
+    private static void show(Minecraft client) {
+        if (client.player == null || client.level == null) {
             return;
         }
-        Screen open = mc.screen;
+        Screen open = client.screen;
         if (open == null || open instanceof ConsoleScreen || open instanceof ShopScreen || open instanceof PauseScreen) {
-            mc.setScreen(new LobbyScreen());
+            client.setScreen(new LobbyScreen());
             wantsScreen = false;
         }
     }
 
-    private static void tick(Minecraft mc) {
-        if (state != null && wantsScreen && mc.screen == null) {
-            show(mc);
+    private static void tick(Minecraft client) {
+        if (state != null && wantsScreen && client.screen == null) {
+            show(client);
         }
         if (tailUntil >= 0 && Util.getMillis() >= tailUntil) {
             tailUntil = -1L;
@@ -168,11 +168,11 @@ public final class LobbyClient {
 
     /** One line at the top of the HUD while a lobby is open and its screen is not. */
     private static void hud(GuiGraphicsExtractor g, DeltaTracker delta) {
-        Minecraft mc = Minecraft.getInstance();
-        if (state == null || mc.screen instanceof LobbyScreen || mc.options.hideGui) {
+        Minecraft client = Minecraft.getInstance();
+        if (state == null || client.screen instanceof LobbyScreen || client.options.hideGui) {
             return;
         }
-        Font font = mc.font;
+        Font font = client.font;
         String key = state.countdown() >= 0 ? "lobby.hud.countdown" : "lobby.hud";
         String line = Ui.fit(font, ConsoleScreen.tr(key, HunterWildcardKeyBindings.panelKeyName()), g.guiWidth() - 24);
         int w = font.width(line) + 14;
