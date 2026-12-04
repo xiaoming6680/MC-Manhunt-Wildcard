@@ -2,7 +2,7 @@
 
 English first · [English history](CHANGELOG.en.md) · [中文历史记录](CHANGELOG.zh-CN.md)
 
-## 2.0 (unreleased)
+## 2.0.0 (unreleased)
 
 ## English
 

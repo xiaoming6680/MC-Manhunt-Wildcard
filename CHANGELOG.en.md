@@ -2,7 +2,7 @@
 
 English | [Simplified Chinese](CHANGELOG.zh-CN.md)
 
-## 2.0 (unreleased)
+## 2.0.0 (unreleased)
 
 For Minecraft **26.1–26.2** only; 1.21.x stays on 1.4.6.
 
