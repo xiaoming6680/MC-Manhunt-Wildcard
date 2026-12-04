@@ -251,31 +251,34 @@ public final class LobbyClientGameTest implements FabricClientGameTest {
             return game.getWildcardManager().getRuleStatuses(game.getConfig()).stream()
                     .filter(WildcardManager.WildcardStatus::enabled).map(WildcardManager.WildcardStatus::name).toList();
         });
-        check(enabled.size() >= 5, "Enough cards are enabled to vote on: " + enabled.size());
+        check(enabled.size() >= 7, "Enough cards are enabled to vote on: " + enabled.size());
         step(c, server, LobbyStep.CARDS, "lobby-cards");
         server.runOnServer(s -> {
             LobbyManager lobby = LobbyManager.getInstance();
-            for (int i = 0; i < 4; i++) {
-                // The fourth vote is over the limit and is refused.
+            for (int i = 0; i <= LobbyManager.MAX_BAN_VOTES; i++) {
+                // The vote after the limit is refused.
                 lobby.act(bots.get(0), new LobbyActionPayload(Kind.VOTE_BAN, enabled.get(i), 1));
             }
             lobby.act(bots.get(1), new LobbyActionPayload(Kind.VOTE_BAN, enabled.get(1), 1));
             lobby.act(bots.get(2), new LobbyActionPayload(Kind.VOTE_BAN, enabled.get(1), 1));
             lobby.act(bots.get(2), new LobbyActionPayload(Kind.VOTE_BAN, "no_such_card", 1));
-            lobby.act(player(s), new LobbyActionPayload(Kind.DECIDE_BAN, enabled.get(1), 1));
-            lobby.act(player(s), new LobbyActionPayload(Kind.DECIDE_BAN, enabled.get(4), 1));
+            // The host bans any number of cards: six here.
+            for (int i = 1; i <= 6; i++) {
+                lobby.act(player(s), new LobbyActionPayload(Kind.DECIDE_BAN, enabled.get(i), 1));
+            }
         });
-        waitFor(c, "the bans to reach the client", client -> LobbyClient.state().bans().equals(List.of(enabled.get(1), enabled.get(4))), 20);
+        List<String> banned = enabled.subList(1, 7);
+        waitFor(c, "the host's six bans to reach the client", client -> LobbyClient.state().bans().equals(banned), 20);
         LobbyStatePayload state = c.computeOnClient(client -> LobbyClient.state());
         UUID first = bots.getFirst().getUUID();
-        check(state.members().stream().filter(m -> m.id().equals(first)).findFirst().orElseThrow().bans().size() == 3,
-                "A member's ban votes stop at " + LobbyManager.MAX_BAN_VOTES);
+        check(state.members().stream().filter(m -> m.id().equals(first)).findFirst().orElseThrow().bans().size()
+                == LobbyManager.MAX_BAN_VOTES, "A member's ban votes stop at " + LobbyManager.MAX_BAN_VOTES);
         check(state.members().stream().noneMatch(m -> m.bans().contains("no_such_card")), "A card that does not exist cannot be voted on");
         // The screen opened over the world with the mouse in the window's middle, on a card: move it off the cards.
         c.getInput().setCursorPos(0, 0);
         c.waitTicks(SETTLE);
         c.takeScreenshot("lobby-cards");
-        cardHover(c, enabled.get(2));
+        cardHover(c, enabled.getFirst());
         smallWindow(c, "lobby-cards-small");
     }
 
@@ -436,7 +439,7 @@ public final class LobbyClientGameTest implements FabricClientGameTest {
             check(config.runnerVictoryType.equals(RunnerVictoryType.SURVIVE_TIME.name()), "The format decided is in the config");
             check(config.preparingSeconds == 30 && config.runnerLives == 5, "The parameters decided are in the config");
             check(config.wildcardPace.equals("STANDARD"), "A parameter left unchanged follows the format");
-            check(game.getRoundBans().size() == 2, "The bans decided hold for this round: " + game.getRoundBans());
+            check(game.getRoundBans().size() == 6, "The bans decided hold for this round: " + game.getRoundBans());
         });
         if (c.computeOnClient(client -> MusicDirector.available())) {
             waitFor(c, "the hunter's waiting music to follow the countdown music", client -> playing(Track.LOBBY_LOOP), 200);

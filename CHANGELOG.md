@@ -13,7 +13,7 @@ For Minecraft **26.1–26.2** only; 1.21.x stays on 1.4.6.
 ### Starting a round
 
 - **Match lobby.** An operator clicks **Open lobby** on the console's Match page, or runs `/hw lobby open`, and the lobby opens for everyone in the world, including players who join while it is open. It runs in five steps: sides, format, wildcard bans, key settings (preparation time, runner lives and wildcard pace) and a ready check. Members vote; the host, the operator who opened the lobby, decides each step and can take the option with the most votes. If the host leaves, another online operator takes over; with no operator online, the lobby closes.
-- Wildcards banned in the lobby stay out of that round only and return in the next one. `/hw start` still starts a round without the lobby.
+- Each member can vote to ban up to five wildcards, and the host can ban any number. Wildcards banned in the lobby stay out of that round only and return in the next one. `/hw start` still starts a round without the lobby.
 - When the lobby opens, a short entrance animation plays first: a band unfolds from the centre line, both sides' colours slide in, then the screen parts along the middle and the lobby is built behind it. A click skips to the parting. On the wildcard step, hovering a card shows its full description, and a lean bar shows how the remaining deck leans. The host neither votes nor counts towards the ready check, so once every member is ready, **Start round** starts the countdown at once.
 - **Countdown screen.** The countdown has its own screen over the lobby: both sides' slabs fly in with their members, the number counts down in the middle, and the format, banned wildcards and settings are listed below it. **Stop countdown** returns to the lobby. When the round starts, the screen shows **Round start** and closes towards the middle.
 - **Start point.** A round starts where the host stands, or where the player who ran `/hw start` stands. Every participant is teleported there facing the same way, and their inventory, armour, offhand, crafting grid and cursor are cleared; Ender Chests are untouched. If that spot is unsafe (in the air, riding, in lava or powder snow, inside blocks or in spectator mode), the nearest safe ground in the same column is used. The round starts from the ground at the Overworld spawn instead, and everyone is told, when it is started from the server console or a command block, the host has left, the host is in the Backrooms or the duel arena, or no safe ground is found.
@@ -61,7 +61,7 @@ Install the 2.0 file for your exact Minecraft version on both the client and the
 ### 开局
 
 - **开局大厅**：管理员在控制台「对局」页单击「发起开局」，或执行 `/hw lobby open` 后，世界中所有玩家同时进入开局大厅，大厅开启期间加入的玩家同样进入。大厅分五步：选阵营、赛制、禁用外卡、关键参数（准备时间、逃亡者生命与外卡节奏）与就绪确认。成员投票仅供参考，由发起开局的管理员（房主）逐步决定，房主也可直接采用票数最多的选项。房主离线时由另一位在线管理员接管；没有在线管理员时，大厅关闭。
-- 大厅中禁用的外卡只在本局不出现，下一局恢复。`/hw start` 仍可跳过大厅直接开局。
+- 每名成员至多投票禁用 5 张外卡，房主禁用不限张数。大厅中禁用的外卡只在本局不出现，下一局恢复。`/hw start` 仍可跳过大厅直接开局。
 - 大厅开启后先播放进入动画：中线展开为色带，两侧阵营色块滑入，随后画面沿中线上下分开，大厅在其后搭建；单击可直接跳到分开阶段。禁用外卡步骤中，鼠标悬停在外卡上时显示完整说明，倾向条显示剩余外卡的整体倾向。房主不参与投票，也不计入就绪人数；成员全部就绪后，单击「开始对局」即开始倒计时。
 - **开局画面**：倒计时由独立的开局画面覆盖大厅：两侧阵营斜板飞入并列出成员，中间显示倒计时数字，下方列出赛制、禁用外卡与各项参数。单击「中止倒计时」返回大厅。开局时画面显示「对局开始」，随后向中线收拢关闭。
 - **开局起点**：对局以发起者所在位置为起点，发起者为大厅的房主或执行 `/hw start` 的玩家。全体参赛者传送到起点并朝向一致，背包、盔甲栏、副手、合成格与光标上的物品全部清空，末影箱不受影响。发起者在空中、骑乘、处于岩浆或细雪中、卡在方块内或处于旁观模式时，取其所在列最近的安全地面。从服务器控制台或命令方块发起、房主已离开、发起者位于后室或决斗擂台、所在列没有安全地面时，以主世界出生点的地面为起点，并向全体玩家提示。

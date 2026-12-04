@@ -43,10 +43,8 @@ import net.minecraft.server.level.ServerPlayer;
  * closes. Every member gets the same snapshot, sent again whenever anything in it changes.
  */
 public final class LobbyManager {
-    /** Cards each member may vote to ban. */
-    public static final int MAX_BAN_VOTES = 3;
-    /** Cards the host may ban for one round. */
-    public static final int MAX_BANS = 5;
+    /** Cards each member may vote to ban; the host may ban any number. */
+    public static final int MAX_BAN_VOTES = 5;
     private static final int COUNTDOWN_TICKS = 3 * 20;
     private static final LobbyManager INSTANCE = new LobbyManager();
 
@@ -411,14 +409,10 @@ public final class LobbyManager {
         if (!enabledCards(GameManager.getInstance()).contains(card)) {
             return;
         }
-        if (!ban) {
-            s.bans.remove(card);
-        } else if (!s.bans.contains(card)) {
-            if (s.bans.size() >= MAX_BANS) {
-                HunterWildcardPackets.fail(host, HunterWildcardText.spec("msg.lobby.ban_limit", MAX_BANS));
-                return;
-            }
+        if (ban) {
             s.bans.add(card);
+        } else {
+            s.bans.remove(card);
         }
     }
 

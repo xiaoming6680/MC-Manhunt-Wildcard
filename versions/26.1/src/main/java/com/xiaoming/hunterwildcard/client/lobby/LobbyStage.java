@@ -429,8 +429,8 @@ final class LobbyStage {
         Member me = LobbyScreen.find(s, c.self());
         List<String> mine = me == null ? List.of() : me.bans();
         // The host decides and casts no votes: only the bans are counted for them.
-        String count = c.host(s) ? tr("lobby.cards.count.host", s.bans().size(), LobbyManager.MAX_BANS)
-                : tr("lobby.cards.count", mine.size(), LobbyManager.MAX_BAN_VOTES, s.bans().size(), LobbyManager.MAX_BANS);
+        String count = c.host(s) ? tr("lobby.cards.count.host", s.bans().size())
+                : tr("lobby.cards.count", mine.size(), LobbyManager.MAX_BAN_VOTES, s.bans().size());
         List<Card> list = enabledCards();
         int barW = Math.clamp(w - font.width(count) - 14, LEAN_MIN_W, LEAN_MAX_W);
         if (!list.isEmpty()) {
