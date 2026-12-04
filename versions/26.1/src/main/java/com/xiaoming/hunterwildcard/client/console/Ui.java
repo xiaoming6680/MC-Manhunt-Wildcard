@@ -8,6 +8,9 @@ import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.PlayerFaceExtractor;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
@@ -454,8 +457,18 @@ public final class Ui {
     private static final int[] SKIN = {0xFFE0AE66, 0xFFC58A5A, 0xFFF0C890, 0xFF8D5A3A};
     private static final int[] HAIR = {0xFF4A3424, 0xFF1E1A18, 0xFFC99A3A, 0xFF7A3A22, 0xFF3A3A44};
 
-    /** An 8×8 pixel face whose hair and skin colours come from the name, so a player keeps the same face. */
+    /**
+     * A player's face, eight units of {@code u} pixels square: the face and hat of the player's skin when the name is
+     * on this server's player list. Otherwise (no connection, a name no player has, such as the anonymous placeholder
+     * while "Who are you?" hides identities) an 8×8 pixel face whose hair and skin colours come from the name, so the
+     * same name keeps the same face.
+     */
     public static void face(GuiGraphicsExtractor g, String name, int x, int y, int u) {
+        PlayerInfo info = playerInfo(name);
+        if (info != null) {
+            PlayerFaceExtractor.extractRenderState(g, info.getSkin(), x, y, 8 * u);
+            return;
+        }
         int h = 7;
         for (int i = 0; i < name.length(); i++) {
             h = h * 31 + name.charAt(i);
@@ -467,6 +480,17 @@ public final class Ui {
         palette['k'] = 0xFF3A5FD0;
         palette['m'] = 0xFF6A3A2A;
         bitmap(g, FACE, x, y, palette, u);
+    }
+
+    /** Whether {@link #face} draws this name's skin rather than the face made from the name; for the tests. */
+    public static boolean skinFace(String name) {
+        return playerInfo(name) != null;
+    }
+
+    /** The player-list entry of the player with this exact name, or null. */
+    private static PlayerInfo playerInfo(String name) {
+        ClientPacketListener connection = Minecraft.getInstance().getConnection();
+        return connection == null || name == null || name.isEmpty() ? null : connection.getPlayerInfo(name);
     }
 
     // ---------------------------------------------------------------- tiled patterns
