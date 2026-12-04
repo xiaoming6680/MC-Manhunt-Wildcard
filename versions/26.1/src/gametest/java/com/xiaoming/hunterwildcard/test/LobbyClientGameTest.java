@@ -21,6 +21,7 @@ import com.xiaoming.hunterwildcard.wildcard.WildcardManager;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -28,6 +29,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
+import net.minecraft.client.sounds.SoundEventListener;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
@@ -39,10 +41,12 @@ import org.lwjgl.glfw.GLFW;
  *
  * <p>Checked: a host without operator rights hands the lobby to the operator online; a member who is not an operator
  * cannot cancel it, the host can, and the rules stay as they were; the screen pops up for the host, stays closed after
- * the host closes it until the countdown starts, and a member who joins late is in the next snapshot; votes and the
- * host's decisions on every step reach the client; a start without runners goes back to the sides step; when the
- * countdown runs out the decisions are in the config, the bans hold for this round only and the screen closes. Every
- * step is screenshotted while it comes in and once settled, at the default size and in a small window.</p>
+ * the host closes it until the countdown starts, and a member who joins late is in the next snapshot; a click on a
+ * member in a side's column picks that member; votes and the host's decisions on every step reach the client; the mouse
+ * on a card shows its description with the hover sound, and a click on it chimes; a start without runners goes back
+ * to the sides step; when the countdown runs out the decisions are in the config, the bans hold for this round only
+ * and the screen closes. Every step is screenshotted while it comes in and once settled, at the default size and in a
+ * small window.</p>
  */
 public final class LobbyClientGameTest implements FabricClientGameTest {
     private static final String[] NAMES = {"Alex", "Steve", "Kai", "Noor", "Mira"};
@@ -162,6 +166,20 @@ public final class LobbyClientGameTest implements FabricClientGameTest {
         c.waitTicks(SETTLE);
         c.takeScreenshot("lobby-sides");
 
+        // The host picks a member from a side's column: a click on the row picks that member, a second click lets go.
+        UUID runner = bots.getFirst().getUUID();
+        cursorOn(c, "col:" + runner);
+        c.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+        c.waitTicks(2);
+        check(runner.equals(c.computeOnClient(client -> client.screen instanceof LobbyScreen lobby ? lobby.selectedMember() : null)),
+                "A click on a member in a side's column picks that member");
+        cursorOn(c, "col:" + runner);
+        c.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+        c.waitTicks(2);
+        check(c.computeOnClient(client -> client.screen instanceof LobbyScreen lobby && lobby.selectedMember() == null),
+                "A second click on the picked member lets go");
+        c.getInput().setCursorPos(0, 0);
+
         // A member closes the screen: it stays closed while the lobby changes, the HUD line says how to get back.
         c.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
         c.waitTicks(3);
@@ -225,9 +243,52 @@ public final class LobbyClientGameTest implements FabricClientGameTest {
         check(state.members().stream().filter(m -> m.id().equals(first)).findFirst().orElseThrow().bans().size() == 3,
                 "A member's ban votes stop at " + LobbyManager.MAX_BAN_VOTES);
         check(state.members().stream().noneMatch(m -> m.bans().contains("no_such_card")), "A card that does not exist cannot be voted on");
+        // The screen opened over the world with the mouse in the window's middle, on a card: move it off the cards.
+        c.getInput().setCursorPos(0, 0);
         c.waitTicks(SETTLE);
         c.takeScreenshot("lobby-cards");
+        cardHover(c, enabled.get(2));
         smallWindow(c, "lobby-cards-small");
+    }
+
+    /**
+     * The mouse on a card shows its description beside it, with the hover sound; a click bans the card (the test
+     * client is the host, so the click decides) with the decision's chime, and a second click lifts the ban again.
+     */
+    private static void cardHover(ClientGameTestContext c, String id) {
+        List<String> played = new CopyOnWriteArrayList<>();
+        SoundEventListener listener = (sound, events, range) -> played.add(sound.getIdentifier().toString());
+        c.runOnClient(client -> client.getSoundManager().addListener(listener));
+        try {
+            cursorOn(c, "card:" + id);
+            c.waitTicks(10);
+            String shown = c.computeOnClient(client -> client.screen instanceof LobbyScreen lobby ? lobby.previewCard() : null);
+            check(id.equals(shown), "The hovered card's description shows beside it: " + shown);
+            check(played.contains("hunterwildcard:ui.hover"), "Moving onto a card plays the hover sound: " + played);
+            c.takeScreenshot("lobby-cards-hover");
+            played.clear();
+            c.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+            waitFor(c, "the clicked ban to reach the client", client -> LobbyClient.state().bans().contains(id), 20);
+            check(played.contains("hunterwildcard:ui.confirm"), "The host's decision on a card plays the confirm sound: " + played);
+            c.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+            waitFor(c, "the ban to be lifted", client -> !LobbyClient.state().bans().contains(id), 20);
+        } finally {
+            c.runOnClient(client -> client.getSoundManager().removeListener(listener));
+        }
+        c.getInput().setCursorPos(0, 0);
+        c.waitTicks(5);
+    }
+
+    /** Moves the mouse to the middle of the lobby's hit box {@code id}, as registered in the last frame. */
+    private static void cursorOn(ClientGameTestContext c, String id) {
+        double[] at = c.computeOnClient(client -> {
+            int[] r = client.screen instanceof LobbyScreen lobby ? lobby.hitRect(id) : null;
+            double k = client.getWindow().getGuiScale();
+            return r == null ? null : new double[]{(r[0] + r[2]) / 2.0 * k, (r[1] + r[3]) / 2.0 * k};
+        });
+        check(at != null, "The box " + id + " is on the lobby screen");
+        c.getInput().setCursorPos(at[0], at[1]);
+        c.waitTicks(2);
     }
 
     private static void params(ClientGameTestContext c, TestServerContext server, List<ServerPlayer> bots) {
@@ -284,6 +345,25 @@ public final class LobbyClientGameTest implements FabricClientGameTest {
             }
         });
         waitFor(c, "the host to step on to the ready step again", client -> LobbyClient.state().step() == LobbyStep.READY.ordinal(), 20);
+
+        // The host starts the round and is not waited for: once every member on a side is ready, the start button starts
+        // the countdown at once instead of asking to confirm a start with players not ready.
+        server.runOnServer(s -> {
+            LobbyManager lobby = LobbyManager.getInstance();
+            for (ServerPlayer bot : bots) {
+                lobby.act(bot, new LobbyActionPayload(Kind.READY, 1));
+            }
+        });
+        waitFor(c, "every member to be ready", client -> LobbyClient.state().members().stream()
+                .filter(m -> !m.id().equals(LobbyClient.state().host())).allMatch(LobbyStatePayload.Member::ready), 20);
+        c.waitTicks(SETTLE);
+        c.takeScreenshot("lobby-ready-all");
+        cursorOn(c, "btn:start");
+        c.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+        waitFor(c, "the start button to start the countdown at once", client -> LobbyClient.state().countdown() >= 0, 20);
+        server.runOnServer(s -> LobbyManager.getInstance().act(player(s), new LobbyActionPayload(Kind.STEP, -1)));
+        waitFor(c, "the countdown to stop", client -> LobbyClient.state().countdown() < 0, 20);
+        c.getInput().setCursorPos(0, 0);
 
         // The countdown: sides lock, the screen pops up again after it was closed.
         c.waitTicks(SETTLE);

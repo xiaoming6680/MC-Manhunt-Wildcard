@@ -34,14 +34,12 @@ final class WildPage {
     private static final int CARD_W = CardFace.W;
     private static final int CARD_H = CardFace.H;
     private static final int GAP = 5;
-    private static final int PREVIEW_W = 124;
     private static final String[] TABS = {"all", "combat", "mobility", "vision", "world"};
     private static final String[] LEAN_IDS = CardFace.LEAN_IDS;
     private static final int[] LEAN_COLORS = CardFace.LEAN_COLORS;
     private static final float[] FLIP = {0.75F, 0.42F, 0.12F, 0.12F, 0.42F, 0.75F, 1.0F};
     private static final float[] TAP = {1.16F, 1.08F, 1.03F, 1.0F};
     private static final float[] SQUASH = {0.66F, 0.33F, 0.08F};
-    private static final float[] PREVIEW_POP = {1.12F, 1.05F, 1.0F};
     private static final long FLIP_HALF = (long) (3 * Ui.FRAME_MS);
 
     private record Leaving(long at, float x, float y) {
@@ -93,9 +91,7 @@ final class WildPage {
     private long lastFrame;
     private float frameDt = Ui.FRAME_MS;
 
-    private String previewId;
-    private long previewIn;
-    private long previewSwap;
+    private final CardPreview preview = new CardPreview();
 
     WildPage(ConsoleScreen c) {
         this.c = c;
@@ -587,100 +583,16 @@ final class WildPage {
 
     // ---------------------------------------------------------------- enlarged card
 
-    /**
-     * The hovered card enlarged in the in-game reveal style, right beside it: on its right where the screen has room,
-     * otherwise on its left, top edge level with the card and kept on screen. A short bar joins it to the card's
-     * middle. It slides out from the card and pops once when it appears, growing from the joined edge; moving to
-     * another card puts it beside the new one with one inverted frame.
-     */
+    /** The hovered card enlarged beside it (see {@link CardPreview}), its plate lime while the card is in the deck. */
     private void preview(GuiGraphicsExtractor g) {
         Hover h = hover;
         if (h == null) {
-            previewId = null;
+            preview.clear();
             return;
         }
-        Font font = c.font();
-        Card card = h.card();
-        String id = card.id();
-        boolean on = enabled(id);
-        long now = c.t();
-        if (!id.equals(previewId)) {
-            if (previewId == null) {
-                previewIn = now;
-            }
-            previewId = id;
-            previewSwap = now;
-        }
-        int pw = PREVIEW_W;
-        // The whole description: the longest one (the duel, in English) takes ten lines.
-        List<String> lines = Ui.wrap(font, tr("console.card." + id + ".desc"), pw - 16, 11);
-        List<String> note = card.event() ? Ui.wrap(font, tr("console.wild.event_note"), pw - 16, 3) : List.of();
-        int ph = 42 + 8 + lines.size() * 10 + (note.isEmpty() ? 0 : 4 + note.size() * 10) + 14;
-        int gap = 6;
-        int roomRight = c.gw() - 4 - (h.x() + h.w() + gap);
-        int roomLeft = h.x() - gap - 4;
-        boolean right = roomRight >= pw || roomRight >= roomLeft;
-        int px = right ? h.x() + h.w() + gap : h.x() - gap - pw;
-        px = Math.max(4, Math.min(c.gw() - 4 - pw, px));
-        int py = Math.max(4, Math.min(c.gh() - ph - 4, h.y() - 2));
-        // Starts 8 pixels in toward the card and settles at its place (remain is the part already done).
-        int slide = Math.round(8 * (1 - Ui.remain(now - previewIn, 0.6)));
-        int dx = right ? -slide : slide;
-        float k = Ui.pop(now - previewIn, PREVIEW_POP);
-        boolean inv = Ui.first(now - previewSwap);
-        int headColor = inv ? Ui.PAPER : on ? Ui.LIME : Ui.MUTED;
-        // The joining bar, from the card's edge to the enlarged card, level with the card's icon.
-        int jy = Math.max(py + 6, Math.min(py + ph - 8, h.y() + 16));
-        int jx0 = right ? h.x() + h.w() : px + pw + dx;
-        int jx1 = right ? px + dx : h.x();
-        if (jx1 > jx0) {
-            Ui.fill(g, jx0, jy, jx1, jy + 2, headColor);
-        }
-        float ax = right ? px + dx : px + dx + pw;
-        g.pose().pushMatrix();
-        g.pose().translate(ax, jy);
-        g.pose().scale(k, k);
-        g.pose().translate(right ? 0 : -pw, py - jy);
-        // Solid and reaching under the head's cut corner: it lies over the neighbouring cards.
-        Ui.plate(g, 0, 34, pw, ph - 34, Ui.INK, 3);
-        previewHead(g, card, pw, headColor);
-        Ui.fill(g, 0, 45, 2, ph - 3, LEAN_COLORS[leanIndex(card.lean())]);
-        int ly = 48;
-        for (String line : lines) {
-            Ui.text(g, font, line, 8, ly, Ui.PAPER, false);
-            ly += 10;
-        }
-        if (!note.isEmpty()) {
-            ly += 4;
-            for (String line : note) {
-                Ui.text(g, font, line, 8, ly, c.acc(Ui.LIME), false);
-                ly += 10;
-            }
-        }
-        Ui.text(g, font, stateLine(on, pw - 12), 8, ph - 12, Ui.DIM, false);
-        g.pose().popMatrix();
-    }
-
-    /** Title plate of the enlarged card: WILDCARD, big-event tag and lean on top, the name in large type. */
-    private void previewHead(GuiGraphicsExtractor g, Card card, int pw, int plateColor) {
-        Font font = c.font();
-        Ui.plate(g, 0, 0, pw, 40, plateColor, 5);
-        int tagColor = Ui.alpha(Ui.INK, 0.75F);
-        String lean = leanLabel(leanIndex(card.lean()));
-        int tagX = pw - 6 - font.width(lean);
-        Ui.text(g, font, lean, tagX, 5, tagColor, false);
-        if (card.event()) {
-            String event = tr("console.wild.event");
-            tagX -= font.width(event) + 9;
-            Ui.text(g, font, event, tagX, 5, tagColor, false);
-        }
-        if (6 + Ui.spacedWidth(font, "WILDCARD", 1) + 4 <= tagX) {
-            Ui.spaced(g, font, "WILDCARD", 6, 5, Ui.alpha(Ui.INK, 0.7F), 1);
-        }
-        String name = name(card.id());
-        int k = font.width(name) * 2 <= pw - 12 ? 2 : 1;
-        String shown = k == 2 ? name : Ui.fit(font, name, pw - 12);
-        Ui.big(g, font, shown, Math.round(pw / 2.0F - font.width(shown) * k / 2.0F), k == 2 ? 18 : 22, k, Ui.INK, false);
+        boolean on = enabled(h.card().id());
+        preview.draw(g, c.font(), h.card(), h.x(), h.y(), h.w(), c.gw(), c.gh(), c.t(), on ? Ui.LIME : Ui.MUTED,
+                c.acc(Ui.LIME), stateLine(on, CardPreview.W - 12));
     }
 
     private String stateLine(boolean on, int max) {

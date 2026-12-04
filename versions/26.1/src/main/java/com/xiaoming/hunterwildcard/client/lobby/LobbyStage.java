@@ -2,7 +2,9 @@ package com.xiaoming.hunterwildcard.client.lobby;
 
 import com.xiaoming.hunterwildcard.client.ClientGameStatus;
 import com.xiaoming.hunterwildcard.client.console.CardFace;
+import com.xiaoming.hunterwildcard.client.console.CardPreview;
 import com.xiaoming.hunterwildcard.client.console.ConsoleScreen;
+import com.xiaoming.hunterwildcard.client.console.Sfx;
 import com.xiaoming.hunterwildcard.client.console.Ui;
 import com.xiaoming.hunterwildcard.config.ModConfig;
 import com.xiaoming.hunterwildcard.config.RulePresets;
@@ -27,7 +29,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  * votes, the parameter tiers and the summary with the ready list. Members' clicks are votes, the host's clicks are
  * decisions; both go to the server, and everyone sees the result in the next state. A vote shows as the voter's face
  * dropping into the option (6, 2, then 0 pixels), the clicked option inverts for one frame, the host's decision is
- * framed in lime.
+ * framed in lime. A member's vote ticks, the host's decision chimes and a withdrawn vote clicks low. The card under the
+ * mouse shows its whole description beside it, as on the console's card page.
  */
 final class LobbyStage {
     private static final String[] SIDES = {"hunter", "runner", "none"};
@@ -41,6 +44,13 @@ final class LobbyStage {
     private int listY1;
     private static SyncConfigPayload cardsFor;
     private static List<Card> cards = List.of();
+    private final CardPreview preview = new CardPreview();
+    /** The card under the mouse in this frame, its box and the line saying what it is in this lobby; or null. */
+    private Card hovered;
+    private int hoverX;
+    private int hoverY;
+    private String hoverState;
+    private boolean hoverBanned;
 
     LobbyStage(LobbyScreen c) {
         this.c = c;
@@ -59,11 +69,23 @@ final class LobbyStage {
         };
     }
 
-    /** Members on a side who are not ready yet. */
+    /**
+     * Whether the step waits for this member: everyone picks a side, but the host decides instead of voting and starts the
+     * round instead of getting ready, and only members on a side get ready.
+     */
+    static boolean asked(LobbyStatePayload s, Member m, int step) {
+        return switch (LobbyStep.of(step)) {
+            case SIDES -> true;
+            case FORMAT, CARDS, PARAMS -> !m.id().equals(s.host());
+            case READY -> !m.id().equals(s.host()) && !"none".equals(m.role());
+        };
+    }
+
+    /** Members the start waits for who are not ready yet: those on a side, apart from the host. */
     static int notReady(LobbyStatePayload s) {
         int n = 0;
         for (Member m : s.members()) {
-            if (!"none".equals(m.role()) && !m.ready()) {
+            if (asked(s, m, LobbyStep.READY.ordinal()) && !m.ready()) {
                 n++;
             }
         }
@@ -108,6 +130,7 @@ final class LobbyStage {
 
     void draw(GuiGraphicsExtractor g, LobbyStatePayload s, int step, int x, int y, int w, int h, boolean inv) {
         maxScroll = 0;
+        hovered = null;
         int top = head(g, s, step, x, y, w, inv);
         int ch = y + h - top;
         switch (LobbyStep.of(step)) {
@@ -132,7 +155,7 @@ final class LobbyStage {
         int done = 0;
         int total = 0;
         for (Member m : s.members()) {
-            if (step == LobbyStep.READY.ordinal() && "none".equals(m.role())) {
+            if (!asked(s, m, step)) {
                 continue;
             }
             total++;
@@ -174,6 +197,8 @@ final class LobbyStage {
             Ui.text(g, font, String.valueOf(in.size()), cx + 10 + font.width(tr("lobby.side." + side)), y + 4,
                     Ui.alpha(Ui.INK, 0.6F), false);
             Ui.plate(g, cx, y + 17, cw, h - 17, hov ? Ui.PANEL2 : Ui.PANEL, 4);
+            // The column first: the member rows on it are registered later and so are what a click on them reaches.
+            c.hit("side:" + side, cx, y, cx + cw, y + h, () -> chooseSide(s, side));
             int rows = Math.max(1, (h - 24) / 12);
             for (int j = 0; j < Math.min(in.size(), rows); j++) {
                 Member m = in.get(j);
@@ -187,8 +212,9 @@ final class LobbyStage {
                 if (m.id().equals(c.selected)) {
                     Ui.frame(g, cx + 2, ry - 1, cw - 4, 11, Ui.LIME);
                 }
-                if (isHost) {
-                    c.hit(cx + 2, ry - 1, cx + cw - 2, ry + 10, () -> c.pick(m.id()));
+                // With a member picked, a click on another row is a click on the column: it moves the picked member here.
+                if (isHost && (c.selected == null || m.id().equals(c.selected))) {
+                    c.hit("col:" + m.id(), cx + 2, ry - 1, cx + cw - 2, ry + 10, () -> c.pick(m.id()));
                 }
             }
             if (in.size() > rows) {
@@ -200,7 +226,6 @@ final class LobbyStage {
             if (hov) {
                 Ui.frame(g, cx, y + 17, cw, h - 17, Ui.alpha(Ui.LIME, 0.7F));
             }
-            c.hit(cx, y, cx + cw, y + h, () -> chooseSide(s, side));
         }
     }
 
@@ -212,7 +237,7 @@ final class LobbyStage {
         } else {
             LobbyScreen.send(new LobbyActionPayload(Kind.SIDE, side, 0));
         }
-        com.xiaoming.hunterwildcard.client.console.Sfx.team(!"none".equals(side));
+        Sfx.team(!"none".equals(side));
     }
 
     // ---------------------------------------------------------------- format
@@ -287,12 +312,14 @@ final class LobbyStage {
         } else if (hov) {
             Ui.frame(g, x, y, w, h, Ui.alpha(Ui.LIME, 0.7F));
         }
-        c.hit(x, y, x + w, y + h, () -> {
+        c.hit("format:" + i, x, y, x + w, y + h, () -> {
             c.mark("format:" + i);
             if (c.host(s)) {
                 LobbyScreen.send(new LobbyActionPayload(Kind.DECIDE_FORMAT, i));
+                sent(true, false);
             } else {
                 LobbyScreen.send(new LobbyActionPayload(Kind.VOTE_FORMAT, mine ? -1 : i));
+                sent(false, mine);
             }
         });
     }
@@ -356,8 +383,10 @@ final class LobbyStage {
         Font font = c.font();
         Member me = LobbyScreen.find(s, c.self());
         List<String> mine = me == null ? List.of() : me.bans();
-        Ui.text(g, font, tr("lobby.cards.count", mine.size(), LobbyManager.MAX_BAN_VOTES, s.bans().size(), LobbyManager.MAX_BANS),
-                x, y - 2, Ui.DIM, false);
+        // The host decides and casts no votes: only the bans are counted for them.
+        String count = c.host(s) ? tr("lobby.cards.count.host", s.bans().size(), LobbyManager.MAX_BANS)
+                : tr("lobby.cards.count", mine.size(), LobbyManager.MAX_BAN_VOTES, s.bans().size(), LobbyManager.MAX_BANS);
+        Ui.text(g, font, count, x, y - 2, Ui.DIM, false);
         int top = y + 10;
         int areaH = h - 10;
         List<Card> list = enabledCards();
@@ -418,15 +447,24 @@ final class LobbyStage {
                 Ui.frame(g, -1, -1, CardFace.W + 2, CardFace.H + 2, Ui.alpha(Ui.LIME, 0.7F));
             }
             g.pose().popMatrix();
+            if (hov) {
+                hovered = card;
+                hoverX = cx;
+                hoverY = cy - 2;
+                hoverBanned = banned;
+                hoverState = cardState(isHost, banned, voted);
+            }
             int hy0 = Math.max(cy, top);
             int hy1 = Math.min(cy + CardFace.H, top + areaH);
             if (hy1 > hy0) {
-                c.hit(cx, hy0, cx + CardFace.W, hy1, () -> {
+                c.hit("card:" + card.id(), cx, hy0, cx + CardFace.W, hy1, () -> {
                     c.mark("card:" + card.id());
                     if (isHost) {
                         LobbyScreen.send(new LobbyActionPayload(Kind.DECIDE_BAN, card.id(), banned ? 0 : 1));
+                        sent(true, banned);
                     } else {
                         LobbyScreen.send(new LobbyActionPayload(Kind.VOTE_BAN, card.id(), voted ? 0 : 1));
+                        sent(false, voted);
                     }
                 });
             }
@@ -488,12 +526,14 @@ final class LobbyStage {
                 } else if (hov && !isDecided) {
                     Ui.frame(g, cx, ry, chipW, rowH, Ui.alpha(Ui.LIME, 0.7F));
                 }
-                c.hit(cx, ry, cx + chipW, ry + rowH, () -> {
+                c.hit("param:" + id + ":" + tier, cx, ry, cx + chipW, ry + rowH, () -> {
                     c.mark("param:" + id + ":" + tier);
                     if (c.host(s)) {
                         LobbyScreen.send(new LobbyActionPayload(Kind.DECIDE_PARAM, p.name(), tier));
+                        sent(true, false);
                     } else {
                         LobbyScreen.send(new LobbyActionPayload(Kind.VOTE_PARAM, p.name(), isMine ? -1 : tier));
+                        sent(false, isMine);
                     }
                 });
             }
@@ -569,7 +609,7 @@ final class LobbyStage {
         int ready = 0;
         int total = 0;
         for (Member m : s.members()) {
-            if (!"none".equals(m.role())) {
+            if (asked(s, m, LobbyStep.READY.ordinal())) {
                 total++;
                 if (m.ready()) {
                     ready++;
@@ -586,10 +626,13 @@ final class LobbyStage {
             int drop = Math.round(Ui.steps(c.since("member:" + m.id()), 1, 6.0F, 2.0F, 0.0F));
             Ui.fill(g, rx + 4, my - drop, rx + 6, my + 9 - drop, spectator ? Ui.DIM : ConsoleScreen.teamColor(m.role()));
             Ui.face(g, m.name(), rx + 9, my + 1 - drop, 1);
-            String tag = spectator ? tr("lobby.side.none") : tr(m.ready() ? "lobby.tag.ready" : "lobby.tag.waiting");
+            // The host starts the round rather than getting ready.
+            boolean host = m.id().equals(s.host());
+            String tag = spectator ? tr("lobby.side.none") : host ? tr("lobby.tag.host")
+                    : tr(m.ready() ? "lobby.tag.ready" : "lobby.tag.waiting");
             int tw = font.width(tag);
             Ui.textFit(g, font, m.name(), rx + 20, my + 1, rw - 30 - tw, spectator ? Ui.MUTED : Ui.PAPER, false);
-            Ui.text(g, font, tag, rx + rw - 6 - tw, my + 1, m.ready() ? c.acc(Ui.LIME) : Ui.DIM, false);
+            Ui.text(g, font, tag, rx + rw - 6 - tw, my + 1, !spectator && (host || m.ready()) ? c.acc(Ui.LIME) : Ui.DIM, false);
             my += 12;
         }
     }
@@ -641,6 +684,47 @@ final class LobbyStage {
         }
         kept.add(Ui.fit(font, rest.toString(), max));
         return kept;
+    }
+
+    /** The description's last line: what the card is in this lobby and what a click on it does. */
+    private String cardState(boolean host, boolean banned, boolean voted) {
+        String key = host ? banned ? "lift" : "ban" : voted ? "unvote" : banned ? "banned" : "vote";
+        String full = tr("lobby.cards.state." + key);
+        return "banned".equals(key) ? full : Ui.firstFit(c.font(), CardPreview.W - 12, full, tr("lobby.cards.state." + key + "_short"));
+    }
+
+    /** A vote or a decision went to the server: a member's vote ticks, the host's decision chimes, a withdrawal clicks low. */
+    private static void sent(boolean host, boolean withdraw) {
+        if (withdraw) {
+            Sfx.play(Sfx.CLICK, 0.8F, 0.45F);
+        } else if (host) {
+            Sfx.play(Sfx.CONFIRM, 0.45F);
+        } else {
+            Sfx.play(Sfx.VOTE, 0.5F);
+        }
+    }
+
+    // ---------------------------------------------------------------- card description
+
+    /** Draws the hovered card's description beside it, above {@code bottom}; clears it when no card is hovered. */
+    void preview(GuiGraphicsExtractor g, int screenW, int bottom, long now) {
+        Card card = hovered;
+        if (card == null) {
+            preview.clear();
+            return;
+        }
+        preview.draw(g, c.font(), card, hoverX, hoverY, CardFace.W, screenW, bottom, now,
+                hoverBanned ? Ui.MAG : Ui.LIME, c.acc(Ui.LIME), hoverState);
+    }
+
+    /** A covered or dimmed stage shows no description. */
+    void dropHover() {
+        hovered = null;
+    }
+
+    /** The card whose description was drawn in the last frame, or null. */
+    String previewShown() {
+        return preview.shown();
     }
 
     private static String tr(String key, Object... args) {
