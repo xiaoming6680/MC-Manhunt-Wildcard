@@ -158,8 +158,8 @@ public final class DeathWaitOverlay {
 
     /**
      * From the moment the out band moves to the top, its plate takes the top of the centre column and whatever shows
-     * there (a card's reveal, the countdown to the next card, a drop alert) goes below it. Called after the rail has
-     * set the column's top and before those are drawn.
+     * there (a card's reveal, the countdown to the next card, a drop alert) goes below it. Called after the rail and a
+     * duel's bar have set the column's top and before those are drawn.
      */
     static void reserve(HudFrame f) {
         dockY = f.slotY;

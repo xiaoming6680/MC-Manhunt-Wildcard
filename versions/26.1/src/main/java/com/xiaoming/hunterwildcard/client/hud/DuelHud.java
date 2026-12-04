@@ -21,9 +21,19 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  * watch.</li>
  * <li>Decided: the bar holds the winner's name for the two seconds before everyone returns.</li>
  * </ul>
+ *
+ * <p>From the fight to the end of the duel the bar keeps its place at the top, with room for the winner's line: what
+ * shows at the top of the centre column (the out plate, a card's reveal, the countdown to the next card, a drop alert,
+ * a turning point) goes below it. A player waiting to respawn keeps the death band: the countdown and the slam are left
+ * out for them, and the bar shows at the top at once.</p>
  */
 public final class DuelHud {
     private static final long SLAM_MS = 380L;
+    /** The bar's slide from the band to the top: about nine frames, twelve to be done. */
+    private static final long BAR_SLIDE_MS = Math.round(12 * Ui.FRAME_MS);
+    private static final int BAR_H = 14;
+    /** The bar with the winner's line under it. */
+    private static final int WON_H = 26;
 
     private static int phase;
     private static String hunter = "";
@@ -73,9 +83,20 @@ public final class DuelHud {
         return phase == 1 || phase == 2;
     }
 
-    /** True while the countdown band or the slam of the fight holds the upper third of the screen. */
+    /** True while the countdown band, the slam of the fight or the bar sliding up from it holds the upper third of the screen. */
     static boolean bandShown(long now) {
-        return phase == 1 || phase == 2 && now - fightAt >= 0 && now - fightAt < SLAM_MS;
+        return phase == 1 || phase == 2 && now - fightAt >= 0 && now - fightAt < SLAM_MS + BAR_SLIDE_MS;
+    }
+
+    /** Keeps the bar's place at the top of the centre column; called after the rail has set the column's top. */
+    static void reserve(HudFrame f) {
+        if (phase == 2 || phase == 3) {
+            f.slotY = Math.max(f.slotY, barTop(f) + WON_H + 4);
+        }
+    }
+
+    private static int barTop(HudFrame f) {
+        return Math.max(HudLayout.RAIL_Y, f.topBottom > 0 ? f.topBottom + 2 : HudLayout.RAIL_Y);
     }
 
     /** The duel's phase: 0 none, 1 countdown, 2 fight, 3 decided; for the round music. */
@@ -101,15 +122,16 @@ public final class DuelHud {
     }
 
     static void render(HudFrame f) {
-        if (phase == 1) {
+        boolean death = DeathWaitOverlay.bandShown(f);
+        if (phase == 1 && !death) {
             band(f, f.now - phaseAt);
         }
         if (phase == 2 || phase == 3) {
             long ft = f.now - fightAt;
-            if (phase == 2 && ft >= 0 && ft < SLAM_MS) {
+            if (phase == 2 && !death && ft >= 0 && ft < SLAM_MS) {
                 slam(f, ft);
             }
-            bar(f, ft);
+            bar(f, ft, death);
         }
     }
 
@@ -119,6 +141,8 @@ public final class DuelHud {
         GuiGraphicsExtractor g = f.g;
         Font font = f.font;
         int bandY = Math.round(f.gh * 0.28F);
+        // Down to the stake line under the countdown box.
+        f.box("duel_band", 0, bandY - 29, f.gw, 85);
         Ui.fill(g, 0, bandY - 16, f.gw, bandY + 16, Ui.alpha(Ui.INK, 0.6F));
         if (dt >= 120) {
             String micro = "DUEL";
@@ -203,10 +227,13 @@ public final class DuelHud {
 
     // ---------------------------------------------------------------- top bar
 
-    /** Names on team slabs, time left in the middle, a shrinking line; slides up from the band after the slam. */
-    private static void bar(HudFrame f, long ft) {
+    /**
+     * Names on team slabs, time left in the middle, a shrinking line; slides up from the band after the slam (or, while
+     * the death band shows, stands at the top from the start).
+     */
+    private static void bar(HudFrame f, long ft, boolean death) {
         long it = ft - SLAM_MS;
-        if (it < 0 && phase == 2) {
+        if (it < 0 && phase == 2 && !death) {
             return;
         }
         GuiGraphicsExtractor g = f.g;
@@ -214,8 +241,9 @@ public final class DuelHud {
         int rw = HudLayout.railW(f.gw);
         int rx = Math.round((f.gw - rw) / 2.0F);
         int bandY = Math.round(f.gh * 0.28F);
-        int target = Math.max(HudLayout.RAIL_Y, f.topBottom > 0 ? f.topBottom + 2 : HudLayout.RAIL_Y);
-        int y = Math.round(target + (bandY - target) * (1 - Ui.remain(Math.max(0, it), 0.6)));
+        int target = barTop(f);
+        float slide = death ? 1.0F : Ui.remain(Math.max(0, it), 0.6);
+        int y = Math.round(target + (bandY - target) * (1 - slide));
         int half = Math.round((rw - 36) / 2.0F);
         Ui.slab(g, rx, y, half, 12, Ui.HUNT);
         Ui.slab(g, rx + rw - half, y, half, 12, Ui.RUN);
@@ -234,6 +262,7 @@ public final class DuelHud {
             Ui.plate(g, Math.round(f.gw / 2.0F - w / 2.0F), y + 15, w, 11, Ui.alpha(Ui.INK, 0.8F), 2);
             Ui.textCentered(g, font, line, f.gw / 2, y + 17, Ui.LIME, false);
         }
+        f.box("duel", rx, y, rw, phase == 3 ? WON_H : BAR_H);
         f.topBottom = Math.max(f.topBottom, y + 16);
     }
 }

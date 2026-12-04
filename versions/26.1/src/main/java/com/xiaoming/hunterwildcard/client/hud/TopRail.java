@@ -619,6 +619,11 @@ final class TopRail {
 
     // ---------------------------------------------------------------- drop alert
 
+    /** True while a drop alert holds the top of the centre column. */
+    static boolean alertShown(long now) {
+        return alert != null && now - alertAt >= 0 && now - alertAt <= ALERT_MS;
+    }
+
     static void renderDropAlert(HudFrame f) {
         long at = f.now - alertAt;
         if (alert == null || at < 0 || at > ALERT_MS) {

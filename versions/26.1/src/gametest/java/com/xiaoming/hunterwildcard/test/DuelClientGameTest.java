@@ -3,13 +3,16 @@ package com.xiaoming.hunterwildcard.test;
 import com.xiaoming.hunterwildcard.client.ClientGameStatus;
 import com.xiaoming.hunterwildcard.client.console.ClientPoints;
 import com.xiaoming.hunterwildcard.client.console.Ui;
+import com.xiaoming.hunterwildcard.client.hud.GameHud;
 import com.xiaoming.hunterwildcard.client.hud.KillFlash;
+import com.xiaoming.hunterwildcard.client.hud.MomentBanner;
 import com.xiaoming.hunterwildcard.client.music.MusicDirector;
 import com.xiaoming.hunterwildcard.client.music.RoundMusic;
 import com.xiaoming.hunterwildcard.config.ModConfig;
 import com.xiaoming.hunterwildcard.duel.Arena;
 import com.xiaoming.hunterwildcard.game.GameManager;
 import com.xiaoming.hunterwildcard.game.GameState;
+import com.xiaoming.hunterwildcard.game.RoundMoments;
 import com.xiaoming.hunterwildcard.team.PlayerRole;
 import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
 import java.util.UUID;
@@ -105,6 +108,18 @@ public final class DuelClientGameTest implements FabricClientGameTest {
             c.waitTicks(90);
             c.takeScreenshot("duel-fight");
             c.runOnClient(client -> check(RoundMusic.wanted() == MusicDirector.Scene.DUEL, "A fighter hears the duel's music in the fight"));
+            // A turning point during the fight shows below the duel's bar at the top.
+            c.runOnClient(client -> MomentBanner.push(RoundMoments.NETHER, ""));
+            for (int i = 0; i < 40 && !c.computeOnClient(client -> RoundMoments.NETHER.equals(MomentBanner.showing())); i++) {
+                c.waitTick();
+            }
+            c.runOnClient(client -> {
+                int[] bar = GameHud.layoutBoxes().get("duel");
+                int[] moment = GameHud.layoutBoxes().get("moment");
+                check(bar != null && moment != null && moment[1] >= bar[1] + bar[3], "A turning point shows below the duel's bar: "
+                        + (bar == null ? "none" : java.util.Arrays.toString(bar)) + " " + (moment == null ? "none" : java.util.Arrays.toString(moment)));
+                MomentBanner.seek(100_000);
+            });
             // The diamonds above also complete an advancement (one point), so compare against the points before the loss.
             var pointsBefore = new java.util.concurrent.atomic.AtomicInteger();
             AtomicLong beforeLoss = new AtomicLong();

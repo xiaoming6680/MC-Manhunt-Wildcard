@@ -122,6 +122,7 @@ public final class GameHud {
         g.pose().pushMatrix();
         g.pose().scale(scale, scale);
         TopRail.render(f);
+        DuelHud.reserve(f);
         DeathWaitOverlay.reserve(f);
         WildcardDrawOverlay.renderCard(f);
         // The card meters hang under the card; the status card goes below both.

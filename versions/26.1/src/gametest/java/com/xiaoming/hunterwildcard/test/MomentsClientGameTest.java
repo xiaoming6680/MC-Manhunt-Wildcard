@@ -3,6 +3,9 @@ package com.xiaoming.hunterwildcard.test;
 import com.xiaoming.hunterwildcard.HunterWildcardMod;
 import com.xiaoming.hunterwildcard.client.console.Sfx;
 import com.xiaoming.hunterwildcard.client.console.Ui;
+import com.xiaoming.hunterwildcard.client.hud.DeathWaitOverlay;
+import com.xiaoming.hunterwildcard.client.hud.DuelHud;
+import com.xiaoming.hunterwildcard.client.hud.GameHud;
 import com.xiaoming.hunterwildcard.client.hud.MomentBanner;
 import com.xiaoming.hunterwildcard.client.hud.ScreenFx;
 import com.xiaoming.hunterwildcard.client.hud.WildcardDrawOverlay;
@@ -45,6 +48,10 @@ import net.minecraft.world.phys.Vec3;
  * warning, the first runner in the Nether, the end portal (the opener's side learns where it is), the End, a runner
  * out and the last runner left. Each band is screenshotted once its title has landed; the heavy ones punch the world
  * without a white flash, the light ones leave it alone.</li>
+ * <li>A band that takes the same part of the screen takes it from a moment on screen (here the respawn band): a moment
+ * that had just come in folds away and shows again once the screen is free, one mostly seen folds away for good.</li>
+ * <li>A duel's countdown elsewhere while the player waits to respawn stays out of the death band, and shows after the
+ * revive.</li>
  * <li>The round's music asks for the quieter lobby loop after the late game and for the finale once a runner is in the
  * End, and for nothing once the round is over.</li>
  * </ul>
@@ -97,6 +104,7 @@ public final class MomentsClientGameTest implements FabricClientGameTest {
             reveal(c, world);
             waitsForReveal(c);
             moments(c, world);
+            yields(c);
             world.getServer().runOnServer(server -> {
                 GameManager.getInstance().stop(server.createCommandSourceStack());
                 // As /hw stop does: a waiting server sends no status on its own.
@@ -235,6 +243,54 @@ public final class MomentsClientGameTest implements FabricClientGameTest {
      * Waits for the band of {@code kind}, screenshots it once its title and line are in, checks its punch of the world,
      * and closes it.
      */
+    /** The respawn band comes in over a moment on screen (the client side of a death, as the debug page plays it). */
+    private static void yields(ClientGameTestContext c) {
+        c.runOnClient(client -> MomentBanner.push(RoundMoments.NETHER, ""));
+        waitFor(c, "the nether band", client -> RoundMoments.NETHER.equals(MomentBanner.showing()), 20);
+        c.runOnClient(client -> {
+            MomentBanner.seek(300);
+            DeathWaitOverlay.update(true, 20, "", "");
+        });
+        c.waitTicks(3);
+        c.runOnClient(client -> check(MomentBanner.showing().isEmpty() && MomentBanner.waiting() == 1,
+                "A moment that had just come in gives way to the respawn band and waits: showing '" + MomentBanner.showing()
+                        + "', waiting " + MomentBanner.waiting()));
+        c.waitTicks(10);
+        c.takeScreenshot("moments-yield-respawn");
+        c.runOnClient(client -> DeathWaitOverlay.update(false, 0, "", ""));
+        waitFor(c, "the moment to show again after the revive", client -> RoundMoments.NETHER.equals(MomentBanner.showing()), 60);
+        c.runOnClient(client -> MomentBanner.seek(100_000));
+        waitFor(c, "the band to be gone", client -> MomentBanner.showing().isEmpty(), 10);
+
+        c.runOnClient(client -> MomentBanner.push(RoundMoments.END_PORTAL, ""));
+        waitFor(c, "the end portal band", client -> RoundMoments.END_PORTAL.equals(MomentBanner.showing()), 20);
+        c.runOnClient(client -> {
+            MomentBanner.seek(2000);
+            DeathWaitOverlay.update(true, 20, "", "");
+        });
+        c.waitTicks(3);
+        c.runOnClient(client -> check(MomentBanner.showing().isEmpty() && MomentBanner.waiting() == 0,
+                "A moment mostly seen gives way to the respawn band for good: showing '" + MomentBanner.showing()
+                        + "', waiting " + MomentBanner.waiting()));
+        c.runOnClient(client -> DeathWaitOverlay.update(false, 0, "", ""));
+        c.waitTicks(30);
+        c.runOnClient(client -> check(MomentBanner.showing().isEmpty() && MomentBanner.waiting() == 0,
+                "Nothing comes back after the revive: showing '" + MomentBanner.showing() + "'"));
+
+        c.runOnClient(client -> {
+            DeathWaitOverlay.update(true, 20, "", "");
+            DuelHud.receive(new HunterWildcardPackets.DuelPayload(1, "Hunter", "Runner", 100, 1200, "",
+                    UUID.randomUUID(), UUID.randomUUID()));
+        });
+        c.waitTicks(10);
+        c.runOnClient(client -> check(!GameHud.layoutBoxes().containsKey("duel_band"),
+                "A duel's countdown stays out of the death band: " + GameHud.layoutBoxes().keySet()));
+        c.takeScreenshot("moments-duel-respawn");
+        c.runOnClient(client -> DeathWaitOverlay.update(false, 0, "", ""));
+        waitFor(c, "the duel's countdown after the revive", client -> GameHud.layoutBoxes().containsKey("duel_band"), 40);
+        c.runOnClient(client -> DuelHud.reset());
+    }
+
     private static void band(ClientGameTestContext c, String kind, boolean heavy) {
         waitFor(c, "the " + kind + " band", client -> kind.equals(MomentBanner.showing()), 200);
         c.runOnClient(client -> MomentBanner.seek(900));
