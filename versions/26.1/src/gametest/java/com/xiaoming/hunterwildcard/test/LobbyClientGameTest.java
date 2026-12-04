@@ -1,6 +1,7 @@
 package com.xiaoming.hunterwildcard.test;
 
 import com.xiaoming.hunterwildcard.HunterWildcardMod;
+import com.xiaoming.hunterwildcard.client.console.Ui;
 import com.xiaoming.hunterwildcard.client.lobby.LobbyClient;
 import com.xiaoming.hunterwildcard.client.lobby.LobbyEntrance;
 import com.xiaoming.hunterwildcard.client.lobby.LobbyScreen;
@@ -187,6 +188,11 @@ public final class LobbyClientGameTest implements FabricClientGameTest {
                 && count(LobbyClient.state(), "hunter") == 2 && count(LobbyClient.state(), "none") == 1, 40);
         c.waitTicks(SETTLE);
         c.takeScreenshot("lobby-sides");
+        String host = c.computeOnClient(client -> client.player.getGameProfile().name());
+        check(c.computeOnClient(client -> Ui.skinFace(host) && Ui.skinFace(NAMES[0])),
+                "The members' faces are their skins: they are on the player list");
+        check(c.computeOnClient(client -> !Ui.skinFace("Nobody_Here") && !Ui.skinFace("")),
+                "A name no player has keeps the face made from the name");
 
         // The host picks a member from a side's column: a click on the row picks that member, a second click lets go.
         UUID runner = bots.getFirst().getUUID();
