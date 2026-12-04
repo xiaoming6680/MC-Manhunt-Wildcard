@@ -7,6 +7,27 @@
       }
     ]
   },
+  "fx.blink_in": {
+    "sounds": [
+      {
+        "name": "hunterwildcard:fx/blink_in"
+      }
+    ]
+  },
+  "fx.blink_out": {
+    "sounds": [
+      {
+        "name": "hunterwildcard:fx/blink_out"
+      }
+    ]
+  },
+  "fx.bomb_beep": {
+    "sounds": [
+      {
+        "name": "hunterwildcard:fx/bomb_beep"
+      }
+    ]
+  },
   "ui.alert": {
     "sounds": [
       {

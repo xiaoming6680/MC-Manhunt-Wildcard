@@ -1,5 +1,7 @@
 package com.xiaoming.hunterwildcard.wildcard.rules;
 
+import com.xiaoming.hunterwildcard.fx.WorldFx;
+import com.xiaoming.hunterwildcard.network.FxBurstPayload;
 import com.xiaoming.hunterwildcard.util.PlayerSounds;
 import com.xiaoming.hunterwildcard.wildcard.SafeSpots;
 import net.minecraft.core.BlockPos;
@@ -15,11 +17,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -121,8 +121,7 @@ public class SpaceShiftRule implements WildcardRule {
                 player.setDeltaMovement(Vec3.ZERO);
                 player.teleportTo(world, landing.getX() + 0.5, landing.getY(), landing.getZ() + 0.5, Set.of(), player.getYRot(), player.getXRot(), false);
                 player.fallDistance = 0.0F;
-                world.playSound(null, origin.x, origin.y, origin.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.0F, 0.7F);
-                world.sendParticles(ParticleTypes.PORTAL, origin.x, origin.y + 1.0, origin.z, 50, 0.4, 0.8, 0.4, 0.6);
+                WorldFx.blink(player, world, origin, world, Vec3.atBottomCenterOf(landing), FxBurstPayload.SHIFT);
             }
         }
 

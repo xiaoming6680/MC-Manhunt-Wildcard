@@ -1,6 +1,7 @@
 package com.xiaoming.hunterwildcard.wildcard.rules;
 
 import com.xiaoming.hunterwildcard.config.ModConfig;
+import com.xiaoming.hunterwildcard.fx.FxMarks;
 import com.xiaoming.hunterwildcard.game.GameContext;
 import com.xiaoming.hunterwildcard.game.GameManager;
 import com.xiaoming.hunterwildcard.game.RunnerVictoryType;
@@ -9,6 +10,7 @@ import com.xiaoming.hunterwildcard.util.HunterWildcardText;
 import com.xiaoming.hunterwildcard.util.PlayerSounds;
 import com.xiaoming.hunterwildcard.wildcard.Landings;
 import com.xiaoming.hunterwildcard.wildcard.RunProgress;
+import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
 import com.xiaoming.hunterwildcard.wildcard.WildcardRule;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -189,6 +191,7 @@ public class DeadlineRule implements WildcardRule {
         for (ServerPlayer runner : failed) {
             if (glow > 0) {
                 runner.addEffect(new MobEffectInstance(MobEffects.GLOWING, glow, 0, false, false, true));
+                FxMarks.tag(runner, HunterWildcardText.wildcardNameKey(WildcardIds.DEADLINE), glow);
             }
             runner.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.deadline.failed").withStyle(ChatFormatting.RED), false);
         }

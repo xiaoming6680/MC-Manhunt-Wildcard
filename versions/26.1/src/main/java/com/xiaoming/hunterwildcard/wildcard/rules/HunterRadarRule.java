@@ -1,10 +1,12 @@
 package com.xiaoming.hunterwildcard.wildcard.rules;
 
+import com.xiaoming.hunterwildcard.fx.FxMarks;
 import com.xiaoming.hunterwildcard.util.PlayerSounds;
 import com.xiaoming.hunterwildcard.wildcard.RuleEffects;
 import com.xiaoming.hunterwildcard.game.GameContext;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
 import com.xiaoming.hunterwildcard.util.PlayerUtil;
+import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
 import com.xiaoming.hunterwildcard.wildcard.WildcardRule;
 import net.minecraft.ChatFormatting;
 import net.minecraft.server.level.ServerPlayer;
@@ -71,6 +73,7 @@ public class HunterRadarRule implements WildcardRule {
     private static void applyGlow(GameContext context) {
         for (ServerPlayer runner : context.getActiveRunners()) {
             RuleEffects.refresh(runner, MobEffects.GLOWING, 0, GLOW_TICKS, false);
+            FxMarks.tag(runner, HunterWildcardText.wildcardNameKey(WildcardIds.HUNTER_RADAR), GLOW_TICKS);
         }
     }
 }

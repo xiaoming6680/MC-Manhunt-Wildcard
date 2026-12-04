@@ -1,6 +1,9 @@
 package com.xiaoming.hunterwildcard.wildcard.rules;
 
+import com.xiaoming.hunterwildcard.fx.FxMarks;
+import com.xiaoming.hunterwildcard.fx.WorldFx;
 import com.xiaoming.hunterwildcard.game.GameContext;
+import com.xiaoming.hunterwildcard.network.FxMarksPayload;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
 import com.xiaoming.hunterwildcard.wildcard.WildcardRule;
 import java.util.ArrayList;
@@ -78,6 +81,7 @@ public class DropBombRule implements WildcardRule {
         }
         armed.add(new ArmedItem(world.dimension(), item.getUUID(), player.getUUID(), ticks + FUSE_TICKS));
         ARMED_ITEMS.add(item.getUUID());
+        FxMarks.bomb(item, FUSE_TICKS, FUSE_TICKS);
         world.playSound(null, item.getX(), item.getY(), item.getZ(), SoundEvents.TNT_PRIMED, SoundSource.PLAYERS, 0.7F, 1.4F);
 
         Integer last = lastWarningTick.get(player.getUUID());
@@ -106,14 +110,16 @@ public class DropBombRule implements WildcardRule {
             }
 
             if (ticks < entry.explodeTick()) {
+                // Clients with the mod draw a fuse ring on the item instead (FxMarks).
                 if (ticks % 4 == 0) {
-                    world.sendParticles(ParticleTypes.SMOKE, item.getX(), item.getY() + 0.3, item.getZ(), 2, 0.05, 0.1, 0.05, 0.01);
+                    WorldFx.vanillaParticles(world, FxMarksPayload.TYPE, ParticleTypes.SMOKE, item.position().add(0.0, 0.3, 0.0), 2, 0.05, 0.1, 0.01);
                 }
                 continue;
             }
 
             iterator.remove();
             ARMED_ITEMS.remove(entry.itemId());
+            FxMarks.remove(item, FxMarksPayload.BOMB);
             Entity thrower = world.getEntity(entry.throwerId());
             world.explode(
                     item,

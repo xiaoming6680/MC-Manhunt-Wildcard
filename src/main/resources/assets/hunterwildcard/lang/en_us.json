@@ -7,6 +7,7 @@
   "hunterwildcard.hud.supply_drop.highlights": "High-value items",
   "hunterwildcard.hud.supply_drop.no_highlights": "No high-value items",
   "hunterwildcard.hud.supply_drop.more": "%s more drops",
+  "hunterwildcard.hud.glow.killer": "Killer",
   "block.hunterwildcard.rift_gate": "Rift Gate",
   "hunterwildcard.msg.wildcard.portal.unsafe": "The portal exit is unsafe. Teleport cancelled.",
   "key.hunterwildcard.previous_teammate": "Previous spectator target",

@@ -7,6 +7,7 @@
   "hunterwildcard.hud.supply_drop.highlights": "高价值物资",
   "hunterwildcard.hud.supply_drop.no_highlights": "无高价值物资",
   "hunterwildcard.hud.supply_drop.more": "另有 %s 处空投",
+  "hunterwildcard.hud.glow.killer": "击杀者",
   "block.hunterwildcard.rift_gate": "裂隙门",
   "hunterwildcard.msg.wildcard.portal.unsafe": "传送门出口已不安全，本次传送已取消。",
   "key.hunterwildcard.previous_teammate": "切换上一位观战目标",

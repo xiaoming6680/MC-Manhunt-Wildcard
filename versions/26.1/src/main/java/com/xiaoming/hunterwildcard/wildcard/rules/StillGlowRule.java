@@ -1,8 +1,10 @@
 package com.xiaoming.hunterwildcard.wildcard.rules;
 
+import com.xiaoming.hunterwildcard.fx.FxMarks;
 import com.xiaoming.hunterwildcard.game.GameContext;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
 import com.xiaoming.hunterwildcard.wildcard.RuleEffects;
+import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
 import com.xiaoming.hunterwildcard.wildcard.WildcardRule;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -59,6 +61,7 @@ public class StillGlowRule implements WildcardRule {
 
             if (still >= STILL_THRESHOLD_TICKS) {
                 RuleEffects.refresh(player, MobEffects.GLOWING, 0, GLOW_TICKS, false);
+                FxMarks.tag(player, HunterWildcardText.wildcardNameKey(WildcardIds.STILL_GLOW), GLOW_TICKS);
                 if (glowing.add(id)) {
                     player.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.still_glow.glowing"), true);
                 }

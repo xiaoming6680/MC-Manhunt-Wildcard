@@ -3,6 +3,7 @@ package com.xiaoming.hunterwildcard.respawn;
 import com.xiaoming.hunterwildcard.backrooms.BackroomsDimension;
 import com.xiaoming.hunterwildcard.compass.CompassTracker;
 import com.xiaoming.hunterwildcard.config.ModConfig;
+import com.xiaoming.hunterwildcard.fx.FxMarks;
 import com.xiaoming.hunterwildcard.game.GameContext;
 import com.xiaoming.hunterwildcard.game.HunterVictoryType;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
@@ -312,6 +313,7 @@ public class RespawnManager {
             return;
         }
         killer.addEffect(new MobEffectInstance(MobEffects.GLOWING, KILLER_HIGHLIGHT_TICKS, 0, false, false, false));
+        FxMarks.tag(killer, HunterWildcardText.key("hud.glow.killer"), KILLER_HIGHLIGHT_TICKS);
         player.sendSystemMessage(HunterWildcardText.translatable("msg.respawn.killer_highlighted", PlayerUtil.displayNameText(killer), KILLER_HIGHLIGHT_TICKS / 20).withStyle(ChatFormatting.RED), false);
     }
 

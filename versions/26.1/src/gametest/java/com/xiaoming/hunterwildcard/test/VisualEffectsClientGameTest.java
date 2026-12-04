@@ -24,7 +24,7 @@ import net.minecraft.world.phys.AABB;
 
 /**
  * Screenshots and checks for the new visuals: the rift gate of the Portals wildcard, the glowing supply chest with
- * its HUD card, and the World Tilt camera at the pitch limit.
+ * its HUD card, the World Tilt camera at the pitch limit, and the mod's own world effects ({@link WorldFxShots}).
  * Card cues must reach only their player ({@link CueSoundAssertions}).
  */
 public final class VisualEffectsClientGameTest implements FabricClientGameTest {
@@ -48,6 +48,7 @@ public final class VisualEffectsClientGameTest implements FabricClientGameTest {
             c.waitTicks(10);
 
             world.getServer().runOnServer(CueSoundAssertions::run);
+            WorldFxShots.run(c, world);
             riftGate(c, world);
             supplyDrop(c, world);
             tiltPitchLimit(c, world);

@@ -1,13 +1,12 @@
 package com.xiaoming.hunterwildcard.wildcard;
 
+import com.xiaoming.hunterwildcard.fx.WorldFx;
+import com.xiaoming.hunterwildcard.network.FxBurstPayload;
 import java.util.Random;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
@@ -102,11 +101,6 @@ public final class Landings {
         player.teleportTo(world, feet.getX() + 0.5, feet.getY(), feet.getZ() + 0.5, Set.of(), player.getYRot(),
                 player.getXRot(), false);
         player.fallDistance = 0.0F;
-        from.playSound(null, origin.x, origin.y, origin.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.0F, 0.7F);
-        from.sendParticles(ParticleTypes.PORTAL, origin.x, origin.y + 1.0, origin.z, 50, 0.4, 0.8, 0.4, 0.6);
-        world.playSound(null, feet.getX() + 0.5, feet.getY(), feet.getZ() + 0.5, SoundEvents.ENDERMAN_TELEPORT,
-                SoundSource.PLAYERS, 1.0F, 1.0F);
-        world.sendParticles(ParticleTypes.PORTAL, feet.getX() + 0.5, feet.getY() + 1.0, feet.getZ() + 0.5, 50,
-                0.4, 0.8, 0.4, 0.6);
+        WorldFx.blink(player, from, origin, world, Vec3.atBottomCenterOf(feet), FxBurstPayload.DROP);
     }
 }

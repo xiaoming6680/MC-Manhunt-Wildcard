@@ -1,6 +1,9 @@
 package com.xiaoming.hunterwildcard.wildcard.rules;
 
+import com.xiaoming.hunterwildcard.fx.FxMarks;
+import com.xiaoming.hunterwildcard.fx.WorldFx;
 import com.xiaoming.hunterwildcard.game.GameContext;
+import com.xiaoming.hunterwildcard.network.FxMarksPayload;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
 import com.xiaoming.hunterwildcard.util.PlayerSounds;
@@ -11,7 +14,7 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -34,6 +37,9 @@ public class BloodRageRule implements WildcardRule {
     /** Refreshed every check, so the glow ends within half a second of healing above the threshold. */
     private static final int GLOW_TICKS = 10;
     private static final int SYNC_INTERVAL_TICKS = 20;
+
+    /** Blood red motes for clients without the mod. */
+    private static final DustParticleOptions RAGE_DUST = new DustParticleOptions(0xE0242A, 1.2F);
 
     private final Set<UUID> raging = new HashSet<>();
 
@@ -60,9 +66,12 @@ public class BloodRageRule implements WildcardRule {
             }
             if (low) {
                 RuleEffects.refresh(player, MobEffects.GLOWING, 0, GLOW_TICKS, false);
+                FxMarks.tag(player, HunterWildcardText.wildcardNameKey(WildcardIds.BLOOD_RAGE), GLOW_TICKS);
+                // Clients with the mod draw a red pulse around the player instead (FxMarks).
+                FxMarks.rage(player, GLOW_TICKS);
             }
             if (low && player.level() instanceof ServerLevel world) {
-                world.sendParticles(ParticleTypes.ANGRY_VILLAGER, player.getX(), player.getY() + 1.2, player.getZ(), 2, 0.3, 0.4, 0.3, 0.0);
+                WorldFx.vanillaParticles(world, FxMarksPayload.TYPE, RAGE_DUST, player.position().add(0.0, 1.0, 0.0), 3, 0.3, 0.5, 0.0);
             }
         }
         // Once a second for everyone still lethal, so the band also folds while they are dead or watching.

@@ -1,5 +1,6 @@
 package com.xiaoming.hunterwildcard.wildcard.rules;
 
+import com.xiaoming.hunterwildcard.fx.FxMarks;
 import com.xiaoming.hunterwildcard.game.GameContext;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
@@ -93,6 +94,7 @@ public class StayAwayRule implements WildcardRule {
             ensureOneSword(context.getServer(), runner);
             if (isSharp(runner) && isStayAwaySword(runner.getMainHandItem())) {
                 RuleEffects.refresh(runner, MobEffects.GLOWING, 0, GLOW_TICKS, false);
+                FxMarks.tag(runner, HunterWildcardText.wildcardNameKey(WildcardIds.STAY_AWAY), GLOW_TICKS);
             }
         }
         for (ServerPlayer player : context.getParticipants()) {

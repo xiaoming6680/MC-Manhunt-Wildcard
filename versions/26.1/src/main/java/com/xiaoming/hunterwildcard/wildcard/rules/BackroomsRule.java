@@ -3,6 +3,7 @@ package com.xiaoming.hunterwildcard.wildcard.rules;
 import com.xiaoming.hunterwildcard.backrooms.BackroomsDimension;
 import com.xiaoming.hunterwildcard.backrooms.BackroomsSession;
 import com.xiaoming.hunterwildcard.config.ModConfig;
+import com.xiaoming.hunterwildcard.fx.FxMarks;
 import com.xiaoming.hunterwildcard.game.GameContext;
 import com.xiaoming.hunterwildcard.game.GameManager;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
@@ -63,6 +64,7 @@ public class BackroomsRule implements WildcardRule {
             for (ServerPlayer participant : context.getParticipants()) {
                 if (BackroomsDimension.isInBackrooms(participant)) {
                     participant.addEffect(new MobEffectInstance(MobEffects.GLOWING, GLOW_TICKS, 0, false, false, false));
+                    FxMarks.tag(participant, HunterWildcardText.wildcardNameKey(WildcardIds.BACKROOMS), GLOW_TICKS);
                     if (!meter(participant)) {
                         participant.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.backrooms.glow", GLOW_TICKS / 20).withStyle(ChatFormatting.YELLOW), true);
                     }
