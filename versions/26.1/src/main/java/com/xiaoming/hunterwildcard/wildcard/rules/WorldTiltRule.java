@@ -4,6 +4,7 @@ import com.xiaoming.hunterwildcard.config.ModConfig;
 import com.xiaoming.hunterwildcard.game.GameContext;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
+import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
 import com.xiaoming.hunterwildcard.wildcard.WildcardRule;
 import java.util.Random;
 import net.minecraft.ChatFormatting;
@@ -13,6 +14,9 @@ import net.minecraft.sounds.SoundEvents;
 /**
  * After a thirty-second warning, players in the field switch to one exact cardinal gravity frame.
  * Camera, collision, movement and landing share that frame on the client and server.
+ *
+ * <p>The warning counts down under the wildcard card (a countdown meter), refreshed every second; a client without it
+ * counts down in the action bar. The last five seconds also beep.</p>
  *
  * <p>Only players in the field are tilted: death-wait and out spectators fly freely and are turned
  * upright by {@link WorldTiltPhysics#tick}. A player who comes back during the card is tilted again.</p>
@@ -42,6 +46,15 @@ public class WorldTiltRule implements WildcardRule {
         double angle = context.getRandom().nextInt(4) * Math.PI / 2.0;
         dirX = Math.round(Math.cos(angle));
         dirZ = Math.round(Math.sin(angle));
+        for (ServerPlayer player : context.getParticipants()) {
+            countdown(player, TILT_DELAY_TICKS);
+        }
+    }
+
+    /** The time left to the tilt under the card; false when the player's client cannot show it. */
+    private static boolean countdown(ServerPlayer player, int remainingTicks) {
+        return HunterWildcardPackets.sendCardMeter(player, WildcardIds.WORLD_TILT, HunterWildcardPackets.COUNTDOWN_NEXT, 1,
+                remainingTicks, TILT_DELAY_TICKS, true);
     }
 
     @Override
@@ -67,8 +80,10 @@ public class WorldTiltRule implements WildcardRule {
             if (remaining % 20 == 0) {
                 int seconds = remaining / 20;
                 for (ServerPlayer player : context.getParticipants()) {
-                    player.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.world_tilt.countdown", seconds)
-                            .withStyle(seconds <= 5 ? ChatFormatting.RED : ChatFormatting.YELLOW), true);
+                    if (!countdown(player, remaining)) {
+                        player.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.world_tilt.countdown", seconds)
+                                .withStyle(seconds <= 5 ? ChatFormatting.RED : ChatFormatting.YELLOW), true);
+                    }
                     if (seconds <= 5) {
                         player.playSound(SoundEvents.NOTE_BLOCK_BASS.value(), 1.0F, 0.6F);
                     }
@@ -78,6 +93,7 @@ public class WorldTiltRule implements WildcardRule {
         }
 
         tilted = true;
+        HunterWildcardPackets.clearCardMeter(context.getServer(), WildcardIds.WORLD_TILT);
         for (ServerPlayer player : context.getActiveParticipants()) {
             WorldTiltPhysics.set(player, true, TRANSITION_TICKS, dirX, dirZ);
         }
@@ -101,5 +117,6 @@ public class WorldTiltRule implements WildcardRule {
     public void onStop(GameContext context) {
         WorldTiltPhysics.stop(TRANSITION_TICKS);
         tilted = false;
+        HunterWildcardPackets.clearCardMeter(context.getServer(), WildcardIds.WORLD_TILT);
     }
 }

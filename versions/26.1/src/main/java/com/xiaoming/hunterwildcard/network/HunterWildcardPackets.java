@@ -447,6 +447,15 @@ public class HunterWildcardPackets {
     public static final int FREEZE_COOLING = 2;
 
     /**
+     * Phases of a countdown meter in its {@code value}, the timer being the time left: the card's next event (World
+     * Tilt, Space Shift, the next Backrooms reveal, the player's own airdrop), one of its effects running out (the
+     * Backrooms reveal) or something coming at this player (a hunter's airdrop nearby).
+     */
+    public static final int COUNTDOWN_NEXT = 0;
+    public static final int COUNTDOWN_ACTIVE = 1;
+    public static final int COUNTDOWN_INCOMING = 2;
+
+    /**
      * A wildcard's meter under the wildcard card, keyed by the wildcard id: a count out of a maximum and a timer
      * of {@code timerTicks} left out of {@code timerTotalTicks}. Returns false when the player's client cannot show it,
      * so the rule can say the same in the action bar instead.

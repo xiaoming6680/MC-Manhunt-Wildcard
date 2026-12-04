@@ -165,24 +165,24 @@ The Duel! wildcard picks a random hunter and a random runner and takes them to a
 | Combat | Underdog | Neutral | On each side, the player with the most deaths gets double max health plus Resistance II, Strength II and Speed II until the card ends |
 | Mobility | Flash | Runner | Everyone gets Speed X |
 | Mobility | Shadow Step | Runner | Dodges a hit and blinks to a safe spot 6–16 blocks away; 3 dodges each, one back every 20 seconds. Dodges left and the time to the next one show under the wildcard card |
-| Mobility | Space Shift | Neutral | At intervals, everyone in a dimension swaps to another player's position, always onto safe ground |
+| Mobility | Space Shift | Neutral | At intervals, everyone in a dimension swaps to another player's position, always onto safe ground. The time to the next swap shows under the wildcard card |
 | Mobility | Portals | Hunter | Hunters and runners are paired first; a single-use rift gate near each leads to the other |
 | Mobility | Pearl Frenzy | Runner | A temporary Ender Pearl every 20 seconds, up to 8, with possible side effects; unused grants are taken back at the end, your own pearls stay |
 | Mobility | Wind Charge Brawl | Neutral | Wind Charges at intervals, with stronger blasts |
 | Mobility | Hunger Chase | Runner | Eating any food grants Speed X for 15 seconds |
 | Mobility | Rubber Band | Neutral | The farther hunters are from the nearest runner, the faster they run: Speed III, VI and X from 100, 300 and 800 blocks; runners get Speed V when a hunter comes within 32 blocks |
-| Mobility | Airdrop | Hunter | While the nearest runner is more than 200 blocks away, hunters get an Airdrop Beacon every 45 seconds; 3 seconds after use it lands them 40–70 blocks from that runner. The landing spot shows on the compass rail in advance, and the runner is warned |
+| Mobility | Airdrop | Hunter | While the nearest runner is more than 200 blocks away, hunters get an Airdrop Beacon every 45 seconds; 3 seconds after use it lands them 40–70 blocks from that runner. The landing spot shows on the compass rail in advance, and the runner is warned. The hunter and the warned runners see the time to landing under the wildcard card |
 | Vision | Still Glow | Hunter | Standing still for over 1 second makes you glow until 5 seconds after you move; every second a runner stands still gives all hunters 2 more seconds of Speed V, up to 30 seconds |
 | Vision | Sneak Freeze | Runner | Sneaking makes you invisible and invulnerable but unable to move; up to 5 seconds, then a 15-second cooldown. The freeze and the cooldown show under the wildcard card |
 | Vision | Hunter Radar | Hunter | Runners glow; a runner a hunter comes within 64 blocks of is warned and gets Speed II. Hunter compasses update every second and, while the runner is in another dimension, point to where the runner left the hunter's dimension |
 | Vision | Who Are You? | Runner | Everyone shows the default skin, no name tag, and the name "Player" |
 | Vision | Tiny Players | Neutral | Everyone shrinks to about one block tall |
-| Vision | World Tilt | Neutral | After 30 seconds gravity turns sideways; view and controls turn with it (big event) |
+| Vision | World Tilt | Neutral | After 30 seconds gravity turns sideways; view and controls turn with it. The countdown shows under the wildcard card (big event) |
 | World & items | Supply Drop | Neutral | A chest lands between the sides, glows gold through walls, and the HUD lists its best items; the loot leans towards speedrun items (Blaze Rods, Ender Pearls, Obsidian, Flint and Steel) and gear. During the 20-second warning, every player in the drop's dimension gets a Parachute that moves them 30 blocks above the drop with Slow Falling |
 | World & items | Drop Bomb | Neutral | Items you throw explode after 2 seconds with the force of a creeper, hurting players and mobs but no blocks |
 | World & items | Chain Mining | Runner | Mining an ore breaks its whole connected vein (up to 64 blocks), iron, gold and copper dropping as ingots; other blocks also break the harvestable 3×3×3 ahead. Each block wears the tool |
 | World & items | Block Decay | Hunter | Newly placed blocks vanish after 5 seconds |
-| World & items | Backrooms! | Neutral | Everyone drops into a yellow maze; a false floor takes you back to the Overworld (big event) |
+| World & items | Backrooms! | Neutral | Everyone drops into a yellow maze; a false floor takes you back to the Overworld. Every 20 seconds both sides are revealed for 5 seconds, with a countdown under the wildcard card (big event) |
 | World & items | Signpost | Neutral | Everyone gets a Guiding Eye: runners travel to within 64 blocks of the next structure on their route (Nether Fortress, Bastion Remnant or Stronghold), hunters land 100–150 blocks from a runner's target structure |
 | World & items | Safety Net | Runner | Deaths not caused by an opponent (falls, lava, drowning and the like) do not count: the player returns to where they stood about 5 seconds earlier with 5 seconds of Resistance V. Kills by opponents count as usual |
 | World & items | Deadline | Neutral | Drawn only in Defeat the Ender Dragon rounds. Each runner gets a 180-second task fitting their progress: finishing it grants a life and 30 seconds of Speed V; failing it makes the runner glow for 60 seconds and drops the hunters nearby |

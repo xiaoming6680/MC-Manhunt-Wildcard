@@ -3,16 +3,20 @@ package com.xiaoming.hunterwildcard.wildcard.rules;
 import com.xiaoming.hunterwildcard.config.ModConfig;
 import com.xiaoming.hunterwildcard.game.GameContext;
 import com.xiaoming.hunterwildcard.network.CardHintsPayload;
+import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
 import com.xiaoming.hunterwildcard.wildcard.CardItems;
 import com.xiaoming.hunterwildcard.wildcard.Landings;
 import com.xiaoming.hunterwildcard.wildcard.Reach;
 import com.xiaoming.hunterwildcard.wildcard.SafeSpots;
+import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
 import com.xiaoming.hunterwildcard.wildcard.WildcardRule;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 import java.util.UUID;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -37,6 +41,10 @@ import net.minecraft.world.phys.Vec3;
  *
  * <p>The beacon is a card item ({@link CardItems}): it cannot be stored, and every copy is taken back when the card
  * ends. Hunters already within the landing ring cannot use it, since it would not bring them closer.</p>
+ *
+ * <p>The hunter sees the time to landing under the wildcard card, and so does every warned runner, for the soonest
+ * drop coming at them (a countdown meter), refreshed every second; a hunter whose client cannot show it is told the
+ * delay in the action bar.</p>
  */
 public class AirdropRule implements WildcardRule {
     public static final String CARD_ID = "airdrop";
@@ -53,14 +61,19 @@ public class AirdropRule implements WildcardRule {
         final ResourceKey<Level> dimension;
         BlockPos spot;
         final int landAt;
+        /** The delay it was launched with, for the countdown's length. */
+        final int delay;
+        /** The runners told of it, who see its countdown. */
+        final Set<UUID> warned = new HashSet<>();
         boolean landed;
 
-        Drop(UUID hunter, UUID runner, ResourceKey<Level> dimension, BlockPos spot, int landAt) {
+        Drop(UUID hunter, UUID runner, ResourceKey<Level> dimension, BlockPos spot, int landAt, int delay) {
             this.hunter = hunter;
             this.runner = runner;
             this.dimension = dimension;
             this.spot = spot;
             this.landAt = landAt;
+            this.delay = delay;
         }
     }
 
@@ -87,6 +100,9 @@ public class AirdropRule implements WildcardRule {
         land(context);
         if (ticks % 10 == 0) {
             sendHints(context);
+        }
+        if (ticks % 20 == 0) {
+            syncMeters(context);
         }
     }
 
@@ -119,8 +135,8 @@ public class AirdropRule implements WildcardRule {
         }
         stack.shrink(1);
         int delay = ModConfig.ticksOf(config.airdropDelaySeconds);
-        drops.add(new Drop(player.getUUID(), target.getUUID(), target.level().dimension(), spot, ticks + delay));
-        player.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.airdrop.pending", config.airdropDelaySeconds), true);
+        Drop drop = new Drop(player.getUUID(), target.getUUID(), target.level().dimension(), spot, ticks + delay, delay);
+        drops.add(drop);
         player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.FIREWORK_ROCKET_LAUNCH,
                 SoundSource.PLAYERS, 1.0F, 0.8F);
         for (ServerPlayer runner : context.getActiveRunners()) {
@@ -129,12 +145,48 @@ public class AirdropRule implements WildcardRule {
                 runner.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.airdrop.warning", player.getName())
                         .withStyle(ChatFormatting.RED), false);
                 runner.playSound(SoundEvents.NOTE_BLOCK_BELL.value(), 1.0F, 0.6F);
+                drop.warned.add(runner.getUUID());
             }
         }
         sendHints(context);
         if (delay == 0) {
             land(context);
         }
+        if (!syncMeter(player)) {
+            player.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.airdrop.pending", config.airdropDelaySeconds), true);
+        }
+        for (UUID runner : drop.warned) {
+            ServerPlayer warned = context.getServer().getPlayerList().getPlayer(runner);
+            if (warned != null) {
+                syncMeter(warned);
+            }
+        }
+    }
+
+    private void syncMeters(GameContext context) {
+        for (ServerPlayer player : context.getParticipants()) {
+            syncMeter(player);
+        }
+    }
+
+    /**
+     * The time to the soonest drop still in the air for this player: their own, or one they were warned of. Folds the
+     * meter when there is none; false when the player's client cannot show it.
+     */
+    private boolean syncMeter(ServerPlayer player) {
+        UUID id = player.getUUID();
+        Drop soonest = null;
+        for (Drop drop : drops) {
+            if (!drop.landed && (drop.hunter.equals(id) || drop.warned.contains(id))
+                    && (soonest == null || drop.landAt < soonest.landAt)) {
+                soonest = drop;
+            }
+        }
+        if (soonest == null) {
+            return HunterWildcardPackets.sendCardMeter(player, WildcardIds.AIRDROP, HunterWildcardPackets.COUNTDOWN_NEXT, 1, 0, 1, false);
+        }
+        int phase = soonest.hunter.equals(id) ? HunterWildcardPackets.COUNTDOWN_NEXT : HunterWildcardPackets.COUNTDOWN_INCOMING;
+        return HunterWildcardPackets.sendCardMeter(player, WildcardIds.AIRDROP, phase, 1, soonest.landAt - ticks, soonest.delay, true);
     }
 
     @Override
@@ -146,7 +198,9 @@ public class AirdropRule implements WildcardRule {
 
     @Override
     public void onPlayerDeath(GameContext context, ServerPlayer player) {
-        drops.removeIf(drop -> drop.hunter.equals(player.getUUID()) && !drop.landed);
+        if (drops.removeIf(drop -> drop.hunter.equals(player.getUUID()) && !drop.landed)) {
+            syncMeters(context);
+        }
     }
 
     @Override
@@ -159,6 +213,7 @@ public class AirdropRule implements WildcardRule {
     @Override
     public void onStop(GameContext context) {
         drops.clear();
+        HunterWildcardPackets.clearCardMeter(context.getServer(), WildcardIds.AIRDROP);
         for (ServerPlayer player : context.getServer().getPlayerList().getPlayers()) {
             CardItems.removeAll(player, CARD_ID);
             CardHintsPayload.clear(player);
@@ -188,6 +243,7 @@ public class AirdropRule implements WildcardRule {
         MinecraftServer server = context.getServer();
         Random random = context.getRandom();
         ModConfig config = context.getConfig();
+        boolean landedNow = false;
         for (Iterator<Drop> it = drops.iterator(); it.hasNext(); ) {
             Drop drop = it.next();
             if (drop.landed) {
@@ -200,6 +256,7 @@ public class AirdropRule implements WildcardRule {
                 continue;
             }
             drop.landed = true;
+            landedNow = true;
             ServerPlayer hunter = server.getPlayerList().getPlayer(drop.hunter);
             ServerLevel world = server.getLevel(drop.dimension);
             if (hunter == null || world == null || !GameContext.isInField(hunter)) {
@@ -219,6 +276,9 @@ public class AirdropRule implements WildcardRule {
             }
             Landings.teleport(hunter, world, drop.spot);
             hunter.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.airdrop.landed"), true);
+        }
+        if (landedNow) {
+            syncMeters(context);
         }
     }
 

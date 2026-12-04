@@ -1,11 +1,13 @@
 package com.xiaoming.hunterwildcard.test;
 
 import com.xiaoming.hunterwildcard.client.hud.CardHints;
+import com.xiaoming.hunterwildcard.client.hud.CardMeters;
 import com.xiaoming.hunterwildcard.config.ModConfig;
 import com.xiaoming.hunterwildcard.game.GameContext;
 import com.xiaoming.hunterwildcard.game.GameManager;
 import com.xiaoming.hunterwildcard.game.GameState;
 import com.xiaoming.hunterwildcard.network.CardHintsPayload;
+import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.team.PlayerRole;
 import com.xiaoming.hunterwildcard.team.TeamManager;
 import com.xiaoming.hunterwildcard.wildcard.CardItems;
@@ -535,9 +537,12 @@ public final class NewWildcardsClientGameTest implements FabricClientGameTest {
             UseItemCallback.EVENT.invoker().interact(bot, bot.level(), InteractionHand.MAIN_HAND);
             check(bot.getMainHandItem().isEmpty(), "The beacon is used up");
         });
+        // The warned runner counts down to the landing under the card; the countdown folds once the hunter lands.
+        c.waitFor(client -> CardMeters.shown(WildcardIds.AIRDROP) == HunterWildcardPackets.COUNTDOWN_INCOMING, 20);
         c.waitFor(client -> CardHints.marks().stream().anyMatch(m -> m.kind() == CardHintsPayload.AIRDROP), 40);
         c.takeScreenshot("airdrop-landing-mark");
         TestWait.untilServer(c, world, server -> Reach.flat(dropper.get(), player(server)) <= 15, 80, "the hunter to land near the runner");
+        c.waitFor(client -> CardMeters.shown(WildcardIds.AIRDROP) == -1, 40);
         world.getServer().runOnServer(server -> {
             double gap = Reach.flat(dropper.get(), player(server));
             check(gap >= 7, "The hunter lands in the ring, not on the runner: " + gap);

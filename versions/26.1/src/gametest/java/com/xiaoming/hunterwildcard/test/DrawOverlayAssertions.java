@@ -38,7 +38,7 @@ final class DrawOverlayAssertions {
     /**
      * Window sizes and GUI scales from wide to portrait: the rail and chips, the wildcard card, the status card and the
      * kill feed never overlap. The chips are far wider than the rail, which the side panels used to ignore. The card
-     * is the one with the longest description, which it shows whole, with a count meter under it.
+     * is the one with the longest description, which it shows whole, with a count meter and a countdown under it.
      * Needs the lobby with a team member, so the status card is shown; leaves the window at 1920x1080.
      */
     static void layoutSweep(ClientGameTestContext context) {
@@ -60,6 +60,7 @@ final class DrawOverlayAssertions {
                 CombatFeed.kill("HunterLongName123", "RunnerLongName456", 4, 10, false);
                 CombatFeed.notice("Respawn", "Runner returned to the chase", "3 lives remaining", "respawn");
                 CardMeters.set(WildcardIds.SHADOW_STEP, 2, 3, 200, 400, true);
+                CardMeters.set(WildcardIds.WORLD_TILT, HunterWildcardPackets.COUNTDOWN_NEXT, 1, 360, 600, true);
             });
             waitMillis(context, 900);
             String name = "hud-layout-" + size[0] + "x" + size[1] + "-gui" + size[2];
@@ -173,7 +174,8 @@ final class DrawOverlayAssertions {
     /**
      * The wildcard meters under the card, all four at once (one wildcard runs at a time, so a round shows one; this
      * only sets them side by side, without the weapon heat above them): settled, then just after a blink and a strike
-     * were spent, then a freeze about to end and a spent sword.
+     * were spent, then a freeze about to end and a spent sword. Then the countdowns: World Tilt in its last seconds,
+     * a Backrooms reveal running out and a hunter's airdrop coming at the player.
      */
     private static void meterShots(ClientGameTestContext context, Runnable running) {
         String[] cards = {WildcardIds.BLOOD_RAGE, WildcardIds.STAY_AWAY, WildcardIds.SHADOW_STEP, WildcardIds.SNEAK_FREEZE};
@@ -217,6 +219,33 @@ final class DrawOverlayAssertions {
         context.runOnClient(client -> {
             for (String card : cards) {
                 check(CardMeters.shown(card) == -1, "Meter " + card + " folded");
+            }
+            com.xiaoming.hunterwildcard.client.hud.EffectPanels.setWeaponOverheat(2, 4, true);
+        });
+        String[] countdowns = {WildcardIds.WORLD_TILT, WildcardIds.BACKROOMS, WildcardIds.AIRDROP};
+        context.runOnClient(client -> {
+            com.xiaoming.hunterwildcard.client.hud.EffectPanels.setWeaponOverheat(0, 4, false);
+            CardMeters.set(WildcardIds.WORLD_TILT, HunterWildcardPackets.COUNTDOWN_NEXT, 1, 84, 600, true);
+            CardMeters.set(WildcardIds.BACKROOMS, HunterWildcardPackets.COUNTDOWN_ACTIVE, 1, 60, 100, true);
+            CardMeters.set(WildcardIds.AIRDROP, HunterWildcardPackets.COUNTDOWN_INCOMING, 1, 50, 60, true);
+            for (String card : countdowns) {
+                CardMeters.seek(card, 10_000L, 10_000L);
+            }
+        });
+        context.waitTicks(2);
+        context.takeScreenshot("hud-countdowns");
+        context.runOnClient(client -> {
+            check(CardMeters.shown(WildcardIds.BACKROOMS) == HunterWildcardPackets.COUNTDOWN_ACTIVE
+                    && CardMeters.shown(WildcardIds.AIRDROP) == HunterWildcardPackets.COUNTDOWN_INCOMING, "The countdowns show their phases");
+            check(GameHud.layoutBoxes().containsKey("meters"), "The countdowns are drawn in the meter stack");
+            for (String card : countdowns) {
+                CardMeters.set(card, 0, 1, 0, 1, false);
+            }
+        });
+        context.waitTicks(4);
+        context.runOnClient(client -> {
+            for (String card : countdowns) {
+                check(CardMeters.shown(card) == -1, "Countdown " + card + " folded");
             }
             com.xiaoming.hunterwildcard.client.hud.EffectPanels.setWeaponOverheat(2, 4, true);
         });

@@ -5,6 +5,7 @@ import net.minecraft.core.BlockPos;
 import com.xiaoming.hunterwildcard.game.GameContext;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
+import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
 import com.xiaoming.hunterwildcard.wildcard.WildcardRule;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -22,7 +23,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Every N seconds (configurable) all participants in the same dimension are dealt new positions at random
- * (possibly their own). The action bar counts down the whole interval; the last three seconds also beep.
+ * (possibly their own). The whole interval counts down under the wildcard card (a countdown meter), refreshed every
+ * second; a client without it counts down in the action bar. The last three seconds also beep.
  */
 public class SpaceShiftRule implements WildcardRule {
     private static final int COUNTDOWN_SECONDS = 3;
@@ -32,24 +34,47 @@ public class SpaceShiftRule implements WildcardRule {
     @Override
     public void onStart(GameContext context) {
         ticks = 0;
+        int interval = interval(context);
+        for (ServerPlayer player : context.getParticipants()) {
+            meter(player, interval, interval);
+        }
     }
 
     @Override
     public void onTick(GameContext context, int remainingTicks) {
         ticks++;
-        int interval = Math.max(COUNTDOWN_SECONDS * 20 + 20, context.getConfig().getSpaceShiftIntervalTicks());
+        int interval = interval(context);
         int untilShift = interval - (ticks % interval);
         if (untilShift % 20 == 0 && untilShift / 20 >= 1) {
-            countdown(context, untilShift / 20);
+            countdown(context, untilShift, interval);
         }
         if (ticks % interval == 0) {
             shift(context);
         }
     }
 
-    private void countdown(GameContext context, int seconds) {
+    @Override
+    public void onStop(GameContext context) {
+        HunterWildcardPackets.clearCardMeter(context.getServer(), WildcardIds.SPACE_SHIFT);
+    }
+
+    private static int interval(GameContext context) {
+        return Math.max(COUNTDOWN_SECONDS * 20 + 20, context.getConfig().getSpaceShiftIntervalTicks());
+    }
+
+    /** The time left to the next shift under the card; false when the player's client cannot show it. */
+    private static boolean meter(ServerPlayer player, int untilShift, int interval) {
+        return HunterWildcardPackets.sendCardMeter(player, WildcardIds.SPACE_SHIFT, HunterWildcardPackets.COUNTDOWN_NEXT, 1,
+                untilShift, interval, true);
+    }
+
+    private void countdown(GameContext context, int untilShift, int interval) {
+        int seconds = untilShift / 20;
         for (ServerPlayer player : context.getParticipants()) {
-            player.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.space_shift.countdown", seconds).withStyle(seconds <= COUNTDOWN_SECONDS ? ChatFormatting.RED : ChatFormatting.LIGHT_PURPLE), true);
+            if (!meter(player, untilShift, interval)) {
+                player.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.space_shift.countdown", seconds)
+                        .withStyle(seconds <= COUNTDOWN_SECONDS ? ChatFormatting.RED : ChatFormatting.LIGHT_PURPLE), true);
+            }
             if (seconds <= COUNTDOWN_SECONDS) {
                 player.playSound(SoundEvents.NOTE_BLOCK_PLING.value(), 1.0F, seconds == 1 ? 1.6F : 1.0F);
             }

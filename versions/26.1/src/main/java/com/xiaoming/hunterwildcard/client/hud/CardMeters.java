@@ -5,13 +5,15 @@ import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.stream.IntStream;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
  * Meters of the wildcards that leave each player something to count, stacked under the current wildcard card below
  * the weapon heat ({@link EffectPanels}): Last Stand's lethal band, the one-blow kills left on the Stay Away! sword,
- * Shadow Step's blinks with the time to the next one, and Sneak Freeze's freeze and cooldown. The server sends a meter
+ * Shadow Step's blinks with the time to the next one, Sneak Freeze's freeze and cooldown, and the countdowns that
+ * used to tick in the action bar (World Tilt, Space Shift, the Backrooms reveal, the airdrop). The server sends a meter
  * when it changes and once a second; the timers run on here in between.
  *
  * <p>A meter opens from the card's left edge in three steps and folds back the same way, and its outline is paper for
@@ -30,6 +32,17 @@ public final class CardMeters {
     private static final long FAR_PAST = -100_000L;
     /** The supply drops' gold: the Stay Away! sword is a golden one. */
     private static final int GOLD = 0xFFFFC832;
+    /** A countdown running out turns magenta for its last seconds, as long as the server beeps for them. */
+    private static final long COUNTDOWN_WARN_MS = 5000L;
+    private static final long SPACE_SHIFT_WARN_MS = 3000L;
+    /** A countdown that starts over (Space Shift) jumps back by more than this, and is marked like a change. */
+    private static final long RESTART_MS = 1500L;
+    /** The countdown meters and the phases each one shows ({@link HunterWildcardPackets#COUNTDOWN_NEXT} and on). */
+    private static final Map<String, int[]> COUNTDOWNS = Map.of(
+            WildcardIds.WORLD_TILT, new int[] {HunterWildcardPackets.COUNTDOWN_NEXT},
+            WildcardIds.SPACE_SHIFT, new int[] {HunterWildcardPackets.COUNTDOWN_NEXT},
+            WildcardIds.BACKROOMS, new int[] {HunterWildcardPackets.COUNTDOWN_NEXT, HunterWildcardPackets.COUNTDOWN_ACTIVE},
+            WildcardIds.AIRDROP, new int[] {HunterWildcardPackets.COUNTDOWN_NEXT, HunterWildcardPackets.COUNTDOWN_INCOMING});
     private static final float[] OPEN = {0.3F, 0.7F, 1.0F};
     private static final float[] FOLD = {0.7F, 0.3F, 0.0F};
 
@@ -37,7 +50,8 @@ public final class CardMeters {
     private static final Map<String, Meter> METERS = new LinkedHashMap<>();
 
     static {
-        for (String card : new String[] {WildcardIds.BLOOD_RAGE, WildcardIds.STAY_AWAY, WildcardIds.SHADOW_STEP, WildcardIds.SNEAK_FREEZE}) {
+        for (String card : new String[] {WildcardIds.BLOOD_RAGE, WildcardIds.STAY_AWAY, WildcardIds.SHADOW_STEP, WildcardIds.SNEAK_FREEZE,
+                WildcardIds.WORLD_TILT, WildcardIds.SPACE_SHIFT, WildcardIds.BACKROOMS, WildcardIds.AIRDROP}) {
             METERS.put(card, new Meter());
         }
     }
@@ -67,6 +81,7 @@ public final class CardMeters {
         }
         long now = Ui.now();
         settle(m, now);
+        boolean wasVisible = m.visible;
         boolean quiet = quiet(card, value);
         if (!visible || quiet && !m.visible) {
             if (m.visible) {
@@ -83,9 +98,14 @@ public final class CardMeters {
             m.changedAt = now;
             m.foldAt = quiet ? now + LINGER_MS : Long.MAX_VALUE;
         }
+        long timerEnd = timerTicks > 0 ? now + timerTicks * 50L : 0L;
+        if (wasVisible && m.visible && COUNTDOWNS.containsKey(card) && value == m.value && timerEnd > m.timerEnd + RESTART_MS) {
+            m.previous = m.value;
+            m.changedAt = now;
+        }
         m.value = value;
         m.max = Math.max(1, max);
-        m.timerEnd = timerTicks > 0 ? now + timerTicks * 50L : 0L;
+        m.timerEnd = timerEnd;
         m.timerTotal = Math.max(1, timerTotalTicks) * 50L;
     }
 
@@ -191,8 +211,37 @@ public final class CardMeters {
                 Ui.text(g, font, label, x, y - 10, m.value > 0 ? Ui.MUTED : Ui.MAG, false);
                 cells(f, m, x, y, w, GOLD, 0.0F, sinceChange, lost);
             }
-            default -> freeze(f, m, x, y, w, left, seconds, sinceChange);
+            case WildcardIds.SNEAK_FREEZE -> freeze(f, m, x, y, w, left, seconds, sinceChange);
+            default -> countdown(f, card, m, x, y, w, left, seconds, sinceChange);
         }
+    }
+
+    /**
+     * A countdown: what comes next and the seconds left, over a bar that runs out towards the left. Its last seconds
+     * turn the bar and the time magenta and mark each new second in paper for one frame; an effect running out and
+     * something coming at the player are magenta throughout. A countdown that starts over marks the bar in paper.
+     */
+    private static void countdown(HudFrame f, String card, Meter m, int x, int y, int w, long left, String seconds, long sinceChange) {
+        GuiGraphicsExtractor g = f.g;
+        long warnMs = WildcardIds.SPACE_SHIFT.equals(card) ? SPACE_SHIFT_WARN_MS : COUNTDOWN_WARN_MS;
+        boolean alarm = m.value != HunterWildcardPackets.COUNTDOWN_NEXT;
+        boolean warn = alarm || left <= warnMs;
+        boolean newSecond = left > 0 && left <= warnMs && Ui.first(Math.floorMod(-left, 1000L));
+        Ui.text(g, f.font, HudLayout.tr(countdownKey(card, m.value)), x, y - 10, alarm ? Ui.MAG : Ui.MUTED, false);
+        Ui.textRight(g, f.font, seconds, x + w, y - 10, newSecond ? Ui.PAPER : warn ? Ui.MAG : Ui.MUTED, false);
+        float fill = Math.clamp(left / (float) m.timerTotal, 0.0F, 1.0F);
+        Ui.fill(g, x, y, x + w, y + 5, Ui.alpha(Ui.PAPER, 0.16F));
+        Ui.fill(g, x, y, x + Math.round(w * fill), y + 5, Ui.first(sinceChange) ? Ui.PAPER : warn ? Ui.MAG : Ui.LIME);
+    }
+
+    /** "hud2.meter.backrooms.active" and the like: the countdown's label for a phase. */
+    private static String countdownKey(String card, int phase) {
+        String name = switch (phase) {
+            case HunterWildcardPackets.COUNTDOWN_ACTIVE -> "active";
+            case HunterWildcardPackets.COUNTDOWN_INCOMING -> "incoming";
+            default -> "next";
+        };
+        return "hud2.meter." + card + "." + name;
     }
 
     /** One slanted cell per count: filled, empty, or (Shadow Step) the next one filling up. */
@@ -278,13 +327,20 @@ public final class CardMeters {
             case WildcardIds.STAY_AWAY -> Math.max(font.width(HudLayout.tr("hud2.meter.stay_away", m.max, m.max)),
                     font.width(HudLayout.tr("hud2.meter.stay_away.spent")));
             case WildcardIds.SHADOW_STEP -> font.width(HudLayout.tr("hud2.meter.shadow_step", m.max, m.max));
-            default -> Math.max(font.width(HudLayout.tr("hud2.meter.sneak_freeze.frozen")),
+            case WildcardIds.SNEAK_FREEZE -> Math.max(font.width(HudLayout.tr("hud2.meter.sneak_freeze.frozen")),
                     Math.max(font.width(HudLayout.tr("hud2.meter.sneak_freeze.cooling")), font.width(HudLayout.tr("hud2.meter.sneak_freeze.ready"))));
+            default -> IntStream.of(COUNTDOWNS.get(card)).map(phase -> font.width(HudLayout.tr(countdownKey(card, phase)))).max().orElse(0);
         };
     }
 
-    /** Room for a two-digit time, and a gap before it, on the meters that show one. */
+    /**
+     * Room for the time, and a gap before it, on the meters that show one: two digits, three for the countdowns (a
+     * Space Shift interval can run past 99 seconds).
+     */
     private static int timerWidth(Font font, String card) {
+        if (COUNTDOWNS.containsKey(card)) {
+            return 8 + font.width(HudLayout.tr("hud2.meter.seconds", 888));
+        }
         if (!WildcardIds.SHADOW_STEP.equals(card) && !WildcardIds.SNEAK_FREEZE.equals(card)) {
             return 0;
         }
