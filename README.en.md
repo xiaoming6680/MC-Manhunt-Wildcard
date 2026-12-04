@@ -6,7 +6,7 @@ English · [简体中文](README.zh-CN.md) · [Modrinth](https://modrinth.com/mo
 
 Minecraft `26.1–26.2` (2.0) · `1.21.1–1.21.11` (1.4.6) · Fabric · 30 wildcards · Points shop · English / Chinese
 
-![Manhunt Wildcard](Manhunt-Wildcard.jpg)
+![Manhunt Wildcard](brand/logo.png)
 
 Hunters chase, runners run, and every few minutes a wildcard rewrites the rules mid-round: Speed X for everyone, gravity turned sideways, the whole server dropped into the Backrooms, or two random players pulled into an arena for a one-on-one.
 

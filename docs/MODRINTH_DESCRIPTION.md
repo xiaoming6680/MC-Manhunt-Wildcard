@@ -4,7 +4,7 @@
 
 [English](#english) · [简体中文](#简体中文)
 
-![Manhunt Wildcard](https://raw.githubusercontent.com/xiaoming6680/MC-Manhunt-Wildcard/main/Manhunt-Wildcard.jpg)
+![Manhunt Wildcard](https://raw.githubusercontent.com/xiaoming6680/MC-Manhunt-Wildcard/main/brand/logo.png)
 
 ## English
 

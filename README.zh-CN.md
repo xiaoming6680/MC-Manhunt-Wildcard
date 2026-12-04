@@ -6,7 +6,7 @@
 
 Minecraft `26.1–26.2`（2.0）· `1.21.1–1.21.11`（1.4.6）· Fabric · 30 张外卡 · 积分商城 · 中英双语
 
-![Manhunt Wildcard](Manhunt-Wildcard.jpg)
+![Manhunt Wildcard](brand/logo.png)
 
 猎人追，逃亡者跑；每隔几分钟抽一张外卡，规则在对局中途突然改变：全员速度 X、重力转向侧面、所有人掉进后室，或者随机两人被拉进擂台单挑。
 
