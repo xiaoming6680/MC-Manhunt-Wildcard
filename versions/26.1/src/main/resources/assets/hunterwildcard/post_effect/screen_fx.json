@@ -15,7 +15,7 @@
                 {
                     "sampler_name": "Params",
                     "location": "hunterwildcard:screen_fx",
-                    "width": 4,
+                    "width": 3,
                     "height": 1,
                     "bilinear": false
                 }

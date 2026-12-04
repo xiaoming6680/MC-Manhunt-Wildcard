@@ -6,7 +6,6 @@ import com.xiaoming.hunterwildcard.client.hud.DeathWaitOverlay;
 import com.xiaoming.hunterwildcard.client.hud.EffectPanels;
 import com.xiaoming.hunterwildcard.client.hud.GameHud;
 import com.xiaoming.hunterwildcard.client.hud.GameStatusHud;
-import com.xiaoming.hunterwildcard.client.hud.SwapCross;
 import com.xiaoming.hunterwildcard.client.hud.WildcardDrawOverlay;
 import com.xiaoming.hunterwildcard.compass.CompassTracker;
 import com.xiaoming.hunterwildcard.config.ModConfig;
@@ -33,7 +32,7 @@ import net.minecraft.world.item.component.LodestoneTracker;
  * README pictures of the HUD in the current language (file names start with {@code p}): a made-up running round seen
  * by a hunter, with the wildcard card, status card, kill feed, alert chip, weapon heat, and on the rail the
  * reach-location goal and the runner the tracking compass follows (the compass kept in the backpack); then, without
- * those two cards and the kill feed, the rail, the wildcard reveal, the Space Shift transition and the revive.
+ * those two cards and the kill feed, the rail, the wildcard reveal and the revive.
  * Only taken with HW_README_SHOTS=1.
  */
 final class ReadmeShots {
@@ -112,11 +111,6 @@ final class ReadmeShots {
         // The card has flipped to its face by then (it flips from the sixth frame on).
         waitMillis(c, 500);
         c.takeScreenshot(p + "reveal");
-        // Some 100 ms into the swap: the white of the cut has fallen off, the view is still smeared toward the centre
-        // and the ring is well on its way out.
-        c.runOnClient(client -> SwapCross.seek(100));
-        c.takeScreenshot(p + "swap");
-        c.runOnClient(client -> SwapCross.seek(100_000L));
         // The revive: a short wait, then the server clears it; the slab is open and the chevrons rise a little later.
         // The reveal above is still on screen, so it goes first.
         c.runOnClient(client -> {

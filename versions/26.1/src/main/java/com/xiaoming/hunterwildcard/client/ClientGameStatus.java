@@ -2,7 +2,7 @@ package com.xiaoming.hunterwildcard.client;
 
 import com.xiaoming.hunterwildcard.game.GameState;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.ConfigSnapshot;
-import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
+import com.xiaoming.hunterwildcard.wildcard.WildcardCatalog;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.SyncConfigPayload;
 
 /**
@@ -60,10 +60,11 @@ public final class ClientGameStatus {
         prefs.save();
     }
 
+    /** Enabled cards of both decks; the duel is not a card and is not counted. */
     public static int enabledWildcardCount(ConfigSnapshot config) {
         int count = 0;
-        for (String id : WildcardIds.ALL) {
-            if (config.enabledWildcards().getOrDefault(id, Boolean.TRUE)) {
+        for (WildcardCatalog.Card card : WildcardCatalog.CARDS) {
+            if (config.enabledWildcards().getOrDefault(card.id(), Boolean.TRUE)) {
                 count++;
             }
         }
@@ -71,6 +72,6 @@ public final class ClientGameStatus {
     }
 
     public static int totalWildcardCount() {
-        return WildcardIds.ALL.size();
+        return WildcardCatalog.CARDS.size();
     }
 }

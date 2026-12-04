@@ -80,9 +80,12 @@ public final class DuelClientGameTest implements FabricClientGameTest {
                 runner.getInventory().add(new ItemStack(Items.DIAMOND, 3));
                 runnerOrigin.set(runner.position());
                 hunterOrigin.set(hunter.get().position());
-                GameManager.getInstance().rollWildcard(server.createCommandSourceStack());
+                // No deck holds the duel any more; it starts the way the stalemate duel and the debug page start it.
+                var manager = GameManager.getInstance();
+                check(manager.getWildcardManager().startRuleByName(new com.xiaoming.hunterwildcard.game.GameContext(server,
+                        manager.getConfig(), manager.getTeamManager(), new java.util.Random(1)), WildcardIds.DUEL), "The duel starts");
                 // Activate on the next tick instead of waiting out the 5 s reveal delay.
-                GameManager.getInstance().getWildcardManager().skipDrawDelay();
+                manager.getWildcardManager().skipDrawDelay();
             });
             c.waitTicks(5);
             world.getServer().runOnServer(server -> {

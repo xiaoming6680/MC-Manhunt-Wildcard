@@ -43,10 +43,12 @@ public final class PacketProtocolClientGameTest implements FabricClientGameTest 
         changed.enabledWildcards.put("backrooms", false);
         changed.adaptiveWildcardDraw = false;
         changed.rubberBandFarSpeedLevel = 7;
-        changed.harvestOreMultiplier = 5;
+        changed.exposureScanSeconds = 45;
+        changed.encounterCards = false;
         ConfigSnapshot edited = ConfigSnapshot.from(changed);
         ModConfig received = edited.toConfig();
-        check(!received.adaptiveWildcardDraw && received.rubberBandFarSpeedLevel == 7 && received.harvestOreMultiplier == 5,
+        check(!received.adaptiveWildcardDraw && !received.encounterCards && received.rubberBandFarSpeedLevel == 7
+                        && received.exposureScanSeconds == 45,
                 "Card settings travel in the config snapshot");
         for (ConfigSnapshot config : List.of(base, edited)) {
             roundTripS2C(new SyncConfigPayload(GameState.WAITING, 2, 3, "地动山摇", "HUNTER",
@@ -147,9 +149,6 @@ public final class PacketProtocolClientGameTest implements FabricClientGameTest 
             context.waitTicks(20);
             context.takeScreenshot("member-time-fixed");
             context.runOnClient(client -> client.setScreen(null));
-            world.getServer().runOnServer(server -> PortalSafetyAssertions.run(server.getPlayerList().getPlayers().getFirst()));
-            context.waitTicks(20);
-            context.runOnClient(client -> check(client.level.dimension().equals(net.minecraft.world.level.Level.NETHER) && client.player.getY() < 121, "Client portal arrival stays below the Nether roof"));
         }
     }
 

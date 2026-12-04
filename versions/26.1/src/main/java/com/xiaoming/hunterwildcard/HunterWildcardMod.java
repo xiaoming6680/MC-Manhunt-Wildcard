@@ -21,24 +21,22 @@ public class HunterWildcardMod implements ModInitializer {
     public void onInitialize() {
         HunterWildcardSounds.register();
         BackroomsBlocks.register();
-        com.xiaoming.hunterwildcard.block.RiftGate.register();
         com.xiaoming.hunterwildcard.duel.Arena.register();
         com.xiaoming.hunterwildcard.shop.ShopItems.register();
         BackroomsDimension.register();
         BackroomsSession.initialize();
         HunterWildcardPackets.registerPayloadTypes();
         com.xiaoming.hunterwildcard.network.CardHintsPayload.registerType();
+        com.xiaoming.hunterwildcard.network.EncounterPayload.registerType();
         com.xiaoming.hunterwildcard.network.FxBurstPayload.registerType();
         com.xiaoming.hunterwildcard.network.FxMarksPayload.registerType();
         com.xiaoming.hunterwildcard.network.LobbyStatePayload.registerType();
         com.xiaoming.hunterwildcard.network.LobbyActionPayload.registerType();
         com.xiaoming.hunterwildcard.fx.FxMarks.register();
         HunterWildcardPackets.registerServerReceivers();
-        com.xiaoming.hunterwildcard.wildcard.rules.PearlFrenzyRule.registerEvents();
+        com.xiaoming.hunterwildcard.wildcard.rules.BreakawayRule.registerEvents();
         SupplyDropRule.registerEvents();
         ServerTickEvents.END_SERVER_TICK.register(SupplyDropRule::tickTrackedDrops);
-        ServerTickEvents.END_SERVER_TICK.register(com.xiaoming.hunterwildcard.wildcard.rules.BlockDecayRule::tickPending);
-        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> com.xiaoming.hunterwildcard.wildcard.rules.BlockDecayRule.clearPending());
         ServerTickEvents.END_SERVER_TICK.register(com.xiaoming.hunterwildcard.wildcard.rules.WorldTiltPhysics::tick);
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> com.xiaoming.hunterwildcard.wildcard.rules.WorldTiltPhysics.clear());
         GameManager.getInstance().registerEvents();
@@ -46,9 +44,7 @@ public class HunterWildcardMod implements ModInitializer {
         com.xiaoming.hunterwildcard.lobby.LobbyManager.getInstance().register();
         // After the game manager: the signpost blocks the vanilla eye only once the card has handled the use.
         com.xiaoming.hunterwildcard.wildcard.rules.SignpostRule.registerEvents();
-        com.xiaoming.hunterwildcard.wildcard.rules.SafetyNetRule.registerEvents();
         com.xiaoming.hunterwildcard.wildcard.rules.HarvestRule.registerEvents();
-        com.xiaoming.hunterwildcard.wildcard.rules.ChainMiningRule.registerEvents();
         HunterWildcardCommand.register();
         LOGGER.info("Manhunt Wildcard loaded. Server commands registered.");
     }

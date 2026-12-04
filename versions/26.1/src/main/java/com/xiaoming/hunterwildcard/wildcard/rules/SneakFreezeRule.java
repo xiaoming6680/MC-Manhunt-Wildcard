@@ -25,7 +25,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * Sneaking freezes you in place for at most five seconds: invisible and safe from other players and mobs, but
+ * 「潜行冻结」 (encounter deck): for the players of the fight, sneaking freezes you in place for at most five seconds: invisible and safe from other players and mobs, but
  * you cannot move, attack, use items or place blocks. Standing up ends it; a freeze of half a second or more is
  * followed by a fifteen-second cooldown.
  *
@@ -44,7 +44,10 @@ public class SneakFreezeRule implements WildcardRule {
     private static final int INVISIBILITY_TICKS = 6;
     private static final int SYNC_INTERVAL_TICKS = 20;
 
-    /** Read by the interaction callbacks in GameManager; only one instance of this rule exists. */
+    /**
+     * Read by the interaction callbacks in GameManager. Shared by the fight's instance and the round's (debug) one,
+     * which never run at once: a card the round plays is not drawn for a fight.
+     */
     private static final Set<UUID> FROZEN = new HashSet<>();
 
     private final Map<UUID, Integer> frozenAt = new HashMap<>();
@@ -139,6 +142,9 @@ public class SneakFreezeRule implements WildcardRule {
         if (FROZEN.contains(player.getUUID())) {
             thaw(player);
         }
+        readyAt.remove(player.getUUID());
+        // Leaving the fight: the meter folds away for this player only.
+        HunterWildcardPackets.sendCardMeter(player, WildcardIds.SNEAK_FREEZE, 0, 1, 0, 1, false);
     }
 
     @Override

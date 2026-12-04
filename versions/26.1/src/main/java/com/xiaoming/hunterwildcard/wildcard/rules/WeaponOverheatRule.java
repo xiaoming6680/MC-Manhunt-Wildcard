@@ -55,6 +55,13 @@ public class WeaponOverheatRule implements WildcardRule {
     }
 
     @Override
+    public void onPlayerLeave(GameContext context, ServerPlayer player) {
+        attackTicks.remove(player.getUUID());
+        lastSyncedHeat.remove(player.getUUID());
+        HunterWildcardPackets.clearWeaponOverheatStatus(player);
+    }
+
+    @Override
     public void onStop(GameContext context) {
         for (ServerPlayer player : context.getParticipants()) {
             HunterWildcardPackets.clearWeaponOverheatStatus(player);

@@ -184,7 +184,7 @@ final class ConsoleAssertions {
             CombatFeed.notice("hunterwildcard.hud.feedback.kill.title", "hunterwildcard.hud.feedback.versus\u001FHunterOne\u001FRunnerOne",
                     "hunterwildcard.hud.feedback.runner_out", "kill");
             check(CombatFeed.queuedCount() == 1, "Life-mode kill stays a structured high-priority card");
-            WildcardDrawOverlay.setIntro(true, "flash", "hunterwildcard.wildcard.flash.description");
+            WildcardDrawOverlay.setIntro(true, "world_tilt", "hunterwildcard.wildcard.world_tilt.description");
             GameStatusHud.setObjective(true, "Survive 04:35", "runner", "Hunter kills 4 / 10");
             check(WildcardDrawOverlay.isIntroExpanded(), "A new wildcard card starts expanded");
         });
@@ -193,7 +193,7 @@ final class ConsoleAssertions {
         DrawOverlayAssertions.layoutSweep(c);
         DrawOverlayAssertions.motionShots(c, world);
         c.runOnClient(client -> {
-            WildcardDrawOverlay.setIntro(true, "flash", "hunterwildcard.wildcard.flash.description");
+            WildcardDrawOverlay.setIntro(true, "world_tilt", "hunterwildcard.wildcard.world_tilt.description");
             check(WildcardDrawOverlay.isIntroExpanded(), "The card stays after duplicate intro packets");
             GameHud.reset();
             ConfigDraft.discard();

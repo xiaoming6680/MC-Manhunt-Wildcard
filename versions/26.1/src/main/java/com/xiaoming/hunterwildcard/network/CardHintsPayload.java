@@ -25,6 +25,16 @@ public record CardHintsPayload(List<Mark> marks, String task) implements CustomP
     public static final int ROUTE = 1;
     /** The structure this runner is heading for (shown to that runner). */
     public static final int OWN_ROUTE = 2;
+    /** Where a runner stood at the last exposure scan (shown to hunters; the label names the runner). */
+    public static final int EXPOSED = 3;
+    /** Where this runner stood at the last exposure scan, as the hunters saw it (shown to that runner). */
+    public static final int EXPOSED_SELF = 4;
+    /** The bounty runner, live (shown to hunters and the other runners; the label names the runner). */
+    public static final int BOUNTY = 5;
+    /** This player is the bounty; the position is their own (shown to that runner). */
+    public static final int BOUNTY_SELF = 6;
+    /** Where this player's side gathers (the label names the player they gather at). */
+    public static final int RALLY = 7;
     private static final int MAX_MARKS = 16;
 
     public static final Type<CardHintsPayload> TYPE = new Type<>(Identifier.fromNamespaceAndPath(HunterWildcardMod.MOD_ID,

@@ -32,11 +32,11 @@ public class HunterWildcardClient implements ClientModInitializer {
         com.xiaoming.hunterwildcard.client.render.WorldFxClient.register();
         com.xiaoming.hunterwildcard.client.render.BoundaryFenceClient.register();
         com.xiaoming.hunterwildcard.client.hud.CardHints.register();
+        com.xiaoming.hunterwildcard.client.hud.EncounterClient.register();
         com.xiaoming.hunterwildcard.client.console.ShopScreen.register();
         com.xiaoming.hunterwildcard.client.lobby.LobbyClient.register();
         com.xiaoming.hunterwildcard.client.title.TitleSkin.register();
         com.xiaoming.hunterwildcard.client.console.DebugPreviews.register();
-        net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(com.xiaoming.hunterwildcard.block.RiftGate.ENTITY, com.xiaoming.hunterwildcard.client.render.RiftGateRenderer::new);
         ClientPlayNetworking.registerGlobalReceiver(HunterWildcardPackets.S2C_ROUND_DETAILS, (payload, context) ->
                 context.client().execute(() -> ClientGameStatus.details = payload));
         ClientPlayNetworking.registerGlobalReceiver(HunterWildcardPackets.S2C_SYNC_CONFIG, (payload, context) ->
@@ -85,9 +85,7 @@ public class HunterWildcardClient implements ClientModInitializer {
                 )));
         ClientPlayNetworking.registerGlobalReceiver(HunterWildcardPackets.S2C_HUD_FEEDBACK, (payload, context) ->
                 context.client().execute(() -> {
-                    if (HunterWildcardPackets.SWAP_STYLE.equals(payload.style())) {
-                        com.xiaoming.hunterwildcard.client.hud.SwapCross.start();
-                    } else if (HunterWildcardPackets.KILL_FLASH_STYLE.equals(payload.style())) {
+                    if (HunterWildcardPackets.KILL_FLASH_STYLE.equals(payload.style())) {
                         com.xiaoming.hunterwildcard.client.hud.KillFlash.start();
                     } else {
                         CombatFeed.notice(payload.title(), payload.line1(), payload.line2(), payload.style());

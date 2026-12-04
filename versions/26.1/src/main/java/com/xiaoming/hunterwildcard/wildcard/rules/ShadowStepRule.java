@@ -23,7 +23,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Land a hit on another player and they blink to a safe spot 6 to 16 blocks away; you hit an afterimage. In 2.0 this
+ * 「移形换影」 (encounter deck): land a hit on another player of the fight and they blink to a safe spot 6 to 16 blocks away; you hit an afterimage. In 2.0 this
  * card also replaces the former hurt-teleport card. At 2 to 8 blocks the attacker was still within reach after a
  * step or two, so a blink bought almost no distance.
  *
@@ -94,7 +94,7 @@ public class ShadowStepRule implements WildcardRule {
     @Override
     public float modifyDamage(GameContext context, LivingEntity victim, DamageSource source, float amount) {
         if (!(victim instanceof ServerPlayer target) || !(source.getEntity() instanceof ServerPlayer attacker) || target == attacker
-                || !GameContext.isInField(target) || !(target.level() instanceof ServerLevel world)) {
+                || !GameContext.isInField(target) || !context.includes(target) || !(target.level() instanceof ServerLevel world)) {
             return amount;
         }
         Integer last = lastStepTick.get(target.getUUID());
@@ -114,6 +114,16 @@ public class ShadowStepRule implements WildcardRule {
         }
         attacker.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.shadow_step.missed"), true);
         return 0.0F;
+    }
+
+    @Override
+    public void onPlayerLeave(GameContext context, ServerPlayer player) {
+        UUID id = player.getUUID();
+        lastStepTick.remove(id);
+        charges.remove(id);
+        rechargeAt.remove(id);
+        // Leaving the fight: the meter folds away for this player only.
+        HunterWildcardPackets.sendCardMeter(player, WildcardIds.SHADOW_STEP, 0, 1, 0, 1, false);
     }
 
     @Override

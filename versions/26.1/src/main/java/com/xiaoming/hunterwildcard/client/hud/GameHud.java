@@ -82,10 +82,10 @@ public final class GameHud {
         GameStatusHud.reset();
         Banners.reset();
         DuelHud.reset();
-        SwapCross.reset();
         KillFlash.reset();
         DeathWaitOverlay.reset();
         EffectPanels.reset();
+        EncounterHud.reset();
         CombatFeed.clear();
     }
 
@@ -104,7 +104,9 @@ public final class GameHud {
         }
         g.pose().pushMatrix();
         g.pose().scale(scale, scale);
+        CardEdges.render(f);
         TopRail.render(f);
+        EncounterHud.renderStrip(f);
         WildcardDrawOverlay.renderCard(f);
         // The card meters hang under the card; the status card goes below both.
         EffectPanels.render(f);
@@ -117,6 +119,7 @@ public final class GameHud {
             Banners.renderVersus(f);
         }
         DuelHud.render(f);
+        EncounterHud.renderReveal(f);
         DeathWaitOverlay.render(f);
         CombatFeed.render(f);
         Banners.renderResult(f);

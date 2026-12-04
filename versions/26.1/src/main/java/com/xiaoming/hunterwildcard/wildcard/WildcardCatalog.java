@@ -3,60 +3,54 @@ package com.xiaoming.hunterwildcard.wildcard;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /**
- * The 2.0 card deck as players see it: category, lean (which side a card tends to help) and whether it is a big
- * event (drawn less often, at most once per round). Display order follows this list.
+ * The deck as players see it: which of the two decks a card belongs to, its lean (which side it tends to help) and
+ * whether it is a big event (drawn less often, at most once per round). Display order follows this list.
+ *
+ * <ul>
+ * <li>{@link Deck#SITUATION}: drawn on the clock and played for everyone, wherever they are. These cards are about
+ * where the others are, closing or opening the distance, something to go for, and the speedrun's resources.</li>
+ * <li>{@link Deck#ENCOUNTER}: drawn the moment a hunter and a runner hurt each other, and played only for the players at
+ * that fight until it is over ({@link EncounterManager}).</li>
+ * </ul>
+ *
+ * The duel is not in the catalogue: it runs as a rule, but only the stalemate duel and the debug page start it.
  */
 public final class WildcardCatalog {
-    public enum Category { COMBAT, MOBILITY, VISION, WORLD }
+    public enum Deck { SITUATION, ENCOUNTER }
 
     public enum Lean { HUNTER, RUNNER, NEUTRAL }
 
-    public record Card(String id, Category category, Lean lean, boolean event) {
+    public record Card(String id, Deck deck, Lean lean, boolean event) {
+        public boolean encounter() {
+            return deck == Deck.ENCOUNTER;
+        }
     }
 
     public static final List<Card> CARDS = List.of(
-            new Card(WildcardIds.BLOOD_RAGE, Category.COMBAT, Lean.NEUTRAL, false),
-            new Card(WildcardIds.WEAPON_OVERHEAT, Category.COMBAT, Lean.NEUTRAL, false),
-            new Card(WildcardIds.STAY_AWAY, Category.COMBAT, Lean.RUNNER, false),
-            new Card(WildcardIds.DUEL, Category.COMBAT, Lean.NEUTRAL, true),
-            new Card(WildcardIds.FLASH, Category.MOBILITY, Lean.RUNNER, false),
-            new Card(WildcardIds.SHADOW_STEP, Category.MOBILITY, Lean.RUNNER, false),
-            new Card(WildcardIds.SPACE_SHIFT, Category.MOBILITY, Lean.NEUTRAL, false),
-            new Card(WildcardIds.PORTAL, Category.MOBILITY, Lean.HUNTER, false),
-            new Card(WildcardIds.PEARL_FRENZY, Category.MOBILITY, Lean.RUNNER, false),
-            new Card(WildcardIds.WIND_CHARGE_BRAWL, Category.MOBILITY, Lean.NEUTRAL, false),
-            new Card(WildcardIds.HUNGER_CHASE, Category.MOBILITY, Lean.RUNNER, false),
-            new Card(WildcardIds.STILL_GLOW, Category.VISION, Lean.HUNTER, false),
-            new Card(WildcardIds.SNEAK_FREEZE, Category.VISION, Lean.RUNNER, false),
-            new Card(WildcardIds.HUNTER_RADAR, Category.VISION, Lean.HUNTER, false),
-            new Card(WildcardIds.WHO_ARE_YOU, Category.VISION, Lean.RUNNER, false),
-            new Card(WildcardIds.TINY_PLAYERS, Category.VISION, Lean.NEUTRAL, false),
-            new Card(WildcardIds.WORLD_TILT, Category.VISION, Lean.NEUTRAL, true),
-            new Card(WildcardIds.SUPPLY_DROP, Category.WORLD, Lean.NEUTRAL, false),
-            new Card(WildcardIds.DROP_BOMB, Category.WORLD, Lean.NEUTRAL, false),
-            new Card(WildcardIds.CHAIN_MINING, Category.WORLD, Lean.RUNNER, false),
-            new Card(WildcardIds.BLOCK_DECAY, Category.WORLD, Lean.HUNTER, false),
-            new Card(WildcardIds.BACKROOMS, Category.WORLD, Lean.NEUTRAL, true),
-            new Card(WildcardIds.RUBBER_BAND, Category.MOBILITY, Lean.NEUTRAL, false),
-            new Card(WildcardIds.AIRDROP, Category.MOBILITY, Lean.HUNTER, false),
-            new Card(WildcardIds.SIGNPOST, Category.WORLD, Lean.NEUTRAL, false),
-            new Card(WildcardIds.LOANER_GEAR, Category.COMBAT, Lean.NEUTRAL, false),
-            new Card(WildcardIds.SAFETY_NET, Category.WORLD, Lean.RUNNER, false),
-            new Card(WildcardIds.UNDERDOG, Category.COMBAT, Lean.NEUTRAL, false),
-            new Card(WildcardIds.DEADLINE, Category.WORLD, Lean.NEUTRAL, false),
-            new Card(WildcardIds.HARVEST, Category.WORLD, Lean.RUNNER, false)
-    );
-
-    /**
-     * Cards that only matter when the two sides are close enough to meet; the weighted draw leaves them out while
-     * the nearest hunter and runner are far apart. The duel is not one of them: it brings the fighters together.
-     */
-    public static final Set<String> MELEE = Set.of(
-            WildcardIds.BLOOD_RAGE, WildcardIds.WEAPON_OVERHEAT, WildcardIds.STAY_AWAY, WildcardIds.SHADOW_STEP,
-            WildcardIds.SNEAK_FREEZE, WildcardIds.DROP_BOMB, WildcardIds.WHO_ARE_YOU
+            new Card(WildcardIds.SUPPLY_DROP, Deck.SITUATION, Lean.NEUTRAL, false),
+            new Card(WildcardIds.AIRDROP, Deck.SITUATION, Lean.HUNTER, false),
+            new Card(WildcardIds.SIGNPOST, Deck.SITUATION, Lean.NEUTRAL, false),
+            new Card(WildcardIds.DEADLINE, Deck.SITUATION, Lean.RUNNER, false),
+            new Card(WildcardIds.HARVEST, Deck.SITUATION, Lean.RUNNER, false),
+            new Card(WildcardIds.RUBBER_BAND, Deck.SITUATION, Lean.HUNTER, false),
+            new Card(WildcardIds.EXPOSURE, Deck.SITUATION, Lean.HUNTER, false),
+            new Card(WildcardIds.REGROUP, Deck.SITUATION, Lean.NEUTRAL, false),
+            new Card(WildcardIds.BOUNTY, Deck.SITUATION, Lean.NEUTRAL, false),
+            new Card(WildcardIds.SILENCE, Deck.SITUATION, Lean.RUNNER, false),
+            new Card(WildcardIds.BACKROOMS, Deck.SITUATION, Lean.NEUTRAL, true),
+            new Card(WildcardIds.WORLD_TILT, Deck.SITUATION, Lean.NEUTRAL, true),
+            new Card(WildcardIds.WIND_CHARGE_BRAWL, Deck.ENCOUNTER, Lean.NEUTRAL, false),
+            new Card(WildcardIds.WHO_ARE_YOU, Deck.ENCOUNTER, Lean.RUNNER, false),
+            new Card(WildcardIds.SNEAK_FREEZE, Deck.ENCOUNTER, Lean.RUNNER, false),
+            new Card(WildcardIds.DROP_BOMB, Deck.ENCOUNTER, Lean.NEUTRAL, false),
+            new Card(WildcardIds.LOANER_GEAR, Deck.ENCOUNTER, Lean.NEUTRAL, false),
+            new Card(WildcardIds.BLOOD_RAGE, Deck.ENCOUNTER, Lean.NEUTRAL, false),
+            new Card(WildcardIds.SHADOW_STEP, Deck.ENCOUNTER, Lean.RUNNER, false),
+            new Card(WildcardIds.WEAPON_OVERHEAT, Deck.ENCOUNTER, Lean.NEUTRAL, false),
+            new Card(WildcardIds.UNDERDOG, Deck.ENCOUNTER, Lean.NEUTRAL, false),
+            new Card(WildcardIds.BREAKAWAY, Deck.ENCOUNTER, Lean.RUNNER, false)
     );
 
     private static final Map<String, Card> BY_ID = new LinkedHashMap<>();
@@ -74,7 +68,14 @@ public final class WildcardCatalog {
         return BY_ID.get(id);
     }
 
-    public static boolean isMelee(String id) {
-        return MELEE.contains(id);
+    /** True for a card of the encounter deck. */
+    public static boolean isEncounter(String id) {
+        Card card = BY_ID.get(id);
+        return card != null && card.encounter();
+    }
+
+    /** The cards of one deck, in display order. */
+    public static List<Card> deck(Deck deck) {
+        return CARDS.stream().filter(card -> card.deck() == deck).toList();
     }
 }

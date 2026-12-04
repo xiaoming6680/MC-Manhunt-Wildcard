@@ -11,19 +11,17 @@ import net.minecraft.world.phys.Vec3;
 /**
  * One end of a card's teleport, drawn by the client (see {@code WorldFxClient}): where someone vanished or appeared.
  *
- * @param style  {@link #DROP}, {@link #STEP} or {@link #SHIFT}
+ * @param style  {@link #DROP} or {@link #STEP}
  * @param arrive true where the player appeared, false where they left
  * @param color  RGB of the player's side
  * @param at     the player's feet at this end
  * @param link   the feet at the other end when it is in the same dimension, else null
  */
 public record FxBurstPayload(int style, boolean arrive, int color, Vec3 at, Vec3 link) implements CustomPacketPayload {
-    /** A card sets someone down near a target: airdrop, deadline penalty, signpost, safety net, supply parachute. */
+    /** A card sets someone down near a target: airdrop, deadline penalty, signpost, supply parachute. */
     public static final int DROP = 0;
     /** Shadow Step: a short blink away from a hit. */
     public static final int STEP = 1;
-    /** Space Shift: everyone trades places. */
-    public static final int SHIFT = 2;
 
     public static final Type<FxBurstPayload> TYPE = new Type<>(Identifier.fromNamespaceAndPath(HunterWildcardMod.MOD_ID,
             "v" + HunterWildcardPackets.PROTOCOL_VERSION + "/fx_burst"));
@@ -52,7 +50,7 @@ public record FxBurstPayload(int style, boolean arrive, int color, Vec3 at, Vec3
 
     private static FxBurstPayload read(RegistryFriendlyByteBuf buf) {
         int style = buf.readVarInt();
-        if (style < DROP || style > SHIFT) {
+        if (style < DROP || style > STEP) {
             throw new IllegalArgumentException("Unknown teleport effect style: " + style);
         }
         boolean arrive = buf.readBoolean();

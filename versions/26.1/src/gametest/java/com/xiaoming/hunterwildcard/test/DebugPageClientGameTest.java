@@ -12,7 +12,6 @@ import com.xiaoming.hunterwildcard.client.hud.CardMeters;
 import com.xiaoming.hunterwildcard.client.hud.CombatFeed;
 import com.xiaoming.hunterwildcard.client.hud.DeathWaitOverlay;
 import com.xiaoming.hunterwildcard.client.hud.KillFlash;
-import com.xiaoming.hunterwildcard.client.hud.SwapCross;
 import com.xiaoming.hunterwildcard.client.hud.WildcardDrawOverlay;
 import com.xiaoming.hunterwildcard.client.render.BoundaryFenceClient;
 import com.xiaoming.hunterwildcard.client.render.WorldFxClient;
@@ -210,13 +209,6 @@ public final class DebugPageClientGameTest implements FabricClientGameTest {
     }
 
     private static void screenEffects(ClientGameTestContext c) {
-        long before = c.computeOnClient(client -> Ui.now());
-        preview(c, "screen", "swap");
-        c.waitTicks(4);
-        c.takeScreenshot("debug-fx-swap");
-        require(c, "the swap preview started", client -> SwapCross.startedAt() >= before);
-        c.waitTicks(20);
-
         long killBefore = c.computeOnClient(client -> Ui.now());
         preview(c, "screen", "kill");
         c.waitTicks(3);
@@ -284,7 +276,7 @@ public final class DebugPageClientGameTest implements FabricClientGameTest {
     }
 
     private static void worldEffects(ClientGameTestContext c) {
-        for (String id : List.of("blink_drop", "blink_step", "blink_shift")) {
+        for (String id : List.of("blink_drop", "blink_step")) {
             preview(c, "world", id);
             require(c, "both ends of the " + id + " teleport are drawn", client -> WorldFxClient.burstCount() >= 2);
             c.waitTicks(5);

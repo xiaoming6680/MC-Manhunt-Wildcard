@@ -37,13 +37,18 @@ import net.minecraft.world.phys.Vec3;
  * <li>Compass rail (preparation and running only): a dark plate {@link HudLayout#railW} wide with a tick every 15°
  * and the four cardinal points turning with the view. A hunter sees the runner the tracking compass follows as a face
  * in a blue frame, without name or distance, wherever the compass is kept in the inventory (same dimension only), and
- * where a runner left this dimension (Rift Tracker, Hunter Radar) as a hollow blue diamond; everyone sees
- * supply drops as lime diamonds, but a hunter sees a drop's distance only while it is near the centre so the numbers
- * do not pile up. Targets off the rail become a chevron at its edge. Motion: the plate opens and closes in three width
+ * where a runner left this dimension (Rift Tracker) as a hollow blue diamond; everyone sees supply drops as lime
+ * diamonds, but a hunter sees a drop's distance only while it is near the centre so the numbers do not pile up. The
+ * running card adds its own marks: where each runner stood at the last exposure scan (hollow blue, with the name; a
+ * runner sees their own exposed spot in magenta, and a scan sweeps the rail once in four steps), the bounty runner's
+ * face in a magenta frame with name and distance, the rally point as a lime square with the player gathered at. While
+ * the tracking compass is blacked out (「静默」 or a Signal Jammer) static runs over a hunter's rail. Targets off the
+ * rail become a chevron at its edge. Motion: the plate opens and closes in three width
  * steps two frames apart; a marker appears with one inverted frame, and so does the tracking target when it changes; a
  * lime tick under the centre marks the heading once the rail is fully open.</li>
  * <li>Chips under the rail, one line each: waiting for the round, preparation clock, what the tracking compass cannot
- * show on the rail (jammed, the target's exit, the target in another dimension, no runner to track), spectating, the
+ * show on the rail (silenced or jammed, the target's exit, the target in another dimension, no runner to track),
+ * the running card's task, spectating, the
  * next wildcard within 30 seconds. A new chip drops in from 4 px in two one-frame steps, its first frame
  * inverted.</li>
  * <li>Supply-drop alert in the centre slot: a striped banner with direction, distance and time to release. It slides
@@ -63,6 +68,13 @@ final class TopRail {
     private static final String EXIT_KEY = HunterWildcardText.key("item.tracking_compass.targeting_exit");
     private static final String NONE_KEY = HunterWildcardText.key("item.tracking_compass.no_target");
     private static final String JAMMED_KEY = HunterWildcardText.key("item.tracking_compass.jammed");
+    private static final String SILENCED_KEY = HunterWildcardText.key("item.tracking_compass.silenced");
+    /** Marker shapes: a filled diamond, a square (the goal, a rally point), a hollow diamond (a past position). */
+    private static final int DIAMOND = 0;
+    private static final int SQUARE = 1;
+    private static final int HOLLOW = 2;
+    /** Each step of the exposure scan's sweep over the rail, in frames. */
+    private static final int SWEEP_STEP_FRAMES = 3;
     /** Widest the tracked runner's name gets on the rail before it is cut. */
     private static final Map<String, Long> CHIP_SEEN = new HashMap<>();
     private static final Set<String> DRAWN = new HashSet<>();
@@ -82,7 +94,7 @@ final class TopRail {
     private enum Mode {
         /** Pointing at the runner, in this dimension. */
         TARGET,
-        /** Pointing at where the runner left this dimension (Rift Tracker, Hunter Radar). */
+        /** Pointing at where the runner left this dimension (Rift Tracker). */
         EXIT,
         /** The runner is in another dimension; the compass spins. */
         ELSEWHERE,
@@ -90,13 +102,15 @@ final class TopRail {
         NONE,
         /** A Signal Jammer runs; the compass spins. */
         JAMMED,
+        /** The 「静默」 card runs; the compass spins. */
+        SILENCED,
         /** A title the rail does not know, such as a compass not updated yet. */
         UNKNOWN
     }
 
     /**
      * The tracking compass: what it says, the runner it names (null when it names none), its lodestone position, and
-     * the seconds of signal jamming left (-1: not jammed).
+     * the seconds of the blackout left (-1: neither jammed nor silenced).
      */
     private record Track(Mode mode, String name, GlobalPos target, int jamSeconds) {
     }
@@ -192,6 +206,10 @@ final class TopRail {
                 && track.target().dimension().equals(f.dimension)) {
             trackMarker(f, track, rx, rw, cx, ppd);
         }
+        bountyMarkers(f, rx, rw, cx, ppd);
+        if (track != null && (track.mode() == Mode.JAMMED || track.mode() == Mode.SILENCED)) {
+            blackoutStatic(f, rx, rw);
+        }
         g.disableScissor();
         if (open >= 1) {
             Ui.fill(g, cx, ry + rh, cx + 1, ry + rh + 3, Ui.LIME);
@@ -233,11 +251,17 @@ final class TopRail {
 
     /**
      * Positions the running card marks, in this dimension only: an incoming airdrop in magenta, the structure each
-     * runner is heading for in the runner colour with the runner's name, and a runner's own next structure as a lime
-     * square.
+     * runner is heading for in the runner colour with the runner's name, a runner's own next structure as a lime
+     * square, where each runner stood at the last exposure scan as a hollow blue diamond with the name (the runner's own
+     * spot in magenta), the bounty runner as a face in a magenta frame, the rally point as a lime square naming the
+     * player gathered at. Marks that changed invert for one frame; a new exposure scan sweeps the rail once. The bounty
+     * runner is drawn after the tracked runner ({@link #bountyMarkers}), whose face would cover it; the bounty runner's
+     * own position is not drawn: their screen edge says it ({@link CardEdges}).
      */
     private static void cardMarkers(HudFrame f, int rx, int rw, int cx, float ppd) {
         String here = f.dimension.identifier().toString();
+        long changed = f.now - CardHints.changedAt();
+        boolean scan = false;
         for (CardHintsPayload.Mark mark : CardHints.marks()) {
             if (!mark.dimension().equals(here)) {
                 continue;
@@ -245,22 +269,46 @@ final class TopRail {
             BlockPos p = new BlockPos(mark.x(), (int) Math.floor(f.eye.y), mark.z());
             double bearing = HudLayout.bearing(f.eye, p.getX() + 0.5, p.getZ() + 0.5);
             String dist = Integer.toString(distance(f, p));
+            String named = mark.label().isEmpty() ? dist : mark.label() + " " + dist;
             switch (mark.kind()) {
                 case CardHintsPayload.AIRDROP -> marker(f, bearing, dist, Ui.MAG, rx, rw, cx, ppd, -1L);
-                case CardHintsPayload.ROUTE -> marker(f, bearing, mark.label().isEmpty() ? dist : mark.label() + " " + dist,
-                        Ui.RUN, rx, rw, cx, ppd, -1L);
-                default -> marker(f, bearing, dist, Ui.LIME, rx, rw, cx, ppd, -1L, true);
+                case CardHintsPayload.ROUTE -> marker(f, bearing, named, Ui.RUN, rx, rw, cx, ppd, -1L);
+                case CardHintsPayload.EXPOSED -> {
+                    marker(f, bearing, named, Ui.RUN, rx, rw, cx, ppd, changed, HOLLOW);
+                    scan = true;
+                }
+                case CardHintsPayload.EXPOSED_SELF -> {
+                    marker(f, bearing, dist, Ui.MAG, rx, rw, cx, ppd, changed, HOLLOW);
+                    scan = true;
+                }
+                case CardHintsPayload.BOUNTY, CardHintsPayload.BOUNTY_SELF -> {
+                    // The bounty runner goes on top of the tracked runner's face, in bountyMarkers; their own position
+                    // is shown on the screen edge instead of the rail.
+                }
+                case CardHintsPayload.RALLY -> marker(f, bearing, named, Ui.LIME, rx, rw, cx, ppd, changed, SQUARE);
+                default -> marker(f, bearing, dist, Ui.LIME, rx, rw, cx, ppd, -1L, SQUARE);
             }
+        }
+        if (scan) {
+            scanSweep(f, rx, rw, changed);
         }
     }
 
     private static void marker(HudFrame f, double bearing, String label, int color, int rx, int rw, int cx, float ppd, long markedAgo) {
-        marker(f, bearing, label, color, rx, rw, cx, ppd, markedAgo, false);
+        marker(f, bearing, label, color, rx, rw, cx, ppd, markedAgo, DIAMOND);
     }
 
-    /** One target on the rail: a diamond (a square for the goal) when in view, an edge chevron otherwise. */
     private static void marker(HudFrame f, double bearing, String label, int color, int rx, int rw, int cx, float ppd, long markedAgo,
                                boolean square) {
+        marker(f, bearing, label, color, rx, rw, cx, ppd, markedAgo, square ? SQUARE : DIAMOND);
+    }
+
+    /**
+     * One target on the rail: a diamond, a square (the goal, a rally point) or a hollow diamond (a past position) when
+     * in view, an edge chevron otherwise.
+     */
+    private static void marker(HudFrame f, double bearing, String label, int color, int rx, int rw, int cx, float ppd, long markedAgo,
+                               int shape) {
         GuiGraphicsExtractor g = f.g;
         int ry = HudLayout.RAIL_Y;
         float rel = HudLayout.wrap180(bearing - f.yaw);
@@ -270,6 +318,9 @@ final class TopRail {
         if (label.isEmpty()) {
             if (onRail) {
                 Ui.diamond(g, Math.round(cx + rel * ppd), ry + 6, 2, mc);
+                if (shape == HOLLOW) {
+                    Ui.diamond(g, Math.round(cx + rel * ppd), ry + 6, 0, Ui.INK);
+                }
             } else {
                 Ui.chevron(g, right ? rx + rw - 9 : rx + 4, ry + 4, right ? 1 : -1, mc, 5);
             }
@@ -279,11 +330,14 @@ final class TopRail {
         int tx;
         if (onRail) {
             int x = Math.round(cx + rel * ppd);
-            if (square) {
+            if (shape == SQUARE) {
                 Ui.fill(g, x - 3, ry + 3, x + 4, ry + 10, mc);
                 Ui.fill(g, x - 2, ry + 4, x + 3, ry + 9, Ui.INK);
             } else {
                 Ui.diamond(g, x, ry + 6, 3, mc);
+                if (shape == HOLLOW) {
+                    Ui.diamond(g, x, ry + 6, 1, Ui.INK);
+                }
             }
             tx = x + 6 + lw < rx + rw - 3 ? x + 6 : x - 6 - lw;
         } else {
@@ -334,6 +388,84 @@ final class TopRail {
         f.track = new GameHud.TrackMark(exit ? "exit" : "target", x, !onRail, name);
     }
 
+    /** The bounty runner, in this dimension only; drawn over the tracked runner's face when that is the same player. */
+    private static void bountyMarkers(HudFrame f, int rx, int rw, int cx, float ppd) {
+        CardHintsPayload.Mark mark = CardHints.first(CardHintsPayload.BOUNTY);
+        if (mark == null || !mark.dimension().equals(f.dimension.identifier().toString())) {
+            return;
+        }
+        BlockPos p = new BlockPos(mark.x(), (int) Math.floor(f.eye.y), mark.z());
+        double bearing = HudLayout.bearing(f.eye, p.getX() + 0.5, p.getZ() + 0.5);
+        String dist = Integer.toString(distance(f, p));
+        bountyMarker(f, mark.label(), bearing, mark.label().isEmpty() ? dist : mark.label() + " " + dist, rx, rw, cx, ppd);
+    }
+
+    /**
+     * The bounty runner: their face in a magenta frame with name and distance, or a magenta chevron off the rail. A
+     * one-pixel ring flashes around the frame for two frames every second and a half; reduced motion keeps it still.
+     */
+    private static void bountyMarker(HudFrame f, String name, double bearing, String label, int rx, int rw, int cx, float ppd) {
+        GuiGraphicsExtractor g = f.g;
+        int ry = HudLayout.RAIL_Y;
+        float rel = HudLayout.wrap180(bearing - f.yaw);
+        int lw = f.font.width(label);
+        int tx;
+        if (Math.abs(rel) <= 76) {
+            int x = Math.round(cx + rel * ppd);
+            if (!Ui.reduce() && Ui.first(f.now % 1500L, 2)) {
+                Ui.frame(g, x - 7, ry - 1, 14, 14, Ui.PAPER);
+            }
+            Ui.fill(g, x - 5, ry + 1, x + 5, ry + 11, Ui.MAG);
+            Ui.face(g, name, x - 4, ry + 2, 1);
+            tx = x + 8 + lw < rx + rw - 3 ? x + 8 : x - 8 - lw;
+        } else {
+            boolean right = rel > 0;
+            int ex = right ? rx + rw - 9 : rx + 4;
+            Ui.chevron(g, ex, ry + 4, right ? 1 : -1, Ui.MAG, 5);
+            tx = right ? ex - 4 - lw : ex + 7;
+        }
+        Ui.fill(g, tx - 1, ry + 1, tx + lw + 1, ry + 11, Ui.alpha(Ui.INK, 0.8F));
+        Ui.text(g, f.font, label, tx, ry + 2, Ui.PAPER, false);
+    }
+
+    /** A new exposure scan: a paper bar crosses the rail once, left to right, in four steps; none with reduced motion. */
+    private static void scanSweep(HudFrame f, int rx, int rw, long dt) {
+        if (Ui.reduce() || dt < 0) {
+            return;
+        }
+        int step = (int) (dt / (SWEEP_STEP_FRAMES * Ui.FRAME_MS));
+        if (step > 3) {
+            return;
+        }
+        int x = rx + Math.round((rw - 2) * (step + 1) / 4.0F) - 2;
+        Ui.fill(f.g, x, HudLayout.RAIL_Y + 1, x + 2, HudLayout.RAIL_Y + HudLayout.RAIL_H - 1, Ui.alpha(Ui.PAPER, 0.7F));
+    }
+
+    /**
+     * Static over a blacked-out compass's rail: short grey dashes at pseudo-random spots that change every six frames;
+     * reduced motion keeps one pattern.
+     */
+    private static void blackoutStatic(HudFrame f, int rx, int rw) {
+        int ry = HudLayout.RAIL_Y;
+        int rh = HudLayout.RAIL_H;
+        long frame = Ui.reduce() ? 0L : (long) (f.now / (6 * Ui.FRAME_MS));
+        for (int x = rx + 2; x < rx + rw - 3; x += 3) {
+            long h = mix(x * 0x9E3779B97F4A7C15L + frame * 0xC2B2AE3D27D4EB4FL);
+            if ((h & 3) == 0) {
+                continue;
+            }
+            int y = ry + 1 + (int) ((h >>> 8) % Math.max(1, rh - 3));
+            int len = 1 + (int) ((h >>> 16) & 1);
+            Ui.fill(f.g, x, y, x + 2, y + len, Ui.alpha((h >>> 20 & 1) == 0 ? Ui.PAPER : Ui.MUTED, 0.45F));
+        }
+    }
+
+    private static long mix(long z) {
+        z = (z ^ z >>> 33) * 0xFF51AFD7ED558CCDL;
+        z = (z ^ z >>> 33) * 0xC4CEB9FE1A85EC53L;
+        return z ^ z >>> 33;
+    }
+
     private static int distance(HudFrame f, BlockPos pos) {
         return (int) Math.round(f.eye.distanceTo(Vec3.atCenterOf(pos)));
     }
@@ -367,14 +499,15 @@ final class TopRail {
                     : key.equals(ELSEWHERE_KEY) ? Mode.ELSEWHERE
                     : key.equals(NONE_KEY) ? Mode.NONE
                     : key.equals(JAMMED_KEY) ? Mode.JAMMED
+                    : key.equals(SILENCED_KEY) ? Mode.SILENCED
                     : Mode.UNKNOWN;
             String first = title == null || title.getArgs().length == 0 ? null : argText(title.getArgs()[0]);
             int jam = -1;
-            if (mode == Mode.JAMMED) {
+            if (mode == Mode.JAMMED || mode == Mode.SILENCED) {
                 try {
                     jam = first == null ? 0 : Integer.parseInt(first);
                 } catch (NumberFormatException e) {
-                    // The countdown is only shown on the chip; an unreadable one still marks the compass as jammed.
+                    // The countdown is only shown on the chip; an unreadable one still marks the compass as blacked out.
                     jam = 0;
                 }
             }
@@ -448,7 +581,7 @@ final class TopRail {
     }
 
     /**
-     * What the tracking compass cannot show on the rail: jammed (alert, with the time left), the target's exit (the
+     * What the tracking compass cannot show on the rail: silenced or jammed (alert, with the time left), the target's exit (the
      * rail marks the spot, the chip names the runner), the target in another dimension, no runner to track. A runner
      * on the rail needs no chip; the marker names them.
      */
@@ -460,6 +593,8 @@ final class TopRail {
         String runner = track.name() == null ? "" : track.name();
         return cy + switch (track.mode()) {
             case JAMMED -> chip(f, "jam", cy, true, new Part(HudLayout.tr("hud2.chip.jammed"), Ui.MAG),
+                    new Part(HudLayout.clock(track.jamSeconds() * 1000L), Ui.PAPER));
+            case SILENCED -> chip(f, "silence", cy, true, new Part(HudLayout.tr("hud2.chip.silenced"), Ui.MAG),
                     new Part(HudLayout.clock(track.jamSeconds() * 1000L), Ui.PAPER));
             case EXIT -> chip(f, "track_exit", cy, tracking, new Part(runner, Ui.RUN),
                     new Part(HudLayout.tr("hud2.chip.track_portal"), Ui.MUTED));

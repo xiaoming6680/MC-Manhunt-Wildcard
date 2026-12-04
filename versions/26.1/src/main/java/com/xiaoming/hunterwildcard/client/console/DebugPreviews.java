@@ -9,7 +9,6 @@ import com.xiaoming.hunterwildcard.client.hud.DeathWaitOverlay;
 import com.xiaoming.hunterwildcard.client.hud.EffectPanels;
 import com.xiaoming.hunterwildcard.client.hud.GameHud;
 import com.xiaoming.hunterwildcard.client.hud.KillFlash;
-import com.xiaoming.hunterwildcard.client.hud.SwapCross;
 import com.xiaoming.hunterwildcard.client.hud.WildcardDrawOverlay;
 import com.xiaoming.hunterwildcard.client.render.BoundaryFenceClient;
 import com.xiaoming.hunterwildcard.client.render.WorldFxClient;
@@ -23,7 +22,6 @@ import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.SyncConfigPaylo
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
 import com.xiaoming.hunterwildcard.wildcard.WildcardCatalog;
 import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
-import com.xiaoming.hunterwildcard.wildcard.rules.StayAwayRule;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
@@ -84,7 +82,6 @@ public final class DebugPreviews {
     }
 
     static final List<Preview> PREVIEWS = List.of(
-            new Preview("screen", "", "swap", ALWAYS, SwapCross::start),
             new Preview("screen", "", "kill", ALWAYS, KillFlash::start),
             new Preview("screen", "", "backrooms", () -> !BackroomsClient.isCovered(), DebugPreviews::backrooms),
             new Preview("hud", "wildcard", "reveal", ALWAYS, DebugPreviews::reveal),
@@ -97,7 +94,6 @@ public final class DebugPreviews {
             new Preview("hud", "combat", "death", () -> !DeathWaitOverlay.isVisible(), DebugPreviews::death),
             new Preview("world", "teleport", "blink_drop", ALWAYS, () -> blink(FxBurstPayload.DROP)),
             new Preview("world", "teleport", "blink_step", ALWAYS, () -> blink(FxBurstPayload.STEP)),
-            new Preview("world", "teleport", "blink_shift", ALWAYS, () -> blink(FxBurstPayload.SHIFT)),
             new Preview("world", "marks", "bomb", ALWAYS, DebugPreviews::bomb),
             new Preview("world", "marks", "rage", ALWAYS, DebugPreviews::rage),
             new Preview("world", "marks", "tag", ALWAYS, DebugPreviews::tag),
@@ -213,17 +209,16 @@ public final class DebugPreviews {
         WildcardDrawOverlay.start(cards.get(ThreadLocalRandom.current().nextInt(cards.size())).id());
     }
 
-    /** The current-card panel with a meter of each kind under it: weapon heat, a band, cells, a timer, a countdown. */
+    /** The current-card panel with a meter of each kind under it: weapon heat, a band, cells with a timer, a countdown. */
     private static void card() {
         cancel("card");
         WildcardDrawOverlay.setIntro(true, WildcardIds.WORLD_TILT, HunterWildcardText.key("wildcard.world_tilt.description"));
         EffectPanels.setWeaponOverheat(2, 4, true);
         CardMeters.set(WildcardIds.BLOOD_RAGE, 1, 1, 0, 1, true);
-        CardMeters.set(WildcardIds.STAY_AWAY, StayAwayRule.STRIKES - 2, StayAwayRule.STRIKES, 0, 1, true);
         CardMeters.set(WildcardIds.SHADOW_STEP, 2, 3, 240, 400, true);
         CardMeters.set(WildcardIds.WORLD_TILT, HunterWildcardPackets.COUNTDOWN_NEXT, 1, 200, 600, true);
         later("card", CARD_MS, () -> {
-            for (String card : List.of(WildcardIds.BLOOD_RAGE, WildcardIds.STAY_AWAY, WildcardIds.SHADOW_STEP, WildcardIds.WORLD_TILT)) {
+            for (String card : List.of(WildcardIds.BLOOD_RAGE, WildcardIds.SHADOW_STEP, WildcardIds.WORLD_TILT)) {
                 if (!ClientGameStatus.isWildcardActive(card)) {
                     CardMeters.set(card, 0, 1, 0, 1, false);
                 }
@@ -298,7 +293,7 @@ public final class DebugPreviews {
     private static void tag() {
         int color = sideColor();
         markSelf(MARK_TICKS, List.of(
-                mark(FxMarksPayload.TAG, MARK_TICKS, 0, color, HunterWildcardText.wildcardNameKey(WildcardIds.STAY_AWAY)),
+                mark(FxMarksPayload.TAG, MARK_TICKS, 0, color, HunterWildcardText.wildcardNameKey(WildcardIds.DEADLINE)),
                 mark(FxMarksPayload.TAG, MARK_TICKS, 0, color, HunterWildcardText.wildcardNameKey(WildcardIds.BLOOD_RAGE))));
     }
 

@@ -34,7 +34,7 @@ final class WildPage {
     private static final int CARD_W = CardFace.W;
     private static final int CARD_H = CardFace.H;
     private static final int GAP = 5;
-    private static final String[] TABS = {"all", "combat", "mobility", "vision", "world"};
+    private static final String[] TABS = {"all", "situation", "encounter"};
     private static final String[] LEAN_IDS = CardFace.LEAN_IDS;
     private static final int[] LEAN_COLORS = CardFace.LEAN_COLORS;
     private static final float[] FLIP = {0.75F, 0.42F, 0.12F, 0.12F, 0.42F, 0.75F, 1.0F};
@@ -590,7 +590,7 @@ final class WildPage {
     }
 
     private static String categoryId(Card card) {
-        return card.category().name().toLowerCase(Locale.ROOT);
+        return card.deck().name().toLowerCase(Locale.ROOT);
     }
 
     private static String name(String id) {

@@ -25,17 +25,13 @@ final class FxScenes {
     static int duration(FxBurstPayload fx) {
         return switch (fx.style()) {
             case FxBurstPayload.STEP -> fx.arrive() ? arrivalDelay(fx) + 9 : 8;
-            case FxBurstPayload.SHIFT -> fx.arrive() ? arrivalDelay(fx) + 16 : 16;
             default -> fx.arrive() ? 18 : 14;
         };
     }
 
     /** Ticks an arrival waits for the streak's head; none when there is no streak. */
     private static int arrivalDelay(FxBurstPayload fx) {
-        if (!hasStreak(fx)) {
-            return 0;
-        }
-        return fx.style() == FxBurstPayload.STEP ? 2 : 4;
+        return hasStreak(fx) ? 2 : 0;
     }
 
     private static boolean hasStreak(FxBurstPayload fx) {
@@ -53,12 +49,10 @@ final class FxScenes {
         int core = FxDraw.whiter(c);
         if (!fx.arrive()) {
             if (hasStreak(fx)) {
-                comet(d, fx.style() == FxBurstPayload.STEP ? 3.0F : 5.0F, t, x, y + 1.0, z, lx, ly + 1.0, lz, c, core,
-                        fx.style() == FxBurstPayload.STEP ? 0.12F : 0.15F);
+                comet(d, 3.0F, t, x, y + 1.0, z, lx, ly + 1.0, lz, c, core, 0.12F);
             }
             switch (fx.style()) {
                 case FxBurstPayload.STEP -> stepOut(d, t / 8.0F, x, y, z, c, core);
-                case FxBurstPayload.SHIFT -> shiftOut(d, t / 16.0F, seed, x, y, z, c, core);
                 default -> dropOut(d, t / 14.0F, seed, x, y, z, c, core);
             }
             return;
@@ -69,7 +63,6 @@ final class FxScenes {
         }
         switch (fx.style()) {
             case FxBurstPayload.STEP -> stepIn(d, local / 9.0F, x, y, z, c, core);
-            case FxBurstPayload.SHIFT -> shiftIn(d, local / 16.0F, seed, x, y, z, c, core);
             default -> dropIn(d, local / 18.0F, seed, x, y, z, c, core);
         }
     }
@@ -131,38 +124,6 @@ final class FxScenes {
         d.column(x, y, z, half, 2.0F, c, strength);
         d.column(x, y, z, half * 0.3F, 2.0F, core, strength);
         d.ring(x, y + 0.04, z, 0.2F + 1.1F * out(p), 0.2F, c, 1.0F - p);
-    }
-
-    /** Space Shift away: a wide ring pulled in, motes spiralling into a narrowing column. */
-    private static void shiftOut(FxDraw d, float p, int seed, double x, double y, double z, int c, int core) {
-        float fade = 1.0F - p;
-        float half = 0.5F * (float) Math.pow(fade, 1.5);
-        d.column(x, y, z, half, 2.6F, c, fade);
-        d.column(x, y, z, half * 0.3F, 2.6F, core, fade);
-        if (p < 0.7F) {
-            float q = p / 0.7F;
-            d.ring(x, y + 0.04, z, 0.1F + 1.7F * (1.0F - out(q)), 0.3F, c, 1.0F - q);
-        }
-        spiral(d, seed, x, y, z, 1.3F * fade, p * 6.0F, c, core, fade);
-    }
-
-    /** Space Shift in: a column that fades, a ring pushed out, motes spiralling outwards. */
-    private static void shiftIn(FxDraw d, float p, int seed, double x, double y, double z, int c, int core) {
-        float fade = 1.0F - p;
-        float half = 0.5F * (float) Math.pow(fade, 1.2);
-        d.column(x, y, z, half, 2.6F, c, fade);
-        d.column(x, y, z, half * 0.3F, 2.6F, core, fade);
-        d.ring(x, y + 0.04, z, 0.2F + 1.8F * out(p), 0.3F, c, fade);
-        spiral(d, seed, x, y, z, 0.2F + 1.2F * out(p), -p * 6.0F, c, core, fade);
-    }
-
-    private static void spiral(FxDraw d, int seed, double x, double y, double z, float radius, float turn, int c, int core,
-            float strength) {
-        for (int i = 0; i < 8; i++) {
-            double a = i * Math.PI / 4.0 + turn;
-            double sy = y + 0.2 + 2.0 * rand(seed, i);
-            d.spark(x + Math.cos(a) * radius, sy, z + Math.sin(a) * radius, 0.11F, i % 2 == 0 ? core : c, strength);
-        }
     }
 
     /**

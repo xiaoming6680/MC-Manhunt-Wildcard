@@ -1,7 +1,9 @@
 package com.xiaoming.hunterwildcard.mixin;
 
 import com.xiaoming.hunterwildcard.game.GameManager;
+import com.xiaoming.hunterwildcard.wildcard.WildcardRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.WindChargeBrawlRule;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.projectile.hurtingprojectile.windcharge.WindCharge;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -19,13 +21,15 @@ public class WindChargeEntityMixin {
     )
     private float hunterwildcard$boostWindChargeExplosion(float power) {
         GameManager gameManager = GameManager.getInstance();
-        // Only charges thrown by players in the round; dispensers and breezes keep vanilla power.
-        boolean thrownByParticipant = ((WindCharge) (Object) this).getOwner() instanceof net.minecraft.server.level.ServerPlayer owner
-                && gameManager.isWildcardParticipant(owner);
-        if (thrownByParticipant && gameManager.getWildcardManager().getActiveRule() instanceof WindChargeBrawlRule windChargeBrawlRule) {
-            return power * windChargeBrawlRule.getExplosionPowerMultiplier(gameManager.getConfig());
+        // Only charges thrown by players the card plays for; dispensers and breezes keep vanilla power.
+        if (!(((WindCharge) (Object) this).getOwner() instanceof ServerPlayer owner) || !gameManager.isWildcardParticipant(owner)) {
+            return power;
         }
-
-        return power;
+        // The thrower's fight, else the card the whole round plays (the debug page can start it there).
+        WildcardRule rule = gameManager.getEncounterManager().ruleFor(owner);
+        if (rule == null) {
+            rule = gameManager.getWildcardManager().getActiveRule();
+        }
+        return rule instanceof WindChargeBrawlRule brawl ? power * brawl.getExplosionPowerMultiplier(gameManager.getConfig()) : power;
     }
 }

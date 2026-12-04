@@ -53,8 +53,6 @@ public class ModConfig {
     public int actionBarIntervalSeconds = 1;
     public int hunterRadarWarningDistance = 64;
     public int supplyDropIntervalSeconds = 60;
-    public int spaceShiftIntervalSeconds = 60;
-    public int blockDecaySeconds = 5;
     public int pearlFrenzyMaxPearls = 8;
     public int pearlFrenzyIntervalSeconds = 20;
     public int windChargeBrawlIntervalSeconds = 5;
@@ -128,6 +126,8 @@ public class ModConfig {
     public boolean shopEnabled = true;
     /** Weights the wildcard draw by distance and by which side is behind; off draws from the plain pool. */
     public boolean adaptiveWildcardDraw = true;
+    /** Encounter cards: a fight between a hunter and a runner draws a card that applies to the players of that fight. */
+    public boolean encounterCards = true;
 
     // Newer wildcards and the draw weighting. Ranges and transport live in CardTuning.
     /** Rubber band: hunter speed by distance to the nearest runner (Nether blocks count 8 times). */
@@ -155,11 +155,6 @@ public class ModConfig {
     public int progressBlazeRods = 6;
     public int progressEnderPearls = 12;
     public int loanerGearSharpness = 3;
-    /** Safety net: a saved player is put back where they stood this many seconds earlier. */
-    public int safetyNetRewindSeconds = 5;
-    public int safetyNetResistanceSeconds = 5;
-    public int safetyNetResistanceLevel = 5;
-    public int underdogHealthPercent = 200;
     public int underdogEffectLevel = 2;
     public int deadlineDurationSeconds = 180;
     public int deadlineBlazeRods = 2;
@@ -175,9 +170,22 @@ public class ModConfig {
     public int harvestBarterPearlChancePercent = 50;
     public int harvestBarterPearlMin = 4;
     public int harvestBarterPearlMax = 8;
-    public int harvestOreMultiplier = 3;
-    /** Draw weighting: melee cards leave the pool while the nearest hunter and runner are farther apart than this. */
-    public int drawMeleeMaxBlocks = 300;
+    /** Exposure: every runner is marked on the hunters' compass rail this often. */
+    public int exposureScanSeconds = 30;
+    /** Regroup: the warning before each side is moved to its anchor. */
+    public int regroupDelaySeconds = 5;
+    public int bountySeconds = 120;
+    public int bountyRewardLives = 1;
+    /** Encounter cards: a fight ends after this long without a hit between a hunter and a runner. */
+    public int encounterCalmSeconds = 20;
+    /** A fight ends once no hunter and runner of it are within this distance of each other. */
+    public int encounterSeparationBlocks = 64;
+    /** Players this close to either side of the first hit join the fight. */
+    public int encounterJoinRadiusBlocks = 32;
+    /** No new fight starts for this long after one ended. */
+    public int encounterCooldownSeconds = 90;
+    /** A fight (and its card) ends after this long at the most. */
+    public int encounterMaxSeconds = 90;
     /** Runners count as behind for this long after one of them died. */
     public int drawRunnerRecentDeathSeconds = 180;
     /** Hunters count as behind when no runner died for this long and every runner is farther than the distance below. */
@@ -223,9 +231,6 @@ public class ModConfig {
                 config.wildcardPace = inferWildcardPace(config);
             }
             ModConfig defaults = new ModConfig();
-            if (json == null || !json.has("blockDecaySeconds")) {
-                config.blockDecaySeconds = defaults.blockDecaySeconds;
-            }
             if (json == null || !json.has("pearlFrenzyMaxPearls")) {
                 config.pearlFrenzyMaxPearls = defaults.pearlFrenzyMaxPearls;
             }
@@ -271,12 +276,9 @@ public class ModConfig {
             }
         }
         if (revision < 2) {
-            // Revision 2: wildcard balance pass (radar warning range, block decay, pearl frenzy).
+            // Revision 2: wildcard balance pass (radar warning range, pearl frenzy).
             if (config.hunterRadarWarningDistance == 40) {
                 config.hunterRadarWarningDistance = 64;
-            }
-            if (config.blockDecaySeconds == 10) {
-                config.blockDecaySeconds = 5;
             }
             if (config.pearlFrenzyMaxPearls == 4) {
                 config.pearlFrenzyMaxPearls = 8;
@@ -305,16 +307,10 @@ public class ModConfig {
 
     private static final Map<String, String> LEGACY_TOGGLE_FIELDS = Map.ofEntries(
             Map.entry("enableSupplyDrop", "supply_drop"),
-            Map.entry("enableHunterRadar", "hunter_radar"),
-            Map.entry("enableHungerChase", "hunger_chase"),
             Map.entry("enableWeaponOverheat", "weapon_overheat"),
-            Map.entry("enableBlockDecay", "block_decay"),
-            Map.entry("enablePearlFrenzy", "pearl_frenzy"),
             Map.entry("enableWindChargeBrawl", "wind_charge_brawl"),
             Map.entry("enableBloodRage", "blood_rage"),
-            Map.entry("enableTinyPlayers", "tiny_players"),
             Map.entry("enableWhoAreYou", "who_are_you"),
-            Map.entry("enableStayAway", "stay_away"),
             Map.entry("enableBackrooms", "backrooms")
     );
 
@@ -358,9 +354,7 @@ public class ModConfig {
         actionBarIntervalSeconds = clampSeconds(actionBarIntervalSeconds);
         hunterRadarWarningDistance = clampPositive(hunterRadarWarningDistance);
         supplyDropIntervalSeconds = clampSeconds(supplyDropIntervalSeconds);
-        spaceShiftIntervalSeconds = clampSeconds(spaceShiftIntervalSeconds);
         normalizeWildcardToggles();
-        blockDecaySeconds = clampSeconds(blockDecaySeconds);
         pearlFrenzyMaxPearls = clampPositive(pearlFrenzyMaxPearls);
         pearlFrenzyIntervalSeconds = clampSeconds(pearlFrenzyIntervalSeconds);
         windChargeBrawlIntervalSeconds = clampSeconds(windChargeBrawlIntervalSeconds);
@@ -421,8 +415,6 @@ public class ModConfig {
         actionBarIntervalSeconds = other.actionBarIntervalSeconds;
         hunterRadarWarningDistance = other.hunterRadarWarningDistance;
         supplyDropIntervalSeconds = other.supplyDropIntervalSeconds;
-        spaceShiftIntervalSeconds = other.spaceShiftIntervalSeconds;
-        blockDecaySeconds = other.blockDecaySeconds;
         pearlFrenzyMaxPearls = other.pearlFrenzyMaxPearls;
         pearlFrenzyIntervalSeconds = other.pearlFrenzyIntervalSeconds;
         windChargeBrawlIntervalSeconds = other.windChargeBrawlIntervalSeconds;
@@ -480,6 +472,7 @@ public class ModConfig {
         reachDistance = other.reachDistance;
         shopEnabled = other.shopEnabled;
         adaptiveWildcardDraw = other.adaptiveWildcardDraw;
+        encounterCards = other.encounterCards;
         CardTuning.copy(other, this);
         validate();
     }
@@ -525,8 +518,6 @@ public class ModConfig {
         wildcardDurationMaxSeconds = other.wildcardDurationMaxSeconds;
         hunterRadarWarningDistance = other.hunterRadarWarningDistance;
         supplyDropIntervalSeconds = other.supplyDropIntervalSeconds;
-        spaceShiftIntervalSeconds = other.spaceShiftIntervalSeconds;
-        blockDecaySeconds = other.blockDecaySeconds;
         pearlFrenzyMaxPearls = other.pearlFrenzyMaxPearls;
         pearlFrenzyIntervalSeconds = other.pearlFrenzyIntervalSeconds;
         windChargeBrawlIntervalSeconds = other.windChargeBrawlIntervalSeconds;
@@ -562,6 +553,7 @@ public class ModConfig {
         hunterRunnerKillTarget = other.hunterRunnerKillTarget;
         enabledWildcards = new LinkedHashMap<>(other.enabledWildcards);
         adaptiveWildcardDraw = other.adaptiveWildcardDraw;
+        encounterCards = other.encounterCards;
         CardTuning.copy(other, this);
         validate();
     }
@@ -667,16 +659,8 @@ public class ModConfig {
         return secondsToTicks(actionBarIntervalSeconds);
     }
 
-    public int getSpaceShiftIntervalTicks() {
-        return secondsToTicks(spaceShiftIntervalSeconds);
-    }
-
     public int getSupplyDropIntervalTicks() {
         return secondsToTicks(supplyDropIntervalSeconds);
-    }
-
-    public int getBlockDecayTicks() {
-        return secondsToTicks(blockDecaySeconds);
     }
 
     public int getPearlFrenzyIntervalTicks() {

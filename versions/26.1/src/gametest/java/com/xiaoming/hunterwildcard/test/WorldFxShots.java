@@ -31,7 +31,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The mod's own world effects on a stage in front of the camera: the three teleport styles leaving and arriving, a
+ * The mod's own world effects on a stage in front of the camera: the two teleport styles leaving and arriving, a
  * thrown bomb's fuse ring, Last Stand's heartbeat and the reasons glowing players glow (one behind a wall). A stand-in
  * without the mod must get the old portal particles and sound instead of the effect.
  */
@@ -91,26 +91,21 @@ final class WorldFxShots {
     }
 
     /**
-     * Left: a hunter dropped in from far away (no streak). Middle: a runner's short blink. Right: a runner and a
-     * hunter trading places, their streaks crossing. Shot early (departures collapsing, streak heads flying) and
-     * after the arrivals have started.
+     * Left: a hunter dropped in from far away (no streak). Right: a runner's short blink. Shot early (departures
+     * collapsing, the streak head flying) and after the arrivals have started.
      */
     private static void blinks(ClientGameTestContext c, TestSingleplayerContext world, Vec3 home) {
         List<ServerPlayer> bots = new ArrayList<>();
         world.getServer().runOnServer(server -> {
             ServerPlayer dropped = TestBots.add(server, "FxDropped", PlayerRole.HUNTER, home.add(-5.0, 0.0, 9.0));
             ServerPlayer stepper = TestBots.add(server, "FxStepper", PlayerRole.RUNNER, home.add(0.5, 0.0, 9.5));
-            ServerPlayer runner = TestBots.add(server, "FxShiftA", PlayerRole.RUNNER, home.add(6.0, 0.0, 10.0));
-            ServerPlayer hunter = TestBots.add(server, "FxShiftB", PlayerRole.HUNTER, home.add(3.5, 0.0, 7.0));
-            bots.addAll(List.of(dropped, stepper, runner, hunter));
+            bots.addAll(List.of(dropped, stepper));
             ServerLevel level = dropped.level();
             WorldFx.blink(dropped, level, home.add(-40.0, 0.0, 50.0), level, home.add(-5.0, 0.0, 9.0), FxBurstPayload.DROP);
             WorldFx.blink(stepper, level, home.add(-1.5, 0.0, 7.0), level, home.add(0.5, 0.0, 9.5), FxBurstPayload.STEP);
-            WorldFx.blink(runner, level, home.add(3.5, 0.0, 7.0), level, home.add(6.0, 0.0, 10.0), FxBurstPayload.SHIFT);
-            WorldFx.blink(hunter, level, home.add(6.0, 0.0, 10.0), level, home.add(3.5, 0.0, 7.0), FxBurstPayload.SHIFT);
         });
         c.waitTicks(2);
-        check(c.computeOnClient(client -> WorldFxClient.burstCount()) >= 7,
+        check(c.computeOnClient(client -> WorldFxClient.burstCount()) >= 3,
                 "The client with the mod draws both ends of every blink in view");
         c.takeScreenshot("fx-blink-early");
         c.waitTicks(4);
@@ -154,7 +149,7 @@ final class WorldFxShots {
         List<ServerPlayer> bots = new ArrayList<>();
         world.getServer().runOnServer(server -> {
             ServerPlayer raging = TestBots.add(server, "FxLastStand", PlayerRole.RUNNER, home.add(-2.0, 0.0, 6.0));
-            ServerPlayer seen = TestBots.add(server, "FxRadar", PlayerRole.RUNNER, home.add(2.5, 0.0, 7.0));
+            ServerPlayer seen = TestBots.add(server, "FxDeadline", PlayerRole.RUNNER, home.add(2.5, 0.0, 7.0));
             ServerPlayer hidden = TestBots.add(server, "FxHidden", PlayerRole.HUNTER, home.add(0.5, 0.0, 14.0));
             bots.addAll(List.of(raging, seen, hidden));
             ServerLevel level = raging.level();
@@ -169,9 +164,9 @@ final class WorldFxShots {
             }
             FxMarks.rage(raging, 400);
             FxMarks.tag(raging, HunterWildcardText.wildcardNameKey(WildcardIds.BLOOD_RAGE), 400);
-            FxMarks.tag(seen, HunterWildcardText.wildcardNameKey(WildcardIds.HUNTER_RADAR), 400);
+            FxMarks.tag(seen, HunterWildcardText.wildcardNameKey(WildcardIds.DEADLINE), 400);
             FxMarks.tag(seen, HunterWildcardText.key("hud.glow.killer"), 400);
-            FxMarks.tag(hidden, HunterWildcardText.wildcardNameKey(WildcardIds.STILL_GLOW), 400);
+            FxMarks.tag(hidden, HunterWildcardText.wildcardNameKey(WildcardIds.BACKROOMS), 400);
         });
         c.waitTicks(6);
         check(c.computeOnClient(client -> WorldFxClient.markCount(FxMarksPayload.TAG)) == 4,

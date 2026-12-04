@@ -15,7 +15,7 @@ final class DrawOverlayAssertions {
         context.runOnClient(client -> {
             client.options.guiScale().set(3);
             client.setScreen(null);
-            WildcardDrawOverlay.setIntro(true, "flash", "hunterwildcard.wildcard.flash.description");
+            WildcardDrawOverlay.setIntro(true, "world_tilt", "hunterwildcard.wildcard.world_tilt.description");
             GameStatusHud.setObjective(true, "Survive for 04:35", "runner", "Hunter kills: 4 / 10");
             CombatFeed.kill("HunterLongName123", "RunnerLongName456", 4, 10, false);
             CombatFeed.notice("Respawn", "Runner returned to the chase", "3 lives remaining", "respawn");
@@ -25,7 +25,7 @@ final class DrawOverlayAssertions {
         context.getInput().resizeWindow(1280, 720);
         context.waitTicks(5);
         context.takeScreenshot("draw-objective-before");
-        context.runOnClient(client -> WildcardDrawOverlay.start("flash"));
+        context.runOnClient(client -> WildcardDrawOverlay.start("world_tilt"));
         waitMillis(context, 350);
         context.takeScreenshot("draw-objective-hidden");
         // An objective sync arriving during the reveal updates the status card; the reveal holds until it times out.
@@ -93,7 +93,7 @@ final class DrawOverlayAssertions {
 
     /**
      * Screenshots of the motion pieces that only show in a running round: the alert chip (next wildcard within ten
-     * seconds), the swap transition mid-way, and the console clock with its ruler. A made-up running sync is put in
+     * seconds), the kill flash mid-way, and the console clock with its ruler. A made-up running sync is put in
      * after the console's own sync request has been answered, and the real one is restored afterwards.
      */
     static void motionShots(ClientGameTestContext context, net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext world) {
@@ -128,17 +128,10 @@ final class DrawOverlayAssertions {
         context.waitTicks(4);
         context.takeScreenshot("hud-alert-chip");
         meterShots(context, () -> running(saved.get(), 8));
-        // The swap and the kill flash are post effects over the world; the HUD on top stays sharp. Each picture is set to
-        // a moment of the effect (seek), since a real wait between pictures is far longer than these effects; the
-        // picture itself comes a frame or two after that moment.
-        context.runOnClient(client -> com.xiaoming.hunterwildcard.client.hud.SwapCross.start());
-        context.takeScreenshot("hud-swap-0ms");
-        for (int ms : new int[] {50, 100, 140, 220, 320}) {
-            context.runOnClient(client -> com.xiaoming.hunterwildcard.client.hud.SwapCross.seek(ms));
-            context.takeScreenshot("hud-swap-" + ms + "ms");
-        }
+        // The kill flash is a post effect over the world; the HUD on top stays sharp. Each picture is set to a moment of
+        // the effect (seek), since a real wait between pictures is far longer than the effect; the picture itself comes a
+        // frame or two after that moment.
         context.runOnClient(client -> {
-            com.xiaoming.hunterwildcard.client.hud.SwapCross.seek(100_000L);
             running(saved.get(), 8);
             com.xiaoming.hunterwildcard.client.hud.CombatFeed.kill("HunterOne", "RunnerOne", 4, 10, false);
             com.xiaoming.hunterwildcard.client.hud.KillFlash.start();
@@ -172,21 +165,19 @@ final class DrawOverlayAssertions {
     }
 
     /**
-     * The wildcard meters under the card, all four at once (one wildcard runs at a time, so a round shows one; this
-     * only sets them side by side, without the weapon heat above them): settled, then just after a blink and a strike
-     * were spent, then a freeze about to end and a spent sword. Then the countdowns: World Tilt in its last seconds,
+     * The wildcard meters under the card, all three at once (one wildcard runs at a time, so a round shows one; this
+     * only sets them side by side, without the weapon heat above them): settled, then just after a blink was spent,
+     * then a freeze about to end. Then the countdowns: World Tilt in its last seconds,
      * a Backrooms reveal running out and a hunter's airdrop coming at the player.
      */
     private static void meterShots(ClientGameTestContext context, Runnable running) {
-        String[] cards = {WildcardIds.BLOOD_RAGE, WildcardIds.STAY_AWAY, WildcardIds.SHADOW_STEP, WildcardIds.SNEAK_FREEZE};
+        String[] cards = {WildcardIds.BLOOD_RAGE, WildcardIds.SHADOW_STEP, WildcardIds.SNEAK_FREEZE};
         context.runOnClient(client -> {
             running.run();
             com.xiaoming.hunterwildcard.client.hud.EffectPanels.setWeaponOverheat(0, 4, false);
             CardMeters.set(WildcardIds.BLOOD_RAGE, 1, 1, 0, 1, true);
-            CardMeters.set(WildcardIds.STAY_AWAY, com.xiaoming.hunterwildcard.wildcard.rules.StayAwayRule.STRIKES, com.xiaoming.hunterwildcard.wildcard.rules.StayAwayRule.STRIKES, 0, 1, true);
             CardMeters.set(WildcardIds.SHADOW_STEP, 3, 3, 0, 400, true);
             CardMeters.set(WildcardIds.SNEAK_FREEZE, HunterWildcardPackets.FREEZE_COOLING, 1, 180, 300, true);
-            CardMeters.set(WildcardIds.STAY_AWAY, com.xiaoming.hunterwildcard.wildcard.rules.StayAwayRule.STRIKES - 2, com.xiaoming.hunterwildcard.wildcard.rules.StayAwayRule.STRIKES, 0, 1, true);
             CardMeters.set(WildcardIds.SHADOW_STEP, 2, 3, 240, 400, true);
             for (String card : cards) {
                 CardMeters.seek(card, 10_000L, 10_000L);
@@ -195,15 +186,12 @@ final class DrawOverlayAssertions {
         context.waitTicks(2);
         context.takeScreenshot("hud-meters");
         context.runOnClient(client -> {
-            check(CardMeters.shown(WildcardIds.SHADOW_STEP) == 2 && CardMeters.shown(WildcardIds.STAY_AWAY) == com.xiaoming.hunterwildcard.wildcard.rules.StayAwayRule.STRIKES - 2,
-                    "The meters show the counts they were sent");
-            CardMeters.seek(WildcardIds.STAY_AWAY, 10_000L, 50L);
+            check(CardMeters.shown(WildcardIds.SHADOW_STEP) == 2, "The meters show the counts they were sent");
             CardMeters.seek(WildcardIds.SHADOW_STEP, 10_000L, 50L);
         });
         context.takeScreenshot("hud-meters-loss");
         context.runOnClient(client -> {
             CardMeters.set(WildcardIds.SNEAK_FREEZE, HunterWildcardPackets.FREEZE_FROZEN, 1, 16, 100, true);
-            CardMeters.set(WildcardIds.STAY_AWAY, 0, com.xiaoming.hunterwildcard.wildcard.rules.StayAwayRule.STRIKES, 0, 1, true);
             for (String card : cards) {
                 CardMeters.seek(card, 10_000L, 300L);
             }

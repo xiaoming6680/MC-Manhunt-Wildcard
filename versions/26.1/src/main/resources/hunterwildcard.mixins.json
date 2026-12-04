@@ -24,7 +24,6 @@
     "PlayerDisplayNameMixin",
     "ServerPlayerListNameMixin",
     "PlayerDropItemMixin",
-    "ItemEntityPickupMixin",
     "LivingEntityWaypointMixin",
     "TiltProjectileMixin",
     "MobEffectInstanceAccessor",
@@ -32,7 +31,6 @@
     "CardItemBundleMixin",
     "CardItemMenuMixin",
     "CardItemAdvancementMixin",
-    "StayAwaySwordDragonMixin",
     "DisplayInvoker",
     "BlockDisplayInvoker"
   ],

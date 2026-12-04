@@ -7,8 +7,6 @@ import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.CompassTargetEn
 import com.xiaoming.hunterwildcard.shop.ShopEffects;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
 import com.xiaoming.hunterwildcard.util.PlayerUtil;
-import com.xiaoming.hunterwildcard.wildcard.WildcardRule;
-import com.xiaoming.hunterwildcard.wildcard.rules.HunterRadarRule;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -22,6 +20,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
@@ -37,9 +36,10 @@ import net.minecraft.world.phys.Vec3;
  * they picked: sneak + right-click cycles through nearest / each runner, plain right-click opens a
  * selection menu. The item name always shows the current target and distance.
  *
- * <p>Shop effects: while a runner's Signal Jammer runs, every tracking compass spins with no target and the menu is
- * unavailable. A hunter with a Rift Tracker sees a runner who is in another dimension at the spot where that runner
- * left the hunter's dimension (usually the portal they took).</p>
+ * <p>Blackout: while the 「静默」 card or a runner's Signal Jammer runs, every tracking compass spins with no target and
+ * the menu is unavailable ({@link #blackout}); while both run, the compass names the silence. A hunter with a Rift
+ * Tracker from the shop sees a runner who is in another dimension at the spot where that runner left the hunter's
+ * dimension (usually the portal they took).</p>
  */
 public class CompassTracker {
     private static final String LEGACY_TRACKING_COMPASS_NAME = "追猎指南针";
@@ -48,9 +48,6 @@ public class CompassTracker {
 
     /** How far a compass given back on the ground may be from its hunter before a new one replaces it. */
     private static final double DROPPED_NEAR_SQR = 16.0 * 16.0;
-
-    /** How often the compasses refresh while the hunter radar card runs. */
-    public static final int RADAR_UPDATE_TICKS = 20;
 
     /** hunter -> chosen runner; absent means "nearest runner". */
     private final Map<UUID, UUID> selectedTargets = new HashMap<>();
@@ -61,6 +58,8 @@ public class CompassTracker {
     /** hunter -> the compass given back at their feet while their backpack was full; at most one each. */
     private final Map<UUID, ItemEntity> droppedCompasses = new HashMap<>();
     private ShopEffects shopEffects = new ShopEffects();
+    /** Server tick until which the 「静默」 card blacks the compasses out; 0 while it does not run. */
+    private int silenceUntilTick;
     private int updateTicks;
 
     public void setShopEffects(ShopEffects shopEffects) {
@@ -69,6 +68,7 @@ public class CompassTracker {
 
     public void reset() {
         updateTicks = 0;
+        silenceUntilTick = 0;
         discardDroppedCompasses();
         selectedTargets.clear();
         lastSeen.clear();
@@ -80,9 +80,42 @@ public class CompassTracker {
         updateTicks = Math.min(updateTicks, 1);
     }
 
-    public void tick(GameContext context, WildcardRule activeRule) {
+    /**
+     * The 「静默」 card runs for {@code ticks} more ticks; it renews this every tick, so the blackout ends with the card
+     * even when the card is stopped early.
+     */
+    public void silence(MinecraftServer server, int ticks) {
+        boolean starting = !silenced(server);
+        silenceUntilTick = server.getTickCount() + Math.max(1, ticks);
+        if (starting) {
+            refreshSoon();
+        }
+    }
+
+    /** The 「静默」 card ended: the compasses point at the runners again on the next tick. */
+    public void endSilence() {
+        silenceUntilTick = 0;
+        refreshSoon();
+    }
+
+    public boolean silenced(MinecraftServer server) {
+        return server != null && server.getTickCount() < silenceUntilTick;
+    }
+
+    /** True while every tracking compass spins with no target: the 「静默」 card or a runner's Signal Jammer runs. */
+    public boolean blackout(MinecraftServer server) {
+        return silenced(server) || shopEffects.jammed(server);
+    }
+
+    /** Seconds the blackout still lasts: the longer of the silence and the jamming; 0 while neither runs. */
+    public int blackoutSeconds(MinecraftServer server) {
+        int silence = silenced(server) ? (silenceUntilTick - server.getTickCount() + 19) / 20 : 0;
+        return Math.max(silence, shopEffects.jamSecondsLeft(server));
+    }
+
+    public void tick(GameContext context) {
         recordExits(context);
-        if (shopEffects.jammed(context.getServer())) {
+        if (blackout(context.getServer())) {
             // The countdown in the compass name changes every second.
             updateTicks = Math.min(updateTicks, 20);
         }
@@ -91,13 +124,8 @@ public class CompassTracker {
             return;
         }
 
-        updateTicks = interval(context.getConfig(), activeRule);
-        updateHunterCompasses(context, activeRule);
-    }
-
-    public static int interval(ModConfig config, WildcardRule activeRule) {
-        int normal = config.getCompassUpdateTicks();
-        return activeRule instanceof HunterRadarRule ? Math.min(normal, RADAR_UPDATE_TICKS) : normal;
+        updateTicks = context.getConfig().getCompassUpdateTicks();
+        updateHunterCompasses(context);
     }
 
     public void onConfigChanged(ModConfig config) {
@@ -236,8 +264,9 @@ public class CompassTracker {
 
     /** Right-click: opens the client-side selection menu. */
     public void openMenu(GameContext context, ServerPlayer hunter) {
-        if (shopEffects.jammed(context.getServer())) {
-            hunter.sendSystemMessage(HunterWildcardText.translatable("msg.compass.jammed").withStyle(ChatFormatting.LIGHT_PURPLE), true);
+        if (blackout(context.getServer())) {
+            hunter.sendSystemMessage(HunterWildcardText.translatable(silenced(context.getServer()) ? "msg.compass.silenced" : "msg.compass.jammed")
+                    .withStyle(ChatFormatting.LIGHT_PURPLE), true);
             return;
         }
         UUID selected = selectedTargets.get(hunter.getUUID());
@@ -297,18 +326,20 @@ public class CompassTracker {
         return PlayerUtil.findNearestRunner(hunter, runners);
     }
 
-    private void updateHunterCompasses(GameContext context, WildcardRule activeRule) {
+    private void updateHunterCompasses(GameContext context) {
         List<ServerPlayer> runners = trackableRunners(context);
-        boolean jammed = shopEffects.jammed(context.getServer());
+        MinecraftServer server = context.getServer();
+        boolean blackout = blackout(server);
+        String blackoutKey = silenced(server) ? "item.tracking_compass.silenced" : "item.tracking_compass.jammed";
         for (ServerPlayer hunter : context.getHunters()) {
             if (hunter.isSpectator()) {
                 continue;
             }
             giveCompass(hunter);
-            if (jammed) {
+            if (blackout) {
                 // A tracker without a target makes the vanilla compass spin.
                 updateCompassStacks(hunter, new LodestoneTracker(Optional.empty(), false),
-                        HunterWildcardText.translatable("item.tracking_compass.jammed", shopEffects.jamSecondsLeft(context.getServer())));
+                        HunterWildcardText.translatable(blackoutKey, blackoutSeconds(server)));
                 continue;
             }
             ServerPlayer runner = resolveTarget(context, hunter, runners);
@@ -322,9 +353,8 @@ public class CompassTracker {
 
             boolean sameDimension = runner.level() == hunter.level();
             boolean riftTracker = shopEffects.hasRiftTracker(hunter.getUUID());
-            // Hunter Radar and a bought Rift Tracker point across dimensions: to where the runner left the hunter's dimension.
-            BlockPos exit = sameDimension || !(riftTracker || activeRule instanceof HunterRadarRule)
-                    ? null : exitOf(runner.getUUID(), hunter.level().dimension());
+            // A bought Rift Tracker points across dimensions: to where the runner left the hunter's dimension.
+            BlockPos exit = sameDimension || !riftTracker ? null : exitOf(runner.getUUID(), hunter.level().dimension());
             GlobalPos globalPos;
             Component name;
             if (sameDimension) {

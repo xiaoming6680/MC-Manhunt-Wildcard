@@ -29,7 +29,7 @@ import net.minecraft.world.level.ExplosionDamageCalculator;
 import net.minecraft.world.level.Level;
 
 /**
- * Anything a participant throws out of their inventory explodes two seconds later (items pushed out of a full
+ * 「掉落物炸弹」 (encounter deck): anything a player of the fight throws out of their inventory explodes two seconds later (items pushed out of a full
  * inventory are not thrown and stay harmless). The blast hurts and knocks back players and mobs only: it never breaks
  * blocks and leaves dropped items, item frames, paintings, armor stands and vehicles alone, so the same item can be
  * picked up and thrown again.

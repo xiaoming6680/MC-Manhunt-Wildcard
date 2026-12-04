@@ -54,7 +54,8 @@ public final class CardPreview {
             swap = now;
         }
         String desc = ConsoleScreen.tr("console.card." + id + ".desc");
-        String noteText = card.event() ? ConsoleScreen.tr("console.wild.event_note") : "";
+        String noteText = card.event() ? ConsoleScreen.tr("console.wild.event_note")
+                : card.encounter() ? ConsoleScreen.tr("console.wild.encounter_note") : "";
         int noteMax = noteText.isEmpty() ? 0 : Ui.wrap(font, noteText, W - 16, NOTE_LINES).size();
         int pw = width(font, desc, noteMax, bottom);
         List<String> noteLines = noteText.isEmpty() ? List.of() : Ui.wrap(font, noteText, pw - 16, NOTE_LINES);
@@ -133,17 +134,17 @@ public final class CardPreview {
         return noteLines == 0 ? 0 : 4 + noteLines * 10;
     }
 
-    /** Title plate: WILDCARD, big-event tag and lean on top, the name in large type. */
+    /** Title plate: WILDCARD, big-event or encounter tag and lean on top, the name in large type. */
     private static void head(GuiGraphicsExtractor g, Font font, Card card, int pw, int plateColor) {
         Ui.plate(g, 0, 0, pw, 40, plateColor, 5);
         int tagColor = Ui.alpha(Ui.INK, 0.75F);
         String lean = CardFace.leanLabel(CardFace.leanIndex(card.lean()));
         int tagX = pw - 6 - font.width(lean);
         Ui.text(g, font, lean, tagX, 5, tagColor, false);
-        if (card.event()) {
-            String event = ConsoleScreen.tr("console.wild.event");
-            tagX -= font.width(event) + 9;
-            Ui.text(g, font, event, tagX, 5, tagColor, false);
+        if (card.event() || card.encounter()) {
+            String tag = ConsoleScreen.tr(card.event() ? "console.wild.event" : "console.wild.encounter");
+            tagX -= font.width(tag) + 9;
+            Ui.text(g, font, tag, tagX, 5, tagColor, false);
         }
         if (6 + Ui.spacedWidth(font, "WILDCARD", 1) + 4 <= tagX) {
             Ui.spaced(g, font, "WILDCARD", 6, 5, Ui.alpha(Ui.INK, 0.7F), 1);

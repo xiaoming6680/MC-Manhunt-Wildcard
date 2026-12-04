@@ -542,10 +542,13 @@ final class RulesPage {
         boolean boost = RulesDraft.speedrunBoost(d);
         boolean shop = d.shopEnabled;
         boolean draw = d.adaptiveWildcardDraw;
-        String[] titles = {tr("console.rules.chip.boost"), tr("console.rules.chip.shop"), tr("console.rules.chip.adaptive_draw")};
+        boolean encounter = d.encounterCards;
+        String[] titles = {tr("console.rules.chip.boost"), tr("console.rules.chip.shop"), tr("console.rules.chip.adaptive_draw"),
+                tr("console.rules.chip.encounter")};
         String[] states = {tr(boost ? "console.rules.chip.on" : "console.rules.chip.off"),
                 tr(shop ? "console.rules.chip.shop_on" : "console.rules.chip.off"),
-                tr(draw ? "console.rules.chip.on" : "console.rules.chip.off")};
+                tr(draw ? "console.rules.chip.on" : "console.rules.chip.off"),
+                tr(encounter ? "console.rules.chip.on" : "console.rules.chip.off")};
         int[] w = chipWidths(cw, 4, titles, states);
         ruleChip(g, "speedrunBoost", x, y, w[0], 22, "pearl", titles[0], states[0], boost, () -> RulesDraft.setSpeedrunBoost(!boost),
                 tr("console.rules.chip.boost_tip", d.piglinPearlChancePercent, d.blazeRodChancePercent));
@@ -555,8 +558,11 @@ final class RulesPage {
         x += w[1] + 4;
         ruleChip(g, "adaptiveDraw", x, y, w[2], 22, "dice", titles[2], states[2], draw,
                 () -> RulesDraft.d().adaptiveWildcardDraw = !draw,
-                tr("console.rules.chip.adaptive_draw_tip", d.drawMeleeMaxBlocks, times(d.drawBehindWeightPercent),
-                        times(d.drawAheadWeightPercent)));
+                tr("console.rules.chip.adaptive_draw_tip", times(d.drawBehindWeightPercent), times(d.drawAheadWeightPercent)));
+        x += w[2] + 4;
+        ruleChip(g, "encounterCards", x, y, w[3], 22, "xsword", titles[3], states[3], encounter,
+                () -> RulesDraft.d().encounterCards = !encounter,
+                tr("console.rules.chip.encounter_tip", d.encounterCalmSeconds, d.encounterSeparationBlocks, d.encounterCooldownSeconds));
     }
 
     /** A percentage as a factor without trailing zeros: 300 → "3", 25 → "0.25". */

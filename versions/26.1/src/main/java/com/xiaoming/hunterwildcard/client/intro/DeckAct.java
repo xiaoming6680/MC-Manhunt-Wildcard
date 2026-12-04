@@ -19,11 +19,10 @@ import org.lwjgl.glfw.GLFW;
 /**
  * Step 3, wildcards: a deck the player draws from, with the same countdown, drop, flip and description the HUD shows
  * in a round, so the real draw is familiar. A drawn card flies from the deck along an arc, flips to its face, sheds
- * shards and shakes the stage ("rules changed"); a big event lays magenta hazard stripes behind it. A few cards act
- * out their effect for a moment: World Tilt tips the card, Tiny Players shrinks it, Flash sends speed lines across,
- * Backrooms! washes the stage yellow. After a short hold the card docks in the corner as the HUD's current card, with a
- * note that the active card stays at the top left of the screen. The deck can be drawn again; each draw is a card not
- * drawn yet.
+ * shards and shakes the stage ("rules changed"); a big event lays magenta hazard stripes behind it. Two cards act out
+ * their effect for a moment: World Tilt tips the card and Backrooms! washes the stage yellow. After a short hold the
+ * card docks in the corner as the HUD's current card, with a note that the active card stays at the top left of the
+ * screen. The deck can be drawn again; each draw is a card not drawn yet.
  */
 final class DeckAct implements Act {
     private static final long DIGIT_MS = 320L;
@@ -235,7 +234,10 @@ final class DeckAct implements Act {
             return "";
         }
         String lean = IntroScreen.tr("console.wild.lean." + c.lean().name().toLowerCase(Locale.ROOT));
-        return c.event() ? IntroScreen.tr("console.wild.event") + "  " + lean : lean;
+        if (c.event() || c.encounter()) {
+            return IntroScreen.tr(c.event() ? "console.wild.event" : "console.wild.encounter") + "  " + lean;
+        }
+        return lean;
     }
 
     private static int leanColor(String id) {
@@ -277,7 +279,6 @@ final class DeckAct implements Act {
         boolean face = flip >= 3 * Ui.FRAME_MS || Ui.reduce();
         long after = rt - FACE_DONE;
         float tilt = after >= 0 && WildcardIds.WORLD_TILT.equals(card) ? Ui.steps(after, 5, 0.12F, -0.09F, 0.06F, -0.03F, 0.0F) : 0.0F;
-        float tiny = after >= 0 && WildcardIds.TINY_PLAYERS.equals(card) ? Ui.steps(after, 5, 0.75F, 0.55F, 0.55F, 0.55F, 0.55F, 0.75F, 1.0F) : 1.0F;
         if (event(card) && face) {
             int phase = Ui.reduce() ? 0 : (int) (Ui.now() / 90L);
             Ui.stripes(g, areaX, ry - 4, areaW, IntroDraw.CARD_H + 8, Ui.alpha(Ui.MAG, 0.4F), phase);
@@ -291,7 +292,7 @@ final class DeckAct implements Act {
         g.pose().pushMatrix();
         g.pose().translate(cx, cy);
         g.pose().rotate(tilt);
-        g.pose().scale(scale * sx * tiny, scale * tiny);
+        g.pose().scale(scale * sx, scale);
         g.pose().translate(-cw / 2.0F, -IntroDraw.CARD_H / 2.0F);
         if (face) {
             IntroDraw.cardFace(g, font, 0, 0, cw, "WILDCARD", lean, name, Ui.first(after) ? Ui.PAPER : Ui.LIME);
@@ -352,7 +353,7 @@ final class DeckAct implements Act {
         g.pose().popMatrix();
     }
 
-    /** The few cards that act out their effect for a moment behind the card. */
+    /** Cards that act out their effect for a moment behind the card: Backrooms! washes the stage yellow. */
     private void effects(GuiGraphicsExtractor g, Stage st, int areaX, int areaW, int ry, long after, long now) {
         if (Ui.reduce()) {
             return;
@@ -360,14 +361,6 @@ final class DeckAct implements Act {
         if (WildcardIds.BACKROOMS.equals(card) && after < 50 * Ui.FRAME_MS) {
             Ui.fill(g, st.x() + 1, st.y() + 1, st.right() - 1, st.bottom() - 1, Ui.alpha(0xFFE3C75A, 0.2F));
             Ui.stripes(g, st.x() + 1, st.y() + 1, st.w() - 2, st.h() - 2, Ui.alpha(0xFFE3C75A, 0.06F), 0);
-        }
-        if (WildcardIds.FLASH.equals(card) && after < 40 * Ui.FRAME_MS) {
-            for (int i = 0; i < 6; i++) {
-                int y = st.y() + 12 + i * (st.h() - 24) / 6;
-                int x = st.x() + (int) ((after * 0.9F + i * 53) % st.w());
-                int len = 24 + i % 3 * 10;
-                Ui.fill(g, Math.max(st.x() + 1, x - len), y, Math.min(st.right() - 1, x), y + 1, Ui.alpha(Ui.LIME, 0.6F));
-            }
         }
     }
 }

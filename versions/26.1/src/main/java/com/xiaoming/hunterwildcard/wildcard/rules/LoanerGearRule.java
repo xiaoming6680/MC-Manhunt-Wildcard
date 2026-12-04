@@ -26,10 +26,10 @@ import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 
 /**
- * Loaner gear: every armour slot worse than diamond (or empty) holds loaned diamond armour while the card runs, and
- * everyone gets a loaned diamond sword with Sharpness.
+ * 「临时装备」 (encounter deck): every armour slot worse than diamond (or empty) holds loaned diamond armour while the fight lasts, and
+ * every player of the fight gets a loaned diamond sword with Sharpness.
  *
- * <p>The replaced pieces stay with the server, not the player: they come back when the card ends or the player
+ * <p>The replaced pieces stay with the server, not the player: they come back when the fight ends or the player
  * leaves, so they can be neither lost on death nor picked up by a killer. Loaned pieces are card items (no chests),
  * unbreakable and cursed with vanishing, so a death never drops them; a player who comes back during the card gets a
  * fresh set. Netherite, elytra and non-armour items such as a carved pumpkin are left where they are.</p>

@@ -7,8 +7,8 @@ import com.xiaoming.hunterwildcard.game.GameState;
 import com.xiaoming.hunterwildcard.team.PlayerRole;
 import com.xiaoming.hunterwildcard.team.TeamManager;
 import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
-import com.xiaoming.hunterwildcard.wildcard.rules.ChainMiningRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.DropBombRule;
+import com.xiaoming.hunterwildcard.wildcard.rules.HarvestRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.WorldTiltPhysics;
 import java.util.List;
 import java.util.Random;
@@ -48,8 +48,8 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Wildcard details that used to be wrong:
  * <ul>
- * <li>Chain mining wears the tool once per extra block, skips blocks outside the world border and stops when the
- * tool breaks (it used to mine on by hand).</li>
+ * <li>Harvest's vein mining wears the tool once per extra block, skips blocks outside the world border and stops
+ * when the tool breaks (it used to mine on by hand).</li>
  * <li>Under World Tilt, knockback pushes along the body's own ground and lifts along its own up, away from the mob
  * that hit it; cobweb slowdown follows the body's axes.</li>
  * <li>The drop bomb arms deliberate throws only (not items pushed out of a full inventory), and its blast leaves item
@@ -77,7 +77,7 @@ public final class RuleDetailsClientGameTest implements FabricClientGameTest {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 clientId = player.getUUID();
                 Vec3 home = player.position();
-                chainMining(server);
+                harvestVein(server);
                 tiltForces(server);
                 bombBlast(server);
                 // Back on the ground before any tick runs: the checks above leave the player high in the air.
@@ -88,24 +88,24 @@ public final class RuleDetailsClientGameTest implements FabricClientGameTest {
         }
     }
 
-    // ---------------------------------------------------------------- chain mining
+    // ---------------------------------------------------------------- harvest veins
 
-    private static void chainMining(MinecraftServer server) {
+    private static void harvestVein(MinecraftServer server) {
         ServerPlayer player = player(server);
         ServerLevel level = (ServerLevel) player.level();
         player.setGameMode(GameType.SURVIVAL);
         BlockPos first = new BlockPos(20, 150, 0);
         player.teleportTo(level, 17.5, 149.0, 0.5, Set.of(), -90.0F, 0.0F, false);
-        ChainMiningRule rule = new ChainMiningRule();
+        HarvestRule rule = new HarvestRule();
 
-        cube(level, first, Blocks.STONE);
+        cube(level, first, Blocks.IRON_ORE);
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.STONE_PICKAXE));
         mine(rule, player, level, first);
-        check(count(level, first, Blocks.STONE) == 0, "The whole 3x3x3 volume is mined");
+        check(count(level, first, Blocks.IRON_ORE) == 0, "The whole vein of 27 ores is mined");
         check(player.getMainHandItem().getDamageValue() == 27,
                 "Every mined block wears the pickaxe: " + player.getMainHandItem().getDamageValue());
 
-        cube(level, first, Blocks.STONE);
+        cube(level, first, Blocks.IRON_ORE);
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.STONE_PICKAXE));
         // Decimal coordinates: whole numbers would be moved to the block centre (0.5).
         command(server, "worldborder center 0.0 0.0");
@@ -113,15 +113,15 @@ public final class RuleDetailsClientGameTest implements FabricClientGameTest {
         command(server, "worldborder set 42");
         mine(rule, player, level, first);
         command(server, "worldborder set 59999968");
-        check(count(level, first, Blocks.STONE) == 18, "Blocks outside the world border stay: " + count(level, first, Blocks.STONE));
+        check(count(level, first, Blocks.IRON_ORE) == 18, "Blocks outside the world border stay: " + count(level, first, Blocks.IRON_ORE));
 
-        cube(level, first, Blocks.DIRT);
-        ItemStack shovel = new ItemStack(Items.WOODEN_SHOVEL);
-        shovel.setDamageValue(shovel.getMaxDamage() - 3);
-        player.setItemInHand(InteractionHand.MAIN_HAND, shovel);
+        cube(level, first, Blocks.IRON_ORE);
+        ItemStack pickaxe = new ItemStack(Items.STONE_PICKAXE);
+        pickaxe.setDamageValue(pickaxe.getMaxDamage() - 3);
+        player.setItemInHand(InteractionHand.MAIN_HAND, pickaxe);
         mine(rule, player, level, first);
-        check(player.getMainHandItem().isEmpty(), "The shovel wore out");
-        check(count(level, first, Blocks.DIRT) == 24, "Mining stops when the tool breaks: " + count(level, first, Blocks.DIRT) + " dirt left");
+        check(player.getMainHandItem().isEmpty(), "The pickaxe wore out");
+        check(count(level, first, Blocks.IRON_ORE) == 24, "Mining stops when the tool breaks: " + count(level, first, Blocks.IRON_ORE) + " ores left");
 
         cube(level, first, Blocks.AIR);
         clearItems(level, first);
@@ -129,13 +129,13 @@ public final class RuleDetailsClientGameTest implements FabricClientGameTest {
     }
 
     /** Breaks {@code first} the vanilla way, then lets the rule take the rest (the round's break hook does this). */
-    private static void mine(ChainMiningRule rule, ServerPlayer player, ServerLevel level, BlockPos first) {
+    private static void mine(HarvestRule rule, ServerPlayer player, ServerLevel level, BlockPos first) {
         BlockState state = level.getBlockState(first);
         check(player.gameMode.destroyBlock(first), "The first block breaks");
         rule.onBlockBroken(null, player, level, first, state);
     }
 
-    /** The 3x3x3 volume the rule takes when {@code first} is broken looking east. */
+    /** A 3x3x3 vein east of the player, {@code first} on its near face. */
     private static void cube(ServerLevel level, BlockPos first, Block block) {
         fill(level, first.offset(0, -1, -1), first.offset(2, 1, 1), block);
     }
@@ -249,7 +249,10 @@ public final class RuleDetailsClientGameTest implements FabricClientGameTest {
         fill(level, floor.offset(-3, 0, -3), floor.offset(3, 4, 3), Blocks.AIR);
     }
 
-    /** In a running round: a Q-key throw is armed, an item pushed out of a full inventory is not. */
+    /**
+     * In a running round: a hit between the two sides starts a fight that plays the drop bomb (the only encounter card
+     * switched on); then a Q-key throw is armed, an item pushed out of a full inventory is not.
+     */
     private static void dropBombRound(ClientGameTestContext c, TestSingleplayerContext world) {
         AtomicReference<ServerPlayer> rival = new AtomicReference<>();
         world.getServer().runOnServer(server -> {
@@ -269,14 +272,15 @@ public final class RuleDetailsClientGameTest implements FabricClientGameTest {
         TestWait.untilServer(c, world, server -> GameManager.getInstance().getState() == GameState.RUNNING, 100, "the round to run");
         world.getServer().runOnServer(server -> {
             check(GameManager.getInstance().getState() == GameState.RUNNING, "Round is running");
-            GameManager.getInstance().rollWildcard(server.createCommandSourceStack());
-            // Activate on the next tick instead of waiting out the 5 s reveal delay.
-            GameManager.getInstance().getWildcardManager().skipDrawDelay();
+            ServerPlayer player = player(server);
+            player.hurtServer((ServerLevel) player.level(), player.damageSources().playerAttack(rival.get()), 1.0F);
         });
         c.waitTicks(5);
         world.getServer().runOnServer(server -> {
-            check(WildcardIds.DROP_BOMB.equals(GameManager.getInstance().getWildcardManager().getActiveRuleName()), "The drop bomb card is running");
+            var encounters = GameManager.getInstance().getEncounterManager();
             ServerPlayer player = player(server);
+            check(WildcardIds.DROP_BOMB.equals(encounters.activeCardId()) && encounters.isMember(player),
+                    "The hit starts a fight that plays the drop bomb: " + encounters.activeCardId());
             ItemEntity thrown = player.drop(new ItemStack(Items.DIRT), false, true);
             ItemEntity overflow = player.drop(new ItemStack(Items.COBBLESTONE), false);
             check(thrown != null && DropBombRule.isArmed(thrown), "A Q-key throw is armed");

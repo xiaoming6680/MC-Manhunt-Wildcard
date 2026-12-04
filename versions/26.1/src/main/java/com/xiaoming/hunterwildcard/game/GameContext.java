@@ -64,6 +64,19 @@ public class GameContext {
         return participants;
     }
 
+    /** True when the cards of this context play for {@code player} (in a fight's context: a member of that fight). */
+    public boolean includes(ServerPlayer player) {
+        if (player == null) {
+            return false;
+        }
+        for (ServerPlayer participant : getParticipants()) {
+            if (participant.getUUID().equals(player.getUUID())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * Participants who are in the field right now. Players waiting to respawn and players who are out stay
      * on their team as spectators; cards that move, equip or count players must use this list instead.

@@ -7,7 +7,7 @@ import java.util.function.ObjIntConsumer;
 import java.util.function.ToIntFunction;
 
 /**
- * The numeric settings of the newer wildcards and of the draw weighting, kept in one table.
+ * The numeric settings of the newer wildcards, of the encounter cards and of the draw weighting, kept in one table.
  *
  * <p>The values themselves are plain {@link ModConfig} fields (so they sit in the JSON file like every other
  * setting). This table is the single place that knows their ranges: {@link ModConfig#validate()} clamps through it,
@@ -41,10 +41,6 @@ public final class CardTuning {
             s("progressBlazeRods", c -> c.progressBlazeRods, (c, v) -> c.progressBlazeRods = v, 1, 64),
             s("progressEnderPearls", c -> c.progressEnderPearls, (c, v) -> c.progressEnderPearls = v, 1, 64),
             s("loanerGearSharpness", c -> c.loanerGearSharpness, (c, v) -> c.loanerGearSharpness = v, 0, 10),
-            s("safetyNetRewindSeconds", c -> c.safetyNetRewindSeconds, (c, v) -> c.safetyNetRewindSeconds = v, 1, 10),
-            s("safetyNetResistanceSeconds", c -> c.safetyNetResistanceSeconds, (c, v) -> c.safetyNetResistanceSeconds = v, 0, 60),
-            s("safetyNetResistanceLevel", c -> c.safetyNetResistanceLevel, (c, v) -> c.safetyNetResistanceLevel = v, 1, 5),
-            s("underdogHealthPercent", c -> c.underdogHealthPercent, (c, v) -> c.underdogHealthPercent = v, 100, 1000),
             s("underdogEffectLevel", c -> c.underdogEffectLevel, (c, v) -> c.underdogEffectLevel = v, 1, 10),
             s("deadlineDurationSeconds", c -> c.deadlineDurationSeconds, (c, v) -> c.deadlineDurationSeconds = v, 10, 3600),
             s("deadlineBlazeRods", c -> c.deadlineBlazeRods, (c, v) -> c.deadlineBlazeRods = v, 1, 64),
@@ -60,8 +56,15 @@ public final class CardTuning {
             s("harvestBarterPearlChancePercent", c -> c.harvestBarterPearlChancePercent, (c, v) -> c.harvestBarterPearlChancePercent = v, 0, 100),
             s("harvestBarterPearlMin", c -> c.harvestBarterPearlMin, (c, v) -> c.harvestBarterPearlMin = v, 1, 16),
             s("harvestBarterPearlMax", c -> c.harvestBarterPearlMax, (c, v) -> c.harvestBarterPearlMax = v, 1, 16),
-            s("harvestOreMultiplier", c -> c.harvestOreMultiplier, (c, v) -> c.harvestOreMultiplier = v, 1, 16),
-            s("drawMeleeMaxBlocks", c -> c.drawMeleeMaxBlocks, (c, v) -> c.drawMeleeMaxBlocks = v, 1, 30_000),
+            s("exposureScanSeconds", c -> c.exposureScanSeconds, (c, v) -> c.exposureScanSeconds = v, 5, 600),
+            s("regroupDelaySeconds", c -> c.regroupDelaySeconds, (c, v) -> c.regroupDelaySeconds = v, 0, 60),
+            s("bountySeconds", c -> c.bountySeconds, (c, v) -> c.bountySeconds = v, 10, 3600),
+            s("bountyRewardLives", c -> c.bountyRewardLives, (c, v) -> c.bountyRewardLives = v, 0, 10),
+            s("encounterCalmSeconds", c -> c.encounterCalmSeconds, (c, v) -> c.encounterCalmSeconds = v, 5, 600),
+            s("encounterSeparationBlocks", c -> c.encounterSeparationBlocks, (c, v) -> c.encounterSeparationBlocks = v, 8, 1000),
+            s("encounterJoinRadiusBlocks", c -> c.encounterJoinRadiusBlocks, (c, v) -> c.encounterJoinRadiusBlocks = v, 4, 500),
+            s("encounterCooldownSeconds", c -> c.encounterCooldownSeconds, (c, v) -> c.encounterCooldownSeconds = v, 0, 3600),
+            s("encounterMaxSeconds", c -> c.encounterMaxSeconds, (c, v) -> c.encounterMaxSeconds = v, 10, 3600),
             s("drawRunnerRecentDeathSeconds", c -> c.drawRunnerRecentDeathSeconds, (c, v) -> c.drawRunnerRecentDeathSeconds = v, 0, 3600),
             s("drawHunterQuietSeconds", c -> c.drawHunterQuietSeconds, (c, v) -> c.drawHunterQuietSeconds = v, 0, 7200),
             s("drawHunterFarBlocks", c -> c.drawHunterFarBlocks, (c, v) -> c.drawHunterFarBlocks = v, 1, 30_000),
@@ -85,6 +88,7 @@ public final class CardTuning {
         config.signpostHunterMaxBlocks = Math.max(config.signpostHunterMinBlocks, config.signpostHunterMaxBlocks);
         config.harvestBlazeRodMax = Math.max(config.harvestBlazeRodMin, config.harvestBlazeRodMax);
         config.harvestBarterPearlMax = Math.max(config.harvestBarterPearlMin, config.harvestBarterPearlMax);
+        config.encounterSeparationBlocks = Math.max(config.encounterJoinRadiusBlocks, config.encounterSeparationBlocks);
     }
 
     public static void copy(ModConfig from, ModConfig to) {

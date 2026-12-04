@@ -2,7 +2,6 @@ package com.xiaoming.hunterwildcard.test;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.xiaoming.hunterwildcard.client.ClientGameStatus;
-import com.xiaoming.hunterwildcard.client.hud.CardMeters;
 import com.xiaoming.hunterwildcard.client.console.ConsoleScreen;
 import com.xiaoming.hunterwildcard.config.ModConfig;
 import com.xiaoming.hunterwildcard.game.GameManager;
@@ -12,8 +11,6 @@ import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.ConfigSnapshot;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.SyncConfigPayload;
 import com.xiaoming.hunterwildcard.team.PlayerRole;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
-import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
-import com.xiaoming.hunterwildcard.wildcard.rules.StayAwayRule;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -23,10 +20,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.player.Inventory;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.List;
@@ -99,21 +93,9 @@ public final class WildcardHudClientGameTest implements FabricClientGameTest {
             c.runOnClient(client -> client.setScreen(null));
             c.waitTicks(5);
 
-            // ---- tiny players ----
+            // ---- who are you ----
             world.getServer().runOnServer(server -> GameManager.getInstance().setDebugMenuEnabled(player(server), true));
             c.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
-            testWildcard(world, "tiny_players");
-            c.waitTicks(60); // reveal (1.75 s) and the card sliding in; the card is active after one tick
-            world.getServer().runOnServer(server -> check(Math.abs(player(server).getAttribute(Attributes.SCALE).getValue() - 0.5D) < 0.01D, "Scale attribute halved"));
-            c.runOnClient(client -> check(!com.xiaoming.hunterwildcard.client.hud.GameStatusHud.shouldRender(), "Lobby HUD hides while a wildcard runs"));
-            clearChat(c);
-            c.takeScreenshot("wildcard-tiny-players");
-            stopWildcard(world);
-            c.waitTicks(5);
-            world.getServer().runOnServer(server -> check(Math.abs(player(server).getAttribute(Attributes.SCALE).getValue() - 1.0D) < 0.01D, "Scale restored"));
-            c.runOnClient(client -> check(com.xiaoming.hunterwildcard.client.hud.GameStatusHud.shouldRender(), "Lobby HUD returns after the wildcard stops"));
-
-            // ---- who are you ----
             testWildcard(world, "who_are_you");
             c.waitTicks(60); // reveal (1.75 s) and the card sliding in; the card is active after one tick
             world.getServer().runOnServer(server -> {
@@ -122,6 +104,7 @@ public final class WildcardHudClientGameTest implements FabricClientGameTest {
                 check(isAnonymous(player.getTabListDisplayName()), "Tab list name is the anonymous placeholder");
             });
             c.runOnClient(client -> check(ClientGameStatus.isWildcardActive("who_are_you"), "Client knows Who Are You is active"));
+            c.runOnClient(client -> check(!com.xiaoming.hunterwildcard.client.hud.GameStatusHud.shouldRender(), "Lobby HUD hides while a wildcard runs"));
             c.getInput().holdKey(options -> options.keyPlayerList);
             c.waitTicks(5);
             clearChat(c);
@@ -130,46 +113,15 @@ public final class WildcardHudClientGameTest implements FabricClientGameTest {
             stopWildcard(world);
             c.waitTicks(5);
             world.getServer().runOnServer(server -> check(!isAnonymous(player(server).getDisplayName()), "Display name restored"));
+            c.runOnClient(client -> check(com.xiaoming.hunterwildcard.client.hud.GameStatusHud.shouldRender(), "Lobby HUD returns after the wildcard stops"));
             c.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
 
-            // ---- stay away (as a runner) ----
+            // ---- card meters (as a runner) ----
             world.getServer().runOnServer(server -> {
                 GameManager.getInstance().leave(player(server));
                 GameManager.getInstance().join(player(server), PlayerRole.RUNNER);
                 HunterWildcardPackets.syncAll(server);
             });
-            testWildcard(world, "stay_away");
-            c.waitTicks(60); // reveal (1.75 s) and the card sliding in; the card is active after one tick
-            world.getServer().runOnServer(server -> {
-                ServerPlayer player = player(server);
-                int slot = swordSlot(player);
-                check(slot >= 0, "Runner received the Stay Away sword");
-                player.getInventory().setSelectedSlot(Math.min(slot, 8));
-                player.drop(true);
-                check(swordSlot(player) >= 0, "Sword cannot be dropped");
-            });
-            c.waitTicks(5);
-            // The strikes left show under the wildcard card; a strike on a hunter takes one off.
-            c.waitFor(client -> CardMeters.shown(WildcardIds.STAY_AWAY) == StayAwayRule.STRIKES, 40);
-            AtomicReference<ServerPlayer> target = new AtomicReference<>();
-            world.getServer().runOnServer(server -> {
-                ServerPlayer player = player(server);
-                int slot = swordSlot(player);
-                check(slot >= 0 && slot < 9, "The sword is on the hotbar: slot " + slot);
-                player.getInventory().setSelectedSlot(slot);
-                ServerPlayer hunter = TestBots.add(server, "Target", PlayerRole.HUNTER, player.position().add(2.0, 0.0, 0.0));
-                TestBots.loaded(hunter);
-                target.set(hunter);
-                hunter.hurtServer((ServerLevel) hunter.level(), hunter.damageSources().playerAttack(player), 1.0F);
-            });
-            c.waitFor(client -> CardMeters.shown(WildcardIds.STAY_AWAY) == StayAwayRule.STRIKES - 1, 40);
-            clearChat(c);
-            c.takeScreenshot("wildcard-stay-away");
-            world.getServer().runOnServer(server -> TestBots.remove(server, target.get()));
-            stopWildcard(world);
-            c.waitTicks(5);
-            world.getServer().runOnServer(server -> check(swordSlot(player(server)) < 0, "Sword removed when the wildcard ends"));
-            c.runOnClient(client -> check(CardMeters.shown(WildcardIds.STAY_AWAY) == -1, "The Stay Away meter folds when the wildcard ends"));
             CardMeterAssertions.run(c, world);
 
             // ---- backrooms ----
@@ -266,16 +218,6 @@ public final class WildcardHudClientGameTest implements FabricClientGameTest {
         return text != null
                 && text.getContents() instanceof TranslatableContents translatable
                 && translatable.getKey().equals(HunterWildcardText.key("common.anonymous_player"));
-    }
-
-    private static int swordSlot(ServerPlayer player) {
-        Inventory inventory = player.getInventory();
-        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
-            if (StayAwayRule.isStayAwaySword(inventory.getItem(slot))) {
-                return slot;
-            }
-        }
-        return -1;
     }
 
     private static void check(boolean condition, String message) {

@@ -1,6 +1,5 @@
 package com.xiaoming.hunterwildcard.util;
 
-import com.xiaoming.hunterwildcard.game.GameManager;
 import com.xiaoming.hunterwildcard.wildcard.rules.WhoAreYouRule;
 import java.util.List;
 import net.minecraft.network.chat.Component;
@@ -27,7 +26,7 @@ public final class PlayerUtil {
     }
 
     private static boolean isAnonymous(ServerPlayer player) {
-        return WhoAreYouRule.isActive() && GameManager.getInstance().isWildcardParticipant(player);
+        return WhoAreYouRule.isAnonymous(player);
     }
 
     public static ServerPlayer findNearestRunner(ServerPlayer hunter, List<ServerPlayer> runners) {

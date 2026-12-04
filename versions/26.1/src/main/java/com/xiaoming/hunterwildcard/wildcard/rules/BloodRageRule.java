@@ -24,7 +24,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 
 /**
- * At four hearts or less every melee hit you land on an opponent or a mob is lethal (not on the ender dragon), and you
+ * 「背水一战」 (encounter deck): for the players of the fight, at four hearts or less every melee hit you land on an opponent or a mob is lethal (not on the ender dragon), and you
  * glow for everyone to see. Runners sit that low far more often than hunters, so without the glow the card leaned
  * their way; now a lethal player is also a marked one. While lethal a player sees a band under the wildcard card (a
  * card meter); a client without it is told in the action bar.
@@ -87,9 +87,11 @@ public class BloodRageRule implements WildcardRule {
     @Override
     public float modifyDamage(GameContext context, LivingEntity victim, DamageSource source, float amount) {
         // Melee hits on an opposing player or on a mob. Arrows, teammates and the ender dragon are out of scope: one
-        // lethal hit would end the dragon fight.
+        // lethal hit would end the dragon fight. Only by an attacker the card plays for: a fight's card also sees hits
+        // on its members by players outside the fight.
         if (source.getEntity() instanceof ServerPlayer attacker && source.getDirectEntity() == attacker && victim != attacker
                 && attacker.isAlive() && attacker.getHealth() <= RAGE_HEALTH && !(victim instanceof EnderDragon)
+                && context.includes(attacker)
                 && (!(victim instanceof ServerPlayer target) || isOpponent(context, attacker, target))) {
             return Math.max(amount, LETHAL_DAMAGE);
         }
@@ -101,6 +103,13 @@ public class BloodRageRule implements WildcardRule {
         var a = teams.getRole(attacker);
         var b = teams.getRole(target);
         return a != null && b != null && a != b;
+    }
+
+    @Override
+    public void onPlayerLeave(GameContext context, ServerPlayer player) {
+        if (raging.remove(player.getUUID())) {
+            sync(player);
+        }
     }
 
     @Override

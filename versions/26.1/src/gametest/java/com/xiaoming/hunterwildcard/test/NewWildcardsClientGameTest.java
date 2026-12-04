@@ -1,6 +1,7 @@
 package com.xiaoming.hunterwildcard.test;
 
 import com.xiaoming.hunterwildcard.client.hud.CardHints;
+import com.xiaoming.hunterwildcard.client.hud.EncounterClient;
 import com.xiaoming.hunterwildcard.client.hud.CardMeters;
 import com.xiaoming.hunterwildcard.config.ModConfig;
 import com.xiaoming.hunterwildcard.game.GameContext;
@@ -11,11 +12,14 @@ import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.team.PlayerRole;
 import com.xiaoming.hunterwildcard.team.TeamManager;
 import com.xiaoming.hunterwildcard.wildcard.CardItems;
+import com.xiaoming.hunterwildcard.ui.MessageManager;
 import com.xiaoming.hunterwildcard.wildcard.DrawWeighting;
+import com.xiaoming.hunterwildcard.wildcard.EncounterManager;
 import com.xiaoming.hunterwildcard.wildcard.Landings;
 import com.xiaoming.hunterwildcard.wildcard.SafeSpots;
 import com.xiaoming.hunterwildcard.wildcard.Reach;
 import com.xiaoming.hunterwildcard.wildcard.RunProgress;
+import com.xiaoming.hunterwildcard.wildcard.WildcardCatalog;
 import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
 import com.xiaoming.hunterwildcard.wildcard.WildcardManager;
 import com.xiaoming.hunterwildcard.wildcard.rules.AirdropRule;
@@ -23,7 +27,6 @@ import com.xiaoming.hunterwildcard.wildcard.rules.DeadlineRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.HarvestRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.LoanerGearRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.RubberBandRule;
-import com.xiaoming.hunterwildcard.wildcard.rules.SafetyNetRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.SignpostRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.UnderdogRule;
 import java.util.ArrayList;
@@ -34,7 +37,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
-import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.core.BlockPos;
@@ -65,9 +67,11 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The eight wildcards added together (rubber band, airdrop, signpost, loaner gear, safety net, underdog, deadline,
- * harvest) and the weighted draw. Most cards are driven directly with stand-in players; the airdrop and the deadline
- * also run in a real round so the compass rail mark and the task chip reach the client.
+ * The wildcards added together (rubber band, airdrop, signpost, loaner gear, underdog, deadline, harvest), the
+ * weighted draw and the encounter deck (who joins a fight, the cooldown, the ways a fight ends, a card applying to the
+ * fight's members only). Most cards are driven directly with stand-in players; the airdrop and the deadline
+ * also run in a real round so the compass rail mark and the task chip reach the client, and so do the new cards'
+ * own HUD (exposure, bounty, silence, an encounter's reveal and panel).
  */
 public final class NewWildcardsClientGameTest implements FabricClientGameTest {
     private static final int PLATFORM_Y = 180;
@@ -108,13 +112,14 @@ public final class NewWildcardsClientGameTest implements FabricClientGameTest {
                 rubberBand(server);
                 loanerGear(server);
                 underdog(server);
+                encounters(server);
                 harvest(server);
-                safetyNet(server);
                 deadline(server);
             });
             world.getServer().runOnServer(NewWildcardsClientGameTest::signpost);
             c.waitTicks(5);
             round(c, world);
+            newCardHud(c, world);
             rulesPage(c);
         }
     }
@@ -123,24 +128,12 @@ public final class NewWildcardsClientGameTest implements FabricClientGameTest {
 
     private static void drawWeighting(MinecraftServer server) {
         ModConfig config = new ModConfig();
-        var far = new DrawWeighting.Situation(config.drawMeleeMaxBlocks + 100, false, false);
-        var near = new DrawWeighting.Situation(config.drawMeleeMaxBlocks - 100, false, false);
-        var otherDimension = new DrawWeighting.Situation(Reach.FAR, false, false);
-        List<String> pool = List.of(WildcardIds.BLOOD_RAGE, WildcardIds.SNEAK_FREEZE, WildcardIds.DUEL, WildcardIds.HARVEST);
-        check(DrawWeighting.withoutMelee(pool, id -> id, far, config).equals(List.of(WildcardIds.DUEL, WildcardIds.HARVEST)),
-                "Melee cards leave the pool when the sides are far apart; Duel stays");
-        check(DrawWeighting.withoutMelee(pool, id -> id, otherDimension, config).size() == 2, "Another dimension counts as far");
-        check(DrawWeighting.withoutMelee(pool, id -> id, near, config).equals(pool), "Melee cards stay when the sides are close");
-        List<String> melee = List.of(WildcardIds.BLOOD_RAGE, WildcardIds.STAY_AWAY);
-        check(DrawWeighting.withoutMelee(melee, id -> id, far, config).equals(melee), "A pool emptied by the filter is kept as it was");
-
         WildcardManager manager = GameManager.getInstance().getWildcardManager();
         var runnersBehind = new DrawWeighting.Situation(0, true, false);
         var huntersBehind = new DrawWeighting.Situation(0, false, true);
         var bothBehind = new DrawWeighting.Situation(0, true, true);
-        checkRatio(manager, WildcardIds.SAFETY_NET, runnersBehind, 3.0, config);
         checkRatio(manager, WildcardIds.AIRDROP, runnersBehind, 0.25, config);
-        checkRatio(manager, WildcardIds.RUBBER_BAND, runnersBehind, 1.0, config);
+        checkRatio(manager, WildcardIds.RUBBER_BAND, runnersBehind, 0.25, config);
         checkRatio(manager, WildcardIds.AIRDROP, huntersBehind, 3.0, config);
         checkRatio(manager, WildcardIds.HARVEST, huntersBehind, 0.25, config);
         checkRatio(manager, WildcardIds.HARVEST, bothBehind, 1.0, config);
@@ -206,7 +199,7 @@ public final class NewWildcardsClientGameTest implements FabricClientGameTest {
         try {
             bot.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
             bot.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.NETHERITE_LEGGINGS));
-            CardItems.beginSession();
+            CardItems.beginSession(LoanerGearRule.CARD_ID);
             rule.onStart(context);
             check(bot.getItemBySlot(EquipmentSlot.HEAD).is(Items.DIAMOND_HELMET), "An empty head slot gets a diamond helmet");
             check(bot.getItemBySlot(EquipmentSlot.CHEST).is(Items.DIAMOND_CHESTPLATE)
@@ -219,14 +212,14 @@ public final class NewWildcardsClientGameTest implements FabricClientGameTest {
             check(!sword.isEmpty() && EnchantmentHelper.getItemEnchantmentLevel(sharpness, sword) == config.loanerGearSharpness,
                     "A Sharpness III diamond sword is lent");
             rule.onStop(context);
-            CardItems.endSession();
+            CardItems.endSession(LoanerGearRule.CARD_ID);
             check(bot.getItemBySlot(EquipmentSlot.CHEST).is(Items.IRON_CHESTPLATE), "The iron chestplate comes back");
             check(bot.getItemBySlot(EquipmentSlot.HEAD).isEmpty() && bot.getItemBySlot(EquipmentSlot.FEET).isEmpty(),
                     "Loaned pieces leave the empty slots empty again");
             check(bot.getItemBySlot(EquipmentSlot.LEGS).is(Items.NETHERITE_LEGGINGS), "Kept armor is untouched");
             check(find(bot, LoanerGearRule.CARD_ID, Items.DIAMOND_SWORD).isEmpty(), "The lent sword is taken back");
         } finally {
-            CardItems.endSession();
+            CardItems.endSession(LoanerGearRule.CARD_ID);
             drop(server, bot);
         }
     }
@@ -242,21 +235,28 @@ public final class NewWildcardsClientGameTest implements FabricClientGameTest {
         GameContext context = context(server, config, teams);
         UnderdogRule rule = new UnderdogRule();
         try {
-            check(UnderdogRule.pick(List.of(h1, h2), p -> p == h2 ? 3 : 1) == h2, "The player with the most deaths is picked");
-            check(UnderdogRule.pick(List.of(), p -> 0) == null, "An empty side picks nobody");
             rule.onStart(context);
-            check(rule.isChosen(h1) != rule.isChosen(h2), "Exactly one hunter is chosen");
-            check(rule.isChosen(runner), "The only runner is chosen");
-            ServerPlayer chosen = rule.isChosen(h1) ? h1 : h2;
-            ServerPlayer other = chosen == h1 ? h2 : h1;
-            check(chosen.getMaxHealth() == 40.0F && chosen.getHealth() == 40.0F, "Max health doubles and is filled: " + chosen.getMaxHealth());
-            check(other.getMaxHealth() == 20.0F, "The other hunter is unchanged");
-            for (Holder<MobEffect> effect : List.of(MobEffects.RESISTANCE, MobEffects.STRENGTH, MobEffects.SPEED)) {
-                check(amplifier(chosen, effect) == 1, "Level II effect on the chosen player: " + effect.getRegisteredName());
+            check(rule.behind() == PlayerRole.RUNNER, "One runner against two hunters at full health is behind");
+            for (Holder<MobEffect> effect : List.of(MobEffects.RESISTANCE, MobEffects.STRENGTH)) {
+                check(amplifier(runner, effect) == 1, "Level II effect on the side behind: " + effect.getRegisteredName());
+                check(amplifier(h1, effect) < 0 && amplifier(h2, effect) < 0, "No effect on the side ahead: " + effect.getRegisteredName());
             }
+            h1.setHealth(5.0F);
+            h2.setHealth(5.0F);
+            rule.onTick(context, 100);
+            check(rule.behind() == PlayerRole.HUNTER, "Hunters at ten health in total against twenty are behind");
+            check(amplifier(runner, MobEffects.STRENGTH) < 0, "The runner loses the bonus once ahead");
+            check(amplifier(h1, MobEffects.RESISTANCE) == 1 && amplifier(h2, MobEffects.STRENGTH) == 1, "Both hunters get the bonus");
+            h1.setHealth(8.0F);
+            h2.setHealth(8.0F);
+            rule.onTick(context, 90);
+            check(rule.behind() == PlayerRole.HUNTER, "Sixteen against twenty: still behind until the hunters catch up");
+            h1.setHealth(14.0F);
+            rule.onTick(context, 80);
+            check(rule.behind() == null, "Twenty-two against twenty: the hunters caught up and the runner trails by less than the margin");
+            check(amplifier(h1, MobEffects.RESISTANCE) < 0, "The bonus ends with the lead");
             rule.onStop(context);
-            check(chosen.getMaxHealth() == 20.0F && chosen.getHealth() <= 20.0F, "Max health returns to normal");
-            check(amplifier(chosen, MobEffects.RESISTANCE) < 0, "The card's effects end with it");
+            check(amplifier(runner, MobEffects.RESISTANCE) < 0 && amplifier(h2, MobEffects.STRENGTH) < 0, "The card's effects end with it");
         } finally {
             drop(server, h1, h2, runner);
         }
@@ -307,7 +307,8 @@ public final class NewWildcardsClientGameTest implements FabricClientGameTest {
             player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_PICKAXE));
             mine(rule, context, player, level, ore);
             mine(rule, context, player, level, stone);
-            check(dropped(level, ore, Items.RAW_IRON) == 3, "Iron ore drops three times: " + dropped(level, ore, Items.RAW_IRON));
+            check(dropped(level, ore, Items.IRON_INGOT) == 1 && dropped(level, ore, Items.RAW_IRON) == 0,
+                    "Iron ore drops one ingot instead of raw iron: " + dropped(level, ore, Items.IRON_INGOT));
             check(dropped(level, stone, Items.COBBLESTONE) == 1, "Stone drops once");
             rule.onStop(context);
             check(HarvestRule.settings() == null, "The card no longer runs");
@@ -345,46 +346,6 @@ public final class NewWildcardsClientGameTest implements FabricClientGameTest {
         mob.dropFromLootTable(player.level(), player.damageSources().playerAttack(player), playerKill,
                 mob.getLootTable().orElseThrow(), drops::add);
         return drops.stream().filter(stack -> stack.is(item)).mapToInt(ItemStack::getCount).sum();
-    }
-
-    // ---------------------------------------------------------------- safety net
-
-    private static void safetyNet(MinecraftServer server) {
-        ServerPlayer player = player(server);
-        ServerPlayer rival = TestBots.add(server, "NetRival", PlayerRole.RUNNER, home(server).add(3, 0, 0));
-        TeamManager teams = new TeamManager();
-        teams.join(player, PlayerRole.HUNTER);
-        teams.join(rival, PlayerRole.RUNNER);
-        ModConfig config = new ModConfig();
-        GameContext context = context(server, config, teams);
-        SafetyNetRule rule = new SafetyNetRule();
-        LivingEntity zombie = mob(player.level(), "zombie");
-        Vec3 stood = player.position();
-        try {
-            rule.onStart(context);
-            player.invulnerableTime = 0;
-            check(player.hurtServer(player.level(), player.damageSources().fall(), 1000.0F), "The fall hurts");
-            check(player.isAlive() && player.getHealth() == player.getMaxHealth(), "A lethal fall is caught and the player healed");
-            check(amplifier(player, MobEffects.RESISTANCE) == config.safetyNetResistanceLevel - 1, "Resistance V after the catch");
-            rule.onTick(context, 1000);
-            check(player.isAlive() && player.position().distanceTo(stood) < 4, "The player is put back where they stood: " + player.position());
-            check(!ServerLivingEntityEvents.ALLOW_DEATH.invoker().allowDeath(player, player.damageSources().mobAttack(zombie), 1000.0F),
-                    "A mob kill is caught");
-            check(ServerLivingEntityEvents.ALLOW_DEATH.invoker().allowDeath(player, player.damageSources().playerAttack(rival), 1000.0F),
-                    "A kill by an opponent resolves");
-            check(ServerLivingEntityEvents.ALLOW_DEATH.invoker().allowDeath(player, player.damageSources().genericKill(), 1000.0F),
-                    "/kill resolves");
-            rule.onTick(context, 1000);
-            rule.onStop(context);
-            check(ServerLivingEntityEvents.ALLOW_DEATH.invoker().allowDeath(player, player.damageSources().fall(), 1000.0F),
-                    "Nothing is caught after the card ends");
-        } finally {
-            rule.onStop(context);
-            player.removeAllEffects();
-            player.setHealth(player.getMaxHealth());
-            zombie.discard();
-            drop(server, rival);
-        }
     }
 
     // ---------------------------------------------------------------- deadline
@@ -442,7 +403,7 @@ public final class NewWildcardsClientGameTest implements FabricClientGameTest {
             check(stronghold != null && stronghold.dimension() == Level.OVERWORLD, "A stronghold is found");
             check(fortress != null && fortress.dimension() == Level.NETHER, "A fortress is found in the Nether");
 
-            CardItems.beginSession();
+            CardItems.beginSession(SignpostRule.CARD_ID);
             rule.onStart(context);
             for (ServerPlayer p : List.of(ready, fresh, hunter)) {
                 check(!find(p, SignpostRule.CARD_ID, Items.ENDER_EYE).isEmpty(), "Everyone receives a guiding eye: " + p.getScoreboardName());
@@ -467,7 +428,7 @@ public final class NewWildcardsClientGameTest implements FabricClientGameTest {
             rule.onStop(context);
             check(find(hunter, SignpostRule.CARD_ID, Items.ENDER_EYE).isEmpty(), "Ending the card takes the eyes back");
         } finally {
-            CardItems.endSession();
+            CardItems.endSession(SignpostRule.CARD_ID);
             for (ServerPlayer p : List.of(ready, fresh, hunter)) {
                 if (p.level() != server.overworld()) {
                     Landings.teleport(p, server.overworld(), homeFeet);
@@ -557,6 +518,137 @@ public final class NewWildcardsClientGameTest implements FabricClientGameTest {
         c.waitFor(client -> CardHints.task().isEmpty() && CardHints.marks().isEmpty(), 60);
     }
 
+    // ---------------------------------------------------------------- the new cards' own HUD
+
+    /**
+     * The new cards' own HUD in real rounds, saved as screenshots. As the runner: the exposure scan's corner brackets
+     * and own mark, the bounty's screen edge, and an encounter's reveal, panel and end stamp. As the hunter: the exposed
+     * runner on the rail, the bounty runner's face, and the silenced compass's static and chip.
+     */
+    private static void newCardHud(ClientGameTestContext c, TestSingleplayerContext world) {
+        AtomicReference<ServerPlayer> other = new AtomicReference<>();
+        startRound(c, world, other, PlayerRole.RUNNER, "Chaser", 6);
+        world.getServer().runOnServer(server -> start(server, WildcardIds.EXPOSURE));
+        c.waitFor(client -> CardHints.first(CardHintsPayload.EXPOSED_SELF) != null, 60);
+        quiet(c);
+        c.takeScreenshot("exposure-runner-scan");
+        world.getServer().runOnServer(server -> start(server, WildcardIds.BOUNTY));
+        c.waitFor(client -> CardHints.first(CardHintsPayload.BOUNTY_SELF) != null, 60);
+        c.waitTicks(10);
+        quiet(c);
+        c.takeScreenshot("bounty-runner-edge");
+        world.getServer().runOnServer(server -> check(GameManager.getInstance().getEncounterManager()
+                .forceStart(roundContext(server), WildcardIds.BLOOD_RAGE, List.of(player(server), other.get())), "The fight starts"));
+        c.waitFor(client -> !EncounterClient.memberCard().isEmpty(), 40);
+        c.waitTicks(8);
+        quiet(c);
+        c.takeScreenshot("encounter-reveal");
+        c.waitTicks(40);
+        check(EncounterClient.calmTicks() > 0, "The calm fuse runs: " + EncounterClient.calmTicks());
+        quiet(c);
+        c.takeScreenshot("encounter-panel");
+        world.getServer().runOnServer(server -> GameManager.getInstance().getEncounterManager().clear(roundContext(server)));
+        c.waitFor(client -> EncounterClient.memberCard().isEmpty(), 40);
+        c.waitTicks(4);
+        quiet(c);
+        c.takeScreenshot("encounter-end");
+        endRound(c, world, other);
+
+        startRound(c, world, other, PlayerRole.HUNTER, "Quarry", 40);
+        c.waitFor(client -> !compassNameKey(client).isEmpty(), 200);
+        world.getServer().runOnServer(server -> start(server, WildcardIds.EXPOSURE));
+        c.waitFor(client -> CardHints.first(CardHintsPayload.EXPOSED) != null, 60);
+        c.waitTicks(40);
+        quiet(c);
+        c.takeScreenshot("exposure-hunter-rail");
+        world.getServer().runOnServer(server -> start(server, WildcardIds.BOUNTY));
+        c.waitFor(client -> CardHints.first(CardHintsPayload.BOUNTY) != null, 60);
+        c.waitTicks(40);
+        quiet(c);
+        c.takeScreenshot("bounty-hunter-rail");
+        world.getServer().runOnServer(server -> start(server, WildcardIds.SILENCE));
+        c.waitFor(client -> compassNameKey(client).endsWith("tracking_compass.silenced"), 60);
+        c.waitTicks(40);
+        quiet(c);
+        c.takeScreenshot("silence-hunter-rail");
+        endRound(c, world, other);
+    }
+
+    /** A round with the client in {@code role} and one bot on the other side {@code ahead} blocks in front (south). */
+    private static void startRound(ClientGameTestContext c, TestSingleplayerContext world, AtomicReference<ServerPlayer> other,
+                                   PlayerRole role, String botName, int ahead) {
+        world.getServer().runOnServer(server -> {
+            var manager = GameManager.getInstance();
+            ModConfig config = new ModConfig();
+            config.preparingSeconds = 1;
+            config.randomRespawnEnabled = false;
+            config.hunterPrepareBoundaryEnabled = false;
+            var shown = java.util.Set.of(WildcardIds.EXPOSURE, WildcardIds.BOUNTY, WildcardIds.SILENCE, WildcardIds.BLOOD_RAGE);
+            WildcardIds.ALL.forEach(id -> config.setWildcardEnabled(id, shown.contains(id)));
+            manager.applyConfig(config);
+            ServerPlayer player = player(server);
+            manager.join(player, role);
+            PlayerRole botRole = role == PlayerRole.RUNNER ? PlayerRole.HUNTER : PlayerRole.RUNNER;
+            other.set(TestBots.add(server, botName, botRole, player.position().add(0, 0, ahead)));
+            manager.start(server.createCommandSourceStack());
+        });
+        TestWait.untilServer(c, world, server -> GameManager.getInstance().getState() == GameState.RUNNING, 200, "the round to run");
+        // Facing south, with the bot straight ahead, so its marks sit in the middle of the rail.
+        world.getServer().runOnServer(server -> {
+            ServerPlayer player = player(server);
+            player.teleportTo(player.level(), player.getX(), player.getY(), player.getZ(), java.util.Set.of(), 0.0F, 0.0F, false);
+            other.get().setPos(player.getX(), player.getY(), player.getZ() + ahead);
+        });
+        c.waitTicks(5);
+    }
+
+    private static void endRound(ClientGameTestContext c, TestSingleplayerContext world, AtomicReference<ServerPlayer> other) {
+        world.getServer().runOnServer(server -> {
+            var manager = GameManager.getInstance();
+            manager.stop(server.createCommandSourceStack());
+            manager.leave(player(server));
+            drop(server, other.get());
+        });
+        c.waitFor(client -> CardHints.task().isEmpty() && CardHints.marks().isEmpty() && EncounterClient.memberCard().isEmpty(), 60);
+    }
+
+    /** Clears the chat and the toasts, so the HUD in the next screenshot can be seen. */
+    private static void quiet(ClientGameTestContext c) {
+        c.runOnClient(client -> {
+            client.gui.getChat().clearMessages(false);
+            client.getToastManager().clear();
+        });
+    }
+
+    private static GameContext roundContext(MinecraftServer server) {
+        var manager = GameManager.getInstance();
+        return new GameContext(server, manager.getConfig(), manager.getTeamManager(), new Random(5));
+    }
+
+    /**
+     * The translation key of the target line in the name of the client player's tracking compass (the title is followed
+     * by the target line), or empty.
+     */
+    private static String compassNameKey(net.minecraft.client.Minecraft client) {
+        if (client.player == null) {
+            return "";
+        }
+        var inventory = client.player.getInventory();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            var name = inventory.getItem(slot).get(net.minecraft.core.component.DataComponents.ITEM_NAME);
+            if (name == null) {
+                continue;
+            }
+            for (var part : name.getSiblings()) {
+                if (part.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t
+                        && t.getKey().contains("tracking_compass.")) {
+                    return t.getKey();
+                }
+            }
+        }
+        return "";
+    }
+
     private static void start(MinecraftServer server, String id) {
         var manager = GameManager.getInstance();
         var context = new GameContext(server, manager.getConfig(), manager.getTeamManager(), new Random(5));
@@ -590,6 +682,79 @@ public final class NewWildcardsClientGameTest implements FabricClientGameTest {
         }
         c.runOnClient(client -> client.options.guiScale().set(scale));
         c.waitTicks(5);
+    }
+
+    // ---------------------------------------------------------------- encounter deck
+
+    private static void encounters(MinecraftServer server) {
+        Vec3 at = home(server);
+        ServerPlayer hunter = TestBots.add(server, "EnHunter", PlayerRole.HUNTER, at.add(2, 0, 0));
+        ServerPlayer runner = TestBots.add(server, "EnRunner", PlayerRole.RUNNER, at.add(4, 0, 0));
+        ServerPlayer near = TestBots.add(server, "EnNear", PlayerRole.RUNNER, at.add(4, 0, 20));
+        ServerPlayer far = TestBots.add(server, "EnFar", PlayerRole.HUNTER, at.add(2, 0, 100));
+        TeamManager teams = teams(hunter, runner, near, far);
+        ModConfig config = new ModConfig();
+        for (WildcardCatalog.Card card : WildcardCatalog.deck(WildcardCatalog.Deck.ENCOUNTER)) {
+            config.enabledWildcards.put(card.id(), card.id().equals(WildcardIds.UNDERDOG) || card.id().equals(WildcardIds.BREAKAWAY));
+        }
+        GameContext round = context(server, config, teams);
+        EncounterManager encounters = new EncounterManager(new MessageManager());
+        try {
+            config.encounterCards = false;
+            encounters.onCrossTeamHit(round, hunter, runner);
+            check(!encounters.isRunning(), "No fight starts while encounter cards are off");
+            config.encounterCards = true;
+            encounters.onCrossTeamHit(round, runner, near);
+            check(!encounters.isRunning(), "A hit within one side starts no fight");
+
+            encounters.situationCardSource(() -> WildcardIds.UNDERDOG);
+            encounters.onCrossTeamHit(round, hunter, runner);
+            check(WildcardIds.BREAKAWAY.equals(encounters.activeCardId()),
+                    "The card the situation side runs is not drawn for a fight: " + encounters.activeCardId());
+            check(encounters.isMember(hunter) && encounters.isMember(runner) && encounters.isMember(near),
+                    "Both fighters and a player 20 blocks away are in the fight");
+            check(!encounters.isMember(far), "A player 100 blocks away is not");
+            for (int tick = 0; tick < config.encounterCalmSeconds * 20 && encounters.isRunning(); tick++) {
+                encounters.tick(round);
+            }
+            check(!encounters.isRunning(), "The fight ends after " + config.encounterCalmSeconds + " seconds without a hit");
+            check(encounters.cooldownTicks() == config.encounterCooldownSeconds * 20, "The cooldown starts: " + encounters.cooldownTicks());
+            encounters.onCrossTeamHit(round, hunter, runner);
+            check(!encounters.isRunning(), "No fight starts during the cooldown");
+            for (int tick = 0; tick < config.encounterCooldownSeconds * 20; tick++) {
+                encounters.tick(round);
+            }
+
+            encounters.situationCardSource(() -> null);
+            encounters.onCrossTeamHit(round, hunter, runner);
+            check(WildcardIds.UNDERDOG.equals(encounters.activeCardId()),
+                    "The card drawn last is left out while another can be drawn: " + encounters.activeCardId());
+            check(amplifier(hunter, MobEffects.RESISTANCE) == 1 && amplifier(far, MobEffects.RESISTANCE) < 0,
+                    "The card applies to the members only: the lone hunter of the fight is behind, the hunter far away gets nothing");
+            encounters.onCrossTeamHit(round, far, runner);
+            check(encounters.isMember(far), "A player who trades a hit with a member joins the fight");
+            check(amplifier(hunter, MobEffects.RESISTANCE) < 0, "With the second hunter the sides are even and the bonus ends");
+            for (int tick = 0; tick < 20; tick++) {
+                encounters.tick(round);
+            }
+            check(encounters.isRunning() && !encounters.isMember(far), "A member farther than the separation from every foe leaves the fight");
+            ServerLevel level = runner.level();
+            for (ServerPlayer moved : List.of(runner, near)) {
+                moved.teleportTo(level, at.x + 4, at.y, at.z - 120, java.util.Set.of(), 0.0F, 0.0F, false);
+            }
+            for (int tick = 0; tick < 20 && encounters.isRunning(); tick++) {
+                encounters.tick(round);
+            }
+            check(!encounters.isRunning(), "The fight ends once the sides are apart");
+            check(amplifier(hunter, MobEffects.RESISTANCE) < 0 && amplifier(runner, MobEffects.STRENGTH) < 0, "The card's effects end with the fight");
+
+            check(encounters.forceStart(round, WildcardIds.UNDERDOG, List.of(hunter, runner)), "A fight can be started directly");
+            encounters.clear(round);
+            check(!encounters.isRunning() && encounters.cooldownTicks() == 0, "Clearing a fight leaves no cooldown");
+        } finally {
+            encounters.clear(round);
+            drop(server, hunter, runner, near, far);
+        }
     }
 
     // ---------------------------------------------------------------- helpers

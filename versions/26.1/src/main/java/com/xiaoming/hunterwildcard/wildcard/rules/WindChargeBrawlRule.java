@@ -9,9 +9,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 /**
- * Hands out wind charges at an interval, up to {@link #MAX_CHARGES} held. The charges are card items: they count
- * against the limit, cannot be stashed in containers, and are taken back when the card ends. Bought or crafted
- * wind charges are not touched.
+ * 「风弹乱斗」 (encounter deck): hands the fight's players wind charges at an interval, up to {@link #MAX_CHARGES} held,
+ * and their charges explode harder ({@code WindChargeEntityMixin}). The charges are card items: they count against
+ * the limit, cannot be stashed in containers, and are taken back when the fight ends or the player leaves it. Bought
+ * or crafted wind charges are not touched.
  */
 public class WindChargeBrawlRule implements WildcardRule {
     private static final String CARD_ID = "wind_charge_brawl";
@@ -36,6 +37,12 @@ public class WindChargeBrawlRule implements WildcardRule {
         for (ServerPlayer player : context.getActiveParticipants()) {
             giveUpTo(player, 1, MAX_CHARGES);
         }
+    }
+
+    /** A player who joins the fight (or comes back into it) gets a charge at once. */
+    @Override
+    public void onPlayerRespawn(GameContext context, ServerPlayer player) {
+        giveUpTo(player, 1, MAX_CHARGES);
     }
 
     @Override

@@ -5,7 +5,6 @@ import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.team.PlayerRole;
 import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
 import com.xiaoming.hunterwildcard.wildcard.rules.ShadowStepRule;
-import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -19,9 +18,8 @@ import net.minecraft.world.phys.Vec3;
  * The wildcard meters under the card as the server drives them, with the test player as a runner and a bot hunter
  * landing the hits: Shadow Step's dodges (a hit costs one and the runner blinks away), Sneak Freeze's freeze and
  * cooldown (holding and letting go of sneak), Last Stand's band (at four hearts, gone after healing), and the World Tilt
- * and Space Shift countdowns, which used to tick in the action bar. Each meter folds when its wildcard ends. Stay Away!
- * is covered with the sword in {@link WildcardHudClientGameTest}, the airdrop countdown in
- * {@link NewWildcardsClientGameTest}.
+ * countdown, which used to tick in the action bar. Each meter folds when its wildcard ends. The airdrop countdown is
+ * covered in {@link NewWildcardsClientGameTest}.
  */
 final class CardMeterAssertions {
     private CardMeterAssertions() {
@@ -94,16 +92,14 @@ final class CardMeterAssertions {
         c.waitFor(client -> CardMeters.shown(WildcardIds.BLOOD_RAGE) == -1, 60);
         WildcardHudClientGameTest.stopWildcard(world);
 
-        // Countdowns: from the card's start to the tilt or the next shift, under the card instead of the action bar.
-        for (String card : List.of(WildcardIds.WORLD_TILT, WildcardIds.SPACE_SHIFT)) {
-            WildcardHudClientGameTest.testWildcard(world, card);
-            c.waitFor(client -> CardMeters.shown(card) == HunterWildcardPackets.COUNTDOWN_NEXT, 60);
-            c.waitTicks(25);
-            WildcardHudClientGameTest.clearChat(c);
-            c.takeScreenshot("wildcard-" + card.replace('_', '-') + "-countdown");
-            WildcardHudClientGameTest.stopWildcard(world);
-            c.waitFor(client -> CardMeters.shown(card) == -1, 40);
-        }
+        // World Tilt: the countdown from the card's start to the tilt, under the card instead of the action bar.
+        WildcardHudClientGameTest.testWildcard(world, WildcardIds.WORLD_TILT);
+        c.waitFor(client -> CardMeters.shown(WildcardIds.WORLD_TILT) == HunterWildcardPackets.COUNTDOWN_NEXT, 60);
+        c.waitTicks(25);
+        WildcardHudClientGameTest.clearChat(c);
+        c.takeScreenshot("wildcard-world-tilt-countdown");
+        WildcardHudClientGameTest.stopWildcard(world);
+        c.waitFor(client -> CardMeters.shown(WildcardIds.WORLD_TILT) == -1, 40);
 
         world.getServer().runOnServer(server -> TestBots.remove(server, hunter.get()));
         c.waitTicks(5);

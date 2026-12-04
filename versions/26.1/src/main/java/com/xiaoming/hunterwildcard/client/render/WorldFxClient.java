@@ -116,11 +116,7 @@ public final class WorldFxClient {
             BURSTS.removeFirst();
         }
         BURSTS.add(new Burst(fx, ticks, ++bursts));
-        float pitch = switch (fx.style()) {
-            case FxBurstPayload.STEP -> 1.35F;
-            case FxBurstPayload.SHIFT -> 0.75F;
-            default -> 0.9F;
-        };
+        float pitch = fx.style() == FxBurstPayload.STEP ? 1.35F : 0.9F;
         float volume = fx.style() == FxBurstPayload.STEP ? 0.7F : 1.0F;
         Vec3 at = fx.at();
         play(fx.arrive() ? "blink_in" : "blink_out", at.x, at.y + 1.0, at.z, volume, pitch);

@@ -90,12 +90,6 @@ public final class WorldFx {
                     sound(viewer, SoundEvents.ENDERMAN_TELEPORT, at, 0.8F, 1.6F);
                 }
             }
-            case FxBurstPayload.SHIFT -> {
-                if (!burst.arrive()) {
-                    world.sendParticles(viewer, ParticleTypes.PORTAL, false, false, at.x, at.y + 1.0, at.z, 50, 0.4, 0.8, 0.4, 0.6);
-                    sound(viewer, SoundEvents.ENDERMAN_TELEPORT, at, 1.0F, 0.7F);
-                }
-            }
             default -> {
                 world.sendParticles(viewer, ParticleTypes.PORTAL, false, false, at.x, at.y + 1.0, at.z, 50, 0.4, 0.8, 0.4, 0.6);
                 sound(viewer, SoundEvents.ENDERMAN_TELEPORT, at, 1.0F, burst.arrive() ? 1.0F : 0.7F);

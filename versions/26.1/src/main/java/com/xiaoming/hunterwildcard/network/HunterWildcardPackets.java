@@ -311,8 +311,6 @@ public class HunterWildcardPackets {
         }
     }
 
-    /** Feedback style of the "Space Shift" swap: the client plays the swap transition instead of a feed card. */
-    public static final String SWAP_STYLE = "swap";
     /** Feedback style of the kill flash: sent only to the killer, whose client flashes the screen instead of a card. */
     public static final String KILL_FLASH_STYLE = "kill_flash";
 
@@ -452,7 +450,7 @@ public class HunterWildcardPackets {
 
     /**
      * Phases of a countdown meter in its {@code value}, the timer being the time left: the card's next event (World
-     * Tilt, Space Shift, the next Backrooms reveal, the player's own airdrop), one of its effects running out (the
+     * Tilt, the next Backrooms reveal, the player's own airdrop), one of its effects running out (the
      * Backrooms reveal) or something coming at this player (a hunter's airdrop nearby).
      */
     public static final int COUNTDOWN_NEXT = 0;
@@ -777,8 +775,6 @@ public class HunterWildcardPackets {
             int actionBarIntervalSeconds,
             int hunterRadarWarningDistance,
             int supplyDropIntervalSeconds,
-            int spaceShiftIntervalSeconds,
-            int blockDecaySeconds,
             int pearlFrenzyMaxPearls,
             int pearlFrenzyIntervalSeconds,
             int windChargeBrawlIntervalSeconds,
@@ -836,6 +832,7 @@ public class HunterWildcardPackets {
             int reachDistance,
             boolean shopEnabled,
             boolean adaptiveWildcardDraw,
+            boolean encounterCards,
             Map<String, Integer> cardTuning
     ) {
         private static ConfigSnapshot fromBuf(RegistryFriendlyByteBuf buf) {
@@ -850,8 +847,6 @@ public class HunterWildcardPackets {
                     buf.readInt(),
                     buf.readInt(),
                     buf.readUtf(),
-                    buf.readInt(),
-                    buf.readInt(),
                     buf.readInt(),
                     buf.readInt(),
                     buf.readInt(),
@@ -914,6 +909,7 @@ public class HunterWildcardPackets {
                     buf.readInt(),
                     buf.readBoolean(),
                     buf.readBoolean(),
+                    buf.readBoolean(),
                     readCardTuning(buf)
             );
         }
@@ -934,8 +930,6 @@ public class HunterWildcardPackets {
             buf.writeInt(actionBarIntervalSeconds);
             buf.writeInt(hunterRadarWarningDistance);
             buf.writeInt(supplyDropIntervalSeconds);
-            buf.writeInt(spaceShiftIntervalSeconds);
-            buf.writeInt(blockDecaySeconds);
             buf.writeInt(pearlFrenzyMaxPearls);
             buf.writeInt(pearlFrenzyIntervalSeconds);
             buf.writeInt(windChargeBrawlIntervalSeconds);
@@ -993,6 +987,7 @@ public class HunterWildcardPackets {
             buf.writeInt(reachDistance);
             buf.writeBoolean(shopEnabled);
             buf.writeBoolean(adaptiveWildcardDraw);
+            buf.writeBoolean(encounterCards);
             writeCardTuning(buf, cardTuning);
         }
 
@@ -1013,8 +1008,6 @@ public class HunterWildcardPackets {
                     config.actionBarIntervalSeconds,
                     config.hunterRadarWarningDistance,
                     config.supplyDropIntervalSeconds,
-                    config.spaceShiftIntervalSeconds,
-                    config.blockDecaySeconds,
                     config.pearlFrenzyMaxPearls,
                     config.pearlFrenzyIntervalSeconds,
                     config.windChargeBrawlIntervalSeconds,
@@ -1072,6 +1065,7 @@ public class HunterWildcardPackets {
                     config.reachDistance,
                     config.shopEnabled,
                     config.adaptiveWildcardDraw,
+                    config.encounterCards,
                     CardTuning.values(config)
             );
         }
@@ -1093,8 +1087,6 @@ public class HunterWildcardPackets {
             config.actionBarIntervalSeconds = actionBarIntervalSeconds;
             config.hunterRadarWarningDistance = hunterRadarWarningDistance;
             config.supplyDropIntervalSeconds = supplyDropIntervalSeconds;
-            config.spaceShiftIntervalSeconds = spaceShiftIntervalSeconds;
-            config.blockDecaySeconds = blockDecaySeconds;
             config.pearlFrenzyMaxPearls = pearlFrenzyMaxPearls;
             config.pearlFrenzyIntervalSeconds = pearlFrenzyIntervalSeconds;
             config.windChargeBrawlIntervalSeconds = windChargeBrawlIntervalSeconds;
@@ -1152,6 +1144,7 @@ public class HunterWildcardPackets {
             config.reachDistance = reachDistance;
             config.shopEnabled = shopEnabled;
             config.adaptiveWildcardDraw = adaptiveWildcardDraw;
+            config.encounterCards = encounterCards;
             CardTuning.apply(config, cardTuning);
             config.validate();
             return config;

@@ -161,7 +161,6 @@ public final class DeathSpectateClientGameTest implements FabricClientGameTest {
             c.runOnClient(client -> check(!DeathWaitOverlay.isSpectating() && client.getCameraEntity() == client.player, "Client camera clears when round stops"));
             testEliminatedFreeSpectator(c, world, bots);
             testOverworldRespawns(c, world, bots, originalSpawn.get());
-            PearlFrenzyAssertions.run(c, world, viewerId, bots.getFirst().getUUID());
             world.getServer().runOnServer(server -> {
                 for (var bot : bots) TestBots.remove(server, bot);
             });

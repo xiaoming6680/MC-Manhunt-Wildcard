@@ -16,14 +16,9 @@ import com.xiaoming.hunterwildcard.wildcard.DrawWeighting;
 import com.xiaoming.hunterwildcard.wildcard.WildcardCatalog;
 import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
 import com.xiaoming.hunterwildcard.wildcard.rules.BloodRageRule;
-import com.xiaoming.hunterwildcard.wildcard.rules.ChainMiningRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.DropBombRule;
-import com.xiaoming.hunterwildcard.wildcard.rules.HungerChaseRule;
-import com.xiaoming.hunterwildcard.wildcard.rules.HunterRadarRule;
-import com.xiaoming.hunterwildcard.wildcard.rules.PortalRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.ShadowStepRule;
-import com.xiaoming.hunterwildcard.wildcard.rules.StayAwayRule;
-import com.xiaoming.hunterwildcard.wildcard.rules.StillGlowRule;
+import com.xiaoming.hunterwildcard.wildcard.rules.HarvestRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.SupplyDropRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.SupplyLoot;
 import com.xiaoming.hunterwildcard.wildcard.rules.SupplyParachute;
@@ -43,7 +38,6 @@ import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -57,15 +51,11 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.LodestoneTracker;
-import net.minecraft.world.item.enchantment.EnchantmentHelper;
-import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -76,9 +66,9 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * The balance pass on existing cards: weapon overheat, drop bomb, the melee list, supply drop (parachute and loot),
- * hunter radar, portals, duel, pearl frenzy, hunger chase, chain mining and block decay, and the config migration that
- * moves saved files still holding the old defaults. The second pass: Last Stand from four hearts, Stay Away! with five
- * strikes and plain damage on mobs, Shadow Step blinking 6 to 16 blocks, and Still Glow banking Speed V for the hunters.
+ * the compass under Exposure, duel, the two decks and Harvest's vein mining, and the config migration that moves saved
+ * files still holding the old defaults. The second pass: Last Stand from four hearts and Shadow Step blinking 6 to 16
+ * blocks.
  * Runs with the new-card tests ({@code HW_CARDS_TEST_ONLY=1}).
  */
 public final class CardTuningClientGameTest implements FabricClientGameTest {
@@ -107,20 +97,15 @@ public final class CardTuningClientGameTest implements FabricClientGameTest {
                 clientId = server.getPlayerList().getPlayers().getFirst().getUUID();
                 defaults();
                 migration();
-                meleeList();
-                portalPairs();
+                decks();
                 overheat(server);
-                hungerChase(server);
-                radar(server);
-                chainMining(server);
+                silenceCompass(server);
+                harvestVein(server);
                 supplyLoot(server);
                 secondPassValues();
                 bloodRage(server);
-                stayAwayStrikes(server);
                 shadowStep(server);
-                stillGlow(server);
             });
-            stayAwayOnMobs(c, world);
             parachute(c, world);
             duel(c, world);
         }
@@ -131,35 +116,26 @@ public final class CardTuningClientGameTest implements FabricClientGameTest {
     private static void defaults() {
         ModConfig config = new ModConfig();
         check(config.hunterRadarWarningDistance == 64, "Hunter radar warns from 64 blocks: " + config.hunterRadarWarningDistance);
-        check(config.blockDecaySeconds == 5 && config.getBlockDecayTicks() == 100, "Placed blocks decay after 5 s: " + config.blockDecaySeconds);
         check(config.pearlFrenzyMaxPearls == 8 && config.pearlFrenzyIntervalSeconds == 20,
                 "Pearl frenzy hands a pearl every 20 s up to 8: " + config.pearlFrenzyIntervalSeconds + " / " + config.pearlFrenzyMaxPearls);
         check(DropBombRule.EXPLOSION_POWER == 3.0F, "Drop bombs blast like a creeper: " + DropBombRule.EXPLOSION_POWER);
-        check(PortalRule.RESPAWN_INTERVAL_TICKS == 30 * 20, "Portals respawn every 30 s: " + PortalRule.RESPAWN_INTERVAL_TICKS);
-        check(WildcardCatalog.get(WildcardIds.PORTAL).lean() == WildcardCatalog.Lean.HUNTER, "Portals lean to the hunters");
-        check(CompassTracker.RADAR_UPDATE_TICKS == 20 && CompassTracker.interval(config, new HunterRadarRule()) == 20,
-                "Compasses update every second while the radar runs");
-        check(CompassTracker.interval(config, null) == config.getCompassUpdateTicks() && config.getCompassUpdateTicks() > 20,
-                "Compasses keep their normal interval otherwise: " + config.getCompassUpdateTicks());
         check(DuelKit.ARROWS == 16 && DuelKit.STEAK == 8 && DuelRule.RUNNER_WIN_LIVES == 1, "Duel kit and reward");
     }
 
     private static void migration() {
         ModConfig old = new ModConfig();
         old.hunterRadarWarningDistance = 40;
-        old.blockDecaySeconds = 10;
         old.pearlFrenzyMaxPearls = 4;
         old.pearlFrenzyIntervalSeconds = 45;
         ModConfig.followNewDefaults(new JsonObject(), old);
-        check(old.hunterRadarWarningDistance == 64 && old.blockDecaySeconds == 5 && old.pearlFrenzyMaxPearls == 8
+        check(old.hunterRadarWarningDistance == 64 && old.pearlFrenzyMaxPearls == 8
                 && old.pearlFrenzyIntervalSeconds == 20, "A file without a revision still at the old defaults takes the new ones");
 
         ModConfig custom = new ModConfig();
         custom.hunterRadarWarningDistance = 50;
-        custom.blockDecaySeconds = 12;
         custom.pearlFrenzyMaxPearls = 6;
         ModConfig.followNewDefaults(new JsonObject(), custom);
-        check(custom.hunterRadarWarningDistance == 50 && custom.blockDecaySeconds == 12 && custom.pearlFrenzyMaxPearls == 6,
+        check(custom.hunterRadarWarningDistance == 50 && custom.pearlFrenzyMaxPearls == 6,
                 "Values the owner changed are kept");
 
         ModConfig current = new ModConfig();
@@ -170,29 +146,15 @@ public final class CardTuningClientGameTest implements FabricClientGameTest {
         check(current.hunterRadarWarningDistance == 40, "A file already at the current revision is left as it is");
     }
 
-    private static void meleeList() {
-        check(WildcardCatalog.MELEE.size() == 7, "Seven melee cards: " + WildcardCatalog.MELEE);
-        check(WildcardCatalog.isMelee(WildcardIds.DROP_BOMB) && WildcardCatalog.isMelee(WildcardIds.WHO_ARE_YOU),
-                "Drop Bomb and Who Are You? count as melee");
-        ModConfig config = new ModConfig();
-        var far = new DrawWeighting.Situation(config.drawMeleeMaxBlocks + 100, false, false);
-        List<String> pool = List.of(WildcardIds.DROP_BOMB, WildcardIds.WHO_ARE_YOU, WildcardIds.HARVEST);
-        check(DrawWeighting.withoutMelee(pool, id -> id, far, config).equals(List.of(WildcardIds.HARVEST)),
-                "Both leave the pool when the sides are far apart");
-    }
-
-    private static void portalPairs() {
-        Random random = new Random(3);
-        List<List<String>> pairs = PortalRule.pairAcross(List.of("h1", "h2"), List.of("r1", "r2", "r3"), random);
-        check(pairs.size() == 2 && pairs.stream().mapToInt(List::size).sum() == 5, "Five players make two groups: " + pairs);
-        for (List<String> group : pairs) {
-            check(group.stream().anyMatch(p -> p.startsWith("h")) && group.stream().anyMatch(p -> p.startsWith("r")),
-                    "Every group mixes a hunter and a runner: " + pairs);
-        }
-        List<List<String>> uneven = PortalRule.pairAcross(List.of("h1", "h2", "h3"), List.of("r1"), random);
-        check(uneven.size() == 2 && uneven.stream().filter(g -> g.contains("r1")).allMatch(g -> g.size() == 2),
-                "The runner is paired with a hunter, the other hunters with each other: " + uneven);
-        check(PortalRule.pairAcross(List.of("h1"), List.of(), random).isEmpty(), "A single player gets no portal");
+    private static void decks() {
+        List<WildcardCatalog.Card> situation = WildcardCatalog.deck(WildcardCatalog.Deck.SITUATION);
+        List<WildcardCatalog.Card> encounter = WildcardCatalog.deck(WildcardCatalog.Deck.ENCOUNTER);
+        check(situation.size() == 12, "Twelve situation cards: " + situation);
+        check(encounter.size() == 10, "Ten encounter cards: " + encounter);
+        check(situation.size() + encounter.size() == WildcardCatalog.CARDS.size(), "Every card is in exactly one deck");
+        check(WildcardCatalog.isEncounter(WildcardIds.DROP_BOMB) && WildcardCatalog.isEncounter(WildcardIds.WHO_ARE_YOU)
+                && !WildcardCatalog.isEncounter(WildcardIds.HARVEST), "Drop Bomb and Who Are You? are encounter cards, Harvest is not");
+        check(encounter.stream().noneMatch(WildcardCatalog.Card::event), "No encounter card is a big event");
     }
 
     // ---------------------------------------------------------------- driven rules
@@ -218,61 +180,72 @@ public final class CardTuningClientGameTest implements FabricClientGameTest {
         }
     }
 
-    private static void hungerChase(MinecraftServer server) {
-        ServerPlayer bot = TestBots.add(server, "HcRunner", PlayerRole.RUNNER, home(server));
-        GameContext context = context(server, new ModConfig(), teams(bot));
-        HungerChaseRule rule = new HungerChaseRule();
-        try {
-            rule.onStart(context);
-            rule.onPlayerAteFood(context, bot, new ItemStack(Items.BREAD));
-            MobEffectInstance speed = bot.getEffect(MobEffects.SPEED);
-            check(speed != null && speed.getAmplifier() == 9 && speed.getDuration() > 280 && speed.getDuration() <= 300,
-                    "Eating gives Speed X for 15 s: " + speed);
-            rule.onStop(context);
-        } finally {
-            drop(server, bot);
-        }
-    }
-
-    private static void radar(MinecraftServer server) {
-        ServerPlayer runner = TestBots.add(server, "RdRunner", PlayerRole.RUNNER, home(server));
-        ServerPlayer hunter = TestBots.add(server, "RdHunter", PlayerRole.HUNTER, home(server).add(50, 0, 0));
+    /**
+     * 「静默」 spins the hunter's compass and names the silence on the next tick, and the compass points at the runner
+     * again as soon as it ends. Without a Rift Tracker a runner who left the dimension is pointed at in theirs, while the
+     * way they left is still noted.
+     */
+    private static void silenceCompass(MinecraftServer server) {
+        ServerPlayer runner = TestBots.add(server, "SlRunner", PlayerRole.RUNNER, home(server));
+        ServerPlayer hunter = TestBots.add(server, "SlHunter", PlayerRole.HUNTER, home(server).add(100, 0, 0));
         ModConfig config = new ModConfig();
         GameContext context = context(server, config, teams(runner, hunter));
-        HunterRadarRule rule = new HunterRadarRule();
+        CompassTracker tracker = new CompassTracker();
         try {
-            rule.onStart(context);
-            rule.onTick(context, 20);
-            check(amplifier(runner, MobEffects.SPEED) == HunterRadarRule.WARNING_SPEED_AMPLIFIER && HunterRadarRule.WARNING_SPEED_AMPLIFIER == 1,
-                    "A hunter 50 blocks away warns the runner, who gets Speed II: " + amplifier(runner, MobEffects.SPEED));
-            runner.removeEffect(MobEffects.SPEED);
-            hunter.setPos(runner.getX() + 100, runner.getY(), runner.getZ());
-            rule.onTick(context, 20);
-            check(amplifier(runner, MobEffects.SPEED) < 0, "A hunter 100 blocks away does not");
-
-            CompassTracker tracker = new CompassTracker();
             tracker.giveCompass(hunter);
             BlockPos left = runner.blockPosition();
-            tracker.tick(context, rule);
-            ServerLevel nether = server.getLevel(Level.NETHER);
-            runner.teleportTo(nether, 8.5, 70.0, 8.5, Set.of(), 0.0F, 0.0F, false);
-            for (int i = 0; i <= CompassTracker.RADAR_UPDATE_TICKS; i++) {
-                tracker.tick(context, rule);
-            }
+            tickCompass(tracker, context, config.getCompassUpdateTicks() + 1);
+            GlobalPos target = compassTarget(tracker, hunter);
+            check(target != null && target.pos().equals(left), "The compass points at the runner: " + target);
+
+            tracker.silence(server, 200);
+            check(tracker.blackout(server) && tracker.blackoutSeconds(server) == 10,
+                    "Silence blacks the compass out for 10 s: " + tracker.blackoutSeconds(server));
+            tickCompass(tracker, context, 1);
+            check(compassTarget(tracker, hunter) == null && compassNameKey(tracker, hunter).endsWith("tracking_compass.silenced"),
+                    "A silenced compass spins and names the silence: " + compassNameKey(tracker, hunter));
+
+            tracker.endSilence();
+            tickCompass(tracker, context, 1);
+            target = compassTarget(tracker, hunter);
+            check(!tracker.blackout(server) && target != null && target.pos().equals(left),
+                    "The compass points at the runner again once the silence ends: " + target);
+
+            runner.teleportTo(server.getLevel(Level.NETHER), 8.5, 70.0, 8.5, Set.of(), 0.0F, 0.0F, false);
+            tickCompass(tracker, context, config.getCompassUpdateTicks() + 1);
             check(left.equals(tracker.exitOf(runner.getUUID(), Level.OVERWORLD)),
                     "The runner's way out of the overworld is noted: " + tracker.exitOf(runner.getUUID(), Level.OVERWORLD));
-            GlobalPos target = compassTarget(tracker, hunter);
-            check(target != null && target.dimension() == Level.OVERWORLD && target.pos().equals(left),
-                    "With the radar the compass points to where the runner left: " + target);
-            for (int i = 0; i <= config.getCompassUpdateTicks(); i++) {
-                tracker.tick(context, null);
-            }
             target = compassTarget(tracker, hunter);
-            check(target != null && target.dimension() == Level.NETHER, "Without the radar it points into the other dimension: " + target);
-            rule.onStop(context);
+            check(target != null && target.dimension() == Level.NETHER,
+                    "Without a Rift Tracker the compass points into the other dimension: " + target);
         } finally {
             drop(server, runner, hunter);
         }
+    }
+
+    private static void tickCompass(CompassTracker tracker, GameContext context, int ticks) {
+        for (int i = 0; i < ticks; i++) {
+            tracker.tick(context);
+        }
+    }
+
+    /** The translation key of the target line in the hunter's compass name (after the title), or empty. */
+    private static String compassNameKey(CompassTracker tracker, ServerPlayer hunter) {
+        var inventory = hunter.getInventory();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            var name = tracker.isHunterCompass(stack) ? stack.get(DataComponents.ITEM_NAME) : null;
+            if (name == null) {
+                continue;
+            }
+            for (var part : name.getSiblings()) {
+                if (part.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t
+                        && t.getKey().contains("tracking_compass.")) {
+                    return t.getKey();
+                }
+            }
+        }
+        return "";
     }
 
     private static GlobalPos compassTarget(CompassTracker tracker, ServerPlayer hunter) {
@@ -287,13 +260,13 @@ public final class CardTuningClientGameTest implements FabricClientGameTest {
         return null;
     }
 
-    private static void chainMining(MinecraftServer server) {
+    private static void harvestVein(MinecraftServer server) {
         ServerPlayer player = player(server);
         ServerLevel level = player.level();
         BlockPos base = BlockPos.containing(home(server)).offset(12, 6, 0);
         fill(level, base.offset(-2, -2, -4), base.offset(9, 16, 4), Blocks.AIR);
         GameContext context = context(server, new ModConfig(), runnerTeam(player));
-        ChainMiningRule rule = new ChainMiningRule();
+        HarvestRule rule = new HarvestRule();
         try {
             List<BlockPos> vein = List.of(base, base.offset(1, 0, 0), base.offset(1, 1, 0), base.offset(2, 1, 0),
                     base.offset(3, 2, 1), base.offset(1, 0, 1));
@@ -324,7 +297,7 @@ public final class CardTuningClientGameTest implements FabricClientGameTest {
             fill(level, cube, cube.offset(4, 4, 4), Blocks.COAL_ORE);
             mine(rule, context, player, level, cube);
             int left = count(level, cube, cube.offset(4, 4, 4), Blocks.COAL_ORE);
-            check(left == 125 - ChainMiningRule.VEIN_LIMIT, "One break takes at most 64 blocks of a vein: " + (125 - left));
+            check(left == 125 - HarvestRule.VEIN_LIMIT, "One break takes at most 64 blocks of a vein: " + (125 - left));
             rule.onStop(context);
         } finally {
             fill(level, base.offset(-2, -2, -4), base.offset(9, 16, 4), Blocks.AIR);
@@ -334,7 +307,7 @@ public final class CardTuningClientGameTest implements FabricClientGameTest {
     }
 
     /** Breaks {@code pos} the vanilla way, then lets the rule take the rest (the round's break hook does this). */
-    private static void mine(ChainMiningRule rule, GameContext context, ServerPlayer player, ServerLevel level, BlockPos pos) {
+    private static void mine(HarvestRule rule, GameContext context, ServerPlayer player, ServerLevel level, BlockPos pos) {
         var state = level.getBlockState(pos);
         check(player.gameMode.destroyBlock(pos), "The first block breaks: " + pos);
         rule.onBlockBroken(context, player, level, pos, state);
@@ -371,10 +344,7 @@ public final class CardTuningClientGameTest implements FabricClientGameTest {
 
     private static void secondPassValues() {
         check(BloodRageRule.RAGE_HEALTH == 8.0F, "Last Stand starts at four hearts: " + BloodRageRule.RAGE_HEALTH);
-        check(StayAwayRule.STRIKES == 5, "Stay Away! kills five times: " + StayAwayRule.STRIKES);
         check(ShadowStepRule.MIN_DISTANCE == 6.0 && ShadowStepRule.MAX_DISTANCE == 16.0, "Shadow Step blinks 6 to 16 blocks");
-        check(StillGlowRule.SPEED_AMPLIFIER == 4 && StillGlowRule.SPEED_PER_STILL_SECOND_TICKS == 40
-                && StillGlowRule.MAX_SPEED_TICKS == 600, "Still Glow banks 2 s of Speed V per still second, up to 30 s");
     }
 
     private static void bloodRage(MinecraftServer server) {
@@ -401,121 +371,7 @@ public final class CardTuningClientGameTest implements FabricClientGameTest {
         }
     }
 
-    private static void stayAwayStrikes(MinecraftServer server) {
-        ServerPlayer runner = TestBots.add(server, "SaRunner", PlayerRole.RUNNER, home(server));
-        ServerPlayer hunter = TestBots.add(server, "SaHunter", PlayerRole.HUNTER, home(server).add(2, 0, 0));
-        GameContext context = context(server, new ModConfig(), teams(runner, hunter));
-        StayAwayRule rule = new StayAwayRule();
-        var sharpness = server.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.SHARPNESS);
-        try {
-            rule.onStart(context);
-            check(StayAwayRule.isStayAwaySword(runner.getMainHandItem()), "The runner holds the sword");
-            DamageSource strike = runner.damageSources().playerAttack(runner);
-            for (int i = 1; i < StayAwayRule.STRIKES; i++) {
-                rule.modifyDamage(context, hunter, strike, 1.0F);
-                check(EnchantmentHelper.getItemEnchantmentLevel(sharpness, runner.getMainHandItem()) == 255,
-                        "The sword is still sharp after " + i + " strikes");
-            }
-            rule.modifyDamage(context, hunter, strike, 1.0F);
-            ItemStack spent = runner.getMainHandItem();
-            check(StayAwayRule.isStayAwaySword(spent) && EnchantmentHelper.getItemEnchantmentLevel(sharpness, spent) == 0,
-                    "After five strikes the sword is plain");
-            rule.onStop(context);
-        } finally {
-            drop(server, runner, hunter);
-        }
-    }
-
-    /**
-     * Real swings by the test client: the Sharpness counts on an iron golem (about 130 damage, it dies) and on a
-     * player, but the ender dragon takes a plain golden sword's damage. No card runs, so the periodic sweep deletes the
-     * sword as an expired card item; each swing is armed and made within one server tick.
-     */
-    private static void stayAwayOnMobs(ClientGameTestContext c, TestSingleplayerContext world) {
-        StayAwayRule rule = new StayAwayRule();
-        AtomicReference<GameContext> context = new AtomicReference<>();
-        AtomicReference<LivingEntity> golem = new AtomicReference<>();
-        AtomicReference<EnderDragon> dragon = new AtomicReference<>();
-        AtomicReference<ServerPlayer> target = new AtomicReference<>();
-        try {
-            world.getServer().runOnServer(server -> {
-                ServerPlayer player = player(server);
-                context.set(context(server, new ModConfig(), runnerTeam(player)));
-                ServerLevel level = (ServerLevel) player.level();
-                LivingEntity mob = mob(level, "iron_golem");
-                mob.setPos(player.getX() + 2.0, player.getY(), player.getZ());
-                level.addFreshEntity(mob);
-                golem.set(mob);
-                EnderDragon boss = (EnderDragon) mob(level, "ender_dragon");
-                boss.setPos(player.getX(), player.getY() + 12.0, player.getZ() + 6.0);
-                boss.setNoAi(true);
-                level.addFreshEntity(boss);
-                dragon.set(boss);
-                ServerPlayer bot = TestBots.add(server, "SaTarget", PlayerRole.HUNTER, player.position().add(-2.0, 0.0, 0.0));
-                TestBots.loaded(bot);
-                bot.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000.0);
-                bot.setHealth(1000.0F);
-                target.set(bot);
-            });
-            c.waitTicks(20); // a fully charged swing
-            world.getServer().runOnServer(server -> {
-                ServerPlayer player = player(server);
-                armSword(rule, context.get(), player);
-                LivingEntity mob = golem.get();
-                float before = mob.getHealth();
-                player.attack(mob);
-                float lost = before - mob.getHealth();
-                check(!mob.isAlive() || lost > 100.0F, "On a mob the Sharpness counts: " + lost);
-            });
-            c.waitTicks(20);
-            world.getServer().runOnServer(server -> {
-                ServerPlayer player = player(server);
-                armSword(rule, context.get(), player);
-                EnderDragon boss = dragon.get();
-                float before = boss.getHealth();
-                // Players hit the dragon's parts; the head passes the full damage on to the dragon.
-                player.attack(boss.getSubEntities()[0]);
-                float lost = before - boss.getHealth();
-                check(boss.isAlive() && lost > 0.0F && lost <= 7.0F, "On the ender dragon the sword hits like a plain golden sword: " + lost);
-            });
-            c.waitTicks(20);
-            world.getServer().runOnServer(server -> {
-                ServerPlayer bot = target.get();
-                ServerPlayer player = player(server);
-                armSword(rule, context.get(), player);
-                float before = bot.getHealth();
-                player.attack(bot);
-                float lost = before - bot.getHealth();
-                check(lost > 100.0F, "On a player the Sharpness still counts: " + lost);
-            });
-        } finally {
-            world.getServer().runOnServer(server -> {
-                if (context.get() != null) {
-                    rule.onStop(context.get());
-                }
-                if (golem.get() != null) {
-                    golem.get().discard();
-                }
-                if (dragon.get() != null) {
-                    dragon.get().discard();
-                }
-                if (target.get() != null) {
-                    drop(server, target.get());
-                }
-            });
-        }
-    }
-
     /** Hands the client a sharp sword (a new one when the sweep took the last) and puts it in the main hand. */
-    private static void armSword(StayAwayRule rule, GameContext context, ServerPlayer player) {
-        rule.onStart(context);
-        for (int i = 0; i < 9; i++) {
-            if (StayAwayRule.isStayAwaySword(player.getInventory().getItem(i))) {
-                player.getInventory().setSelectedSlot(i);
-            }
-        }
-        check(StayAwayRule.isStayAwaySword(player.getWeaponItem()), "The client swings the sword");
-    }
 
     private static void shadowStep(MinecraftServer server) {
         ServerPlayer target = TestBots.add(server, "SsRunner", PlayerRole.RUNNER, home(server));
@@ -547,43 +403,6 @@ public final class CardTuningClientGameTest implements FabricClientGameTest {
         }
     }
 
-    /**
-     * Bots do not tick their effects, so the speed is read right after it was added: one still second gives at most
-     * 2 s, a long wait reaches the 30 s cap either way. The hunter standing still as well adds nothing.
-     */
-    private static void stillGlow(MinecraftServer server) {
-        ServerPlayer runner = TestBots.add(server, "SgRunner", PlayerRole.RUNNER, home(server));
-        ServerPlayer hunter = TestBots.add(server, "SgHunter", PlayerRole.HUNTER, home(server).add(4, 0, 0));
-        GameContext context = context(server, new ModConfig(), teams(runner, hunter));
-        StillGlowRule rule = new StillGlowRule();
-        try {
-            rule.onStart(context);
-            for (int t = 0; t <= 20; t++) { // the first tick only records where everyone stands
-                rule.onTick(context, 1000);
-            }
-            MobEffectInstance speed = hunter.getEffect(MobEffects.SPEED);
-            check(speed != null && speed.getAmplifier() == StillGlowRule.SPEED_AMPLIFIER && speed.getDuration() > 0
-                    && speed.getDuration() <= StillGlowRule.SPEED_PER_STILL_SECOND_TICKS, "One still second gives 2 s of Speed V: " + speed);
-            check(runner.getEffect(MobEffects.SPEED) == null, "The runner gets no speed");
-            check(amplifier(runner, MobEffects.GLOWING) >= 0, "The still runner glows");
-            for (int t = 0; t < 40 * 20; t++) {
-                rule.onTick(context, 1000);
-            }
-            speed = hunter.getEffect(MobEffects.SPEED);
-            check(speed != null && speed.getDuration() > StillGlowRule.MAX_SPEED_TICKS - 20
-                    && speed.getDuration() <= StillGlowRule.MAX_SPEED_TICKS, "The speed stops at 30 s: " + speed);
-            hunter.removeEffect(MobEffects.SPEED);
-            for (int t = 0; t < 60; t++) {
-                runner.setPos(runner.position().add(t % 2 == 0 ? 0.5 : -0.5, 0.0, 0.0));
-                rule.onTick(context, 1000);
-            }
-            check(hunter.getEffect(MobEffects.SPEED) == null, "A runner on the move gives the hunters nothing");
-            rule.onStop(context);
-        } finally {
-            drop(server, runner, hunter);
-        }
-    }
-
     // ---------------------------------------------------------------- supply drop parachute (real client)
 
     private static void parachute(ClientGameTestContext c, TestSingleplayerContext world) {
@@ -598,7 +417,7 @@ public final class CardTuningClientGameTest implements FabricClientGameTest {
             TeamManager teams = runnerTeam(player);
             teams.join(hunter.get(), PlayerRole.HUNTER);
             context.set(context(server, new ModConfig(), teams));
-            CardItems.beginSession();
+            CardItems.beginSession(WildcardIds.SUPPLY_DROP);
             rule.onStart(context.get());
             check(parachutes(player) == 1 && parachutes(hunter.get()) == 1, "Everyone in the drop's dimension gets one parachute");
             ItemStack chute = parachuteStack(player);
@@ -615,7 +434,7 @@ public final class CardTuningClientGameTest implements FabricClientGameTest {
             check(parachutes(hunter.get()) == 1, "An unused parachute stays while the drop is pending");
             rule.onStop(context.get());
             check(parachutes(hunter.get()) == 0, "Unused parachutes are taken back when the card ends");
-            CardItems.endSession();
+            CardItems.endSession(WildcardIds.SUPPLY_DROP);
             drop(server, hunter.get());
         });
     }
@@ -665,8 +484,11 @@ public final class CardTuningClientGameTest implements FabricClientGameTest {
         world.getServer().runOnServer(server -> {
             player(server).getInventory().add(new ItemStack(Items.EMERALD, 5));
             runner.get().getInventory().add(new ItemStack(Items.GOLD_INGOT, 4));
-            GameManager.getInstance().rollWildcard(server.createCommandSourceStack());
-            GameManager.getInstance().getWildcardManager().skipDrawDelay();
+            // No deck holds the duel any more; it starts the way the stalemate duel and the debug page start it.
+            var manager = GameManager.getInstance();
+            check(manager.getWildcardManager().startRuleByName(
+                    new GameContext(server, manager.getConfig(), manager.getTeamManager(), new Random(1)), WildcardIds.DUEL), "The duel starts");
+            manager.getWildcardManager().skipDrawDelay();
         });
         c.waitTicks(5);
         world.getServer().runOnServer(server -> {

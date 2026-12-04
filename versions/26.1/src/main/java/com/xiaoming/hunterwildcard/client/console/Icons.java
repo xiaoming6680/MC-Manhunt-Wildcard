@@ -66,16 +66,11 @@ public final class Icons {
             Map.entry("heart", new String[]{".rr..rr.", "rRRrrRRr", "rRRRRRRr", "rRRRRRRr", ".rRRRRr.", "..rRRr..", "...rr...", "........"}),
             Map.entry("tnt", new String[]{"rrrrrrrr", "rRRrrRRr", "rrrrrrrr", "wwwwwwww", "wkwkkwkw", "wwwwwwww", "rrrrrrrr", "rRRrrRRr"}),
             Map.entry("xsword", new String[]{"c......c", ".c....c.", "..c..c..", "...cc...", "...cc...", "..b..b..", ".b....b.", "b......b"}),
-            Map.entry("gsword", new String[]{"......tt", ".....tgt", "....tgt.", "b..tgt..", ".btgt...", "..bt....", ".b.bb...", "b......."}),
             Map.entry("compass", new String[]{"..ssss..", ".s....s.", "s..R...s", "s..Rk..s", "s...k..s", "s......s", ".s....s.", "..ssss.."}),
-            Map.entry("pick", new String[]{"cccccc..", ".b...cc.", "..b...c.", "...b....", "....b...", ".....b..", "......b.", "........"}),
-            Map.entry("block", new String[]{"GGGGGGGG", "GeGGeGGG", "bbbbbbbb", "bYbbbYbb", "bbbbbbbb", "bbYbbbbY", "bbbbbbbb", "bbbbbbbb"}),
             Map.entry("chestbox", new String[]{"YYYYYYYY", "YyyyyyyY", "YyyyyyyY", "YYYggYYY", "YyyggyyY", "YyyyyyyY", "YyyyyyyY", "YYYYYYYY"}),
-            Map.entry("feather", new String[]{"......ww", ".....wsw", "....wsw.", "...wsw..", "..wsw...", ".wsw....", "ws......", "s......."}),
             Map.entry("wind", new String[]{"........", ".cccc...", "c....c..", "...cc.c.", ".cc...c.", "c...cc..", ".ccc....", "........"}),
             Map.entry("eye", new String[]{"........", "..wwww..", ".wwccww.", "wwckkcww", "wwckkcww", ".wwccww.", "..wwww..", "........"}),
             Map.entry("ice", new String[]{"cCCCCCCc", "CccCCcCC", "CCcCCCcC", "CCCccCCC", "CcCCcCCC", "CCcCCCcC", "cCCCCcCC", "cCCCCCCc"}),
-            Map.entry("portal", new String[]{"nnnnnnnn", "nppppppn", "npPPPPpn", "npPkkPpn", "npPkkPpn", "npPPPPpn", "nppppppn", "nnnnnnnn"}),
             Map.entry("swap", new String[]{"...g....", "..gg....", ".ggggggg", "..gg....", "....rr..", "rrrrrrr.", "....rr..", "....r..."}),
             Map.entry("ybox", new String[]{"tttttttt", "tYYYYYYt", "tYttttYt", "tYtYYtYt", "tYtYYtYt", "tYttttYt", "tYYYYYYt", "tttttttt"}),
             Map.entry("dragon", new String[]{"n......n", "nn....nn", "nnnnnnnn", "nVnnnnVn", "nnnnnnnn", "nwnnnnwn", "nnkkkknn", ".nnnnnn."}),
@@ -83,14 +78,15 @@ public final class Icons {
             Map.entry("skull", new String[]{".wwwwww.", "wwwwwwww", "wkkwwkkw", "wkkwwkkw", "wwwkkwww", ".wwwwww.", ".w.ww.w.", "........"}),
             Map.entry("bheart", new String[]{".rr..rr.", "rRRrkRRr", "rRRRkRRr", "rRRkRRRr", ".rRRkRr.", "..rkRr..", "...rr...", "........"}),
             Map.entry("flag", new String[]{"bRRRR...", "bRRRRR..", "bRRRR...", "b.......", "b.......", "b.......", "b.......", "bb......"}),
-            Map.entry("tiny", new String[]{"........", "........", "...yy...", "...yy...", "..cccc..", "...cc...", "...cc...", "..c..c.."}),
-            Map.entry("glow", new String[]{"...t....", "t..t..t.", ".t.t.t..", "..ttt...", "ttt.ttt.", "..ttt...", ".t.t.t..", "t..t..t."}),
             Map.entry("band", new String[]{"........", ".oo..oo.", "o..oo..o", "o......o", "o......o", "o..oo..o", ".oo..oo.", "........"}),
             Map.entry("chute", new String[]{".wwwwww.", "wwwwwwww", "s..ss..s", ".s.ss.s.", "..s..s..", "..YYYY..", "..YyyY..", "..YYYY.."}),
             Map.entry("sign", new String[]{"........", "YYYYYYY.", "YyyyyyyY", "YYYYYYY.", "...b....", "...b....", "...b....", "..bbb..."}),
             Map.entry("uparrow", new String[]{"...ee...", "..eeee..", ".eeeeee.", "eeeeeeee", "...ee...", "...ee...", "...ee...", "...ee..."}),
             Map.entry("hourglass", new String[]{"tttttttt", ".tYYYYt.", "..tYYt..", "...tt...", "...tt...", "..tYYt..", ".tYYYYt.", "tttttttt"}),
             Map.entry("ore", new String[]{"nnnnnnnn", "ngnnnncn", "nggnnccn", "nnnnnnnn", "nnonnggn", "noonnngn", "nnnccnnn", "nnnnnnnn"}),
+            Map.entry("rally", new String[]{"...tt...", "...tt...", "........", "tt.ee.tt", "tt.ee.tt", "........", "...tt...", "...tt..."}),
+            Map.entry("bounty", new String[]{"..rrrr..", ".r....r.", "r..gg..r", "r.gggg.r", "r.gggg.r", "r..gg..r", ".r....r.", "..rrrr.."}),
+            Map.entry("mute", new String[]{"..ssss.r", ".s....r.", "s....r.s", "s...r..s", "s..r...s", "s.r....s", ".r....s.", "r.ssss.."}),
             Map.entry("dice", new String[]{".wwwwww.", "wkwwwwkw", "wwwwwwww", "wwwkkwww", "wwwkkwww", "wwwwwwww", "wkwwwwkw", ".wwwwww."})
     );
 
@@ -98,16 +94,14 @@ public final class Icons {
     public static final String[] HEART = {".##.##.", "#######", "#######", ".#####.", "..###..", "...#..."};
 
     private static final Map<String, String> WILDCARD_ICONS = Map.ofEntries(
-            Map.entry("blood_rage", "heart"), Map.entry("weapon_overheat", "axe"), Map.entry("stay_away", "gsword"),
-            Map.entry("duel", "xsword"), Map.entry("flash", "feather"), Map.entry("shadow_step", "pearl"),
-            Map.entry("space_shift", "swap"), Map.entry("portal", "portal"), Map.entry("pearl_frenzy", "pearl"),
-            Map.entry("wind_charge_brawl", "wind"), Map.entry("hunger_chase", "bread"), Map.entry("still_glow", "glow"),
-            Map.entry("sneak_freeze", "ice"), Map.entry("hunter_radar", "compass"), Map.entry("who_are_you", "eye"),
-            Map.entry("tiny_players", "tiny"), Map.entry("world_tilt", "swap"), Map.entry("supply_drop", "chestbox"),
-            Map.entry("drop_bomb", "tnt"), Map.entry("chain_mining", "pick"), Map.entry("block_decay", "block"),
+            Map.entry("blood_rage", "heart"), Map.entry("weapon_overheat", "axe"), Map.entry("duel", "xsword"),
+            Map.entry("shadow_step", "pearl"), Map.entry("breakaway", "pearl"), Map.entry("wind_charge_brawl", "wind"),
+            Map.entry("sneak_freeze", "ice"), Map.entry("exposure", "compass"), Map.entry("who_are_you", "eye"),
+            Map.entry("world_tilt", "swap"), Map.entry("supply_drop", "chestbox"), Map.entry("drop_bomb", "tnt"),
             Map.entry("backrooms", "ybox"), Map.entry("rubber_band", "band"), Map.entry("airdrop", "chute"),
-            Map.entry("signpost", "sign"), Map.entry("loaner_gear", "chest"), Map.entry("safety_net", "totem"),
-            Map.entry("underdog", "uparrow"), Map.entry("deadline", "hourglass"), Map.entry("harvest", "ore"));
+            Map.entry("signpost", "sign"), Map.entry("loaner_gear", "chest"), Map.entry("underdog", "uparrow"),
+            Map.entry("deadline", "hourglass"), Map.entry("harvest", "ore"), Map.entry("regroup", "rally"),
+            Map.entry("bounty", "bounty"), Map.entry("silence", "mute"));
 
     private Icons() {
     }

@@ -1,6 +1,5 @@
 package com.xiaoming.hunterwildcard.mixin;
 
-import com.xiaoming.hunterwildcard.game.GameManager;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
 import com.xiaoming.hunterwildcard.wildcard.rules.WhoAreYouRule;
 import net.minecraft.network.chat.Component;
@@ -16,9 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public class PlayerDisplayNameMixin {
     @Inject(method = "getDisplayName", at = @At("HEAD"), cancellable = true)
     private void hunterwildcard$anonymousDisplayName(CallbackInfoReturnable<Component> cir) {
-        if (WhoAreYouRule.isActive()
-                && (Object) this instanceof ServerPlayer player
-                && GameManager.getInstance().isWildcardParticipant(player)) {
+        if ((Object) this instanceof ServerPlayer player && WhoAreYouRule.isAnonymous(player)) {
             cir.setReturnValue(HunterWildcardText.translatable("common.anonymous_player"));
         }
     }

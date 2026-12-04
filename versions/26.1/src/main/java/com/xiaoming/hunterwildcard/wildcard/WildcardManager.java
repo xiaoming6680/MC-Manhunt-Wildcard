@@ -80,7 +80,7 @@ public class WildcardManager {
     }
 
     public void reset() {
-        CardItems.endSession();
+        CardItems.endAllSessions();
         drawCounts.clear();
         lastDrawnRuleClass = null;
         activeRule = null;
@@ -230,8 +230,8 @@ public class WildcardManager {
     public void clear(GameContext context) {
         if (activeRule != null) {
             activeRule.onStop(context);
+            CardItems.endSession(activeRule.getName());
         }
-        CardItems.endSession();
 
         activeRule = null;
         pendingRule = null;
@@ -287,6 +287,32 @@ public class WildcardManager {
         return false;
     }
 
+    /**
+     * The situation cards a draw could pick right now: enabled, not banned this round, able to start; a big event only
+     * while none ran this round and nobody is in the End. For a shop offer that plays a card of the player's choice.
+     */
+    public List<String> drawableCards(GameContext context) {
+        List<String> ids = new ArrayList<>();
+        for (WildcardRule rule : getEnabledRules(context.getConfig())) {
+            if (drawable(context, rule)) {
+                ids.add(rule.getName());
+            }
+        }
+        return ids;
+    }
+
+    /**
+     * Plays one card of {@link #drawableCards} through the usual reveal, counted as drawn. False while a card is being
+     * revealed or runs, and for a card the draw could not pick now.
+     */
+    public boolean playNow(GameContext context, String cardId) {
+        if (hasRuleInProgress() || !drawableCards(context).contains(cardId)) {
+            return false;
+        }
+        WildcardRule rule = registeredRule(cardId);
+        return rule != null && startRule(context, rule);
+    }
+
     public boolean stopActiveRule(GameContext context) {
         if (pendingRule != null) {
             cancelPendingRule(context, true);
@@ -324,10 +350,11 @@ public class WildcardManager {
         return activeRule == null && pendingRule == null ? ticksUntilNextWildcard : -1;
     }
 
+    /** The cards of both decks with their switch; the duel, which no deck holds, is left out. */
     public List<WildcardStatus> getRuleStatuses(ModConfig config) {
         List<WildcardStatus> statuses = new ArrayList<>();
-        for (WildcardRule rule : registeredRules) {
-            statuses.add(new WildcardStatus(rule.getName(), config.isWildcardEnabled(rule.getName())));
+        for (WildcardCatalog.Card card : WildcardCatalog.CARDS) {
+            statuses.add(new WildcardStatus(card.id(), config.isWildcardEnabled(card.id())));
         }
         return statuses;
     }
@@ -429,14 +456,8 @@ public class WildcardManager {
         return context.getConfig().adaptiveWildcardDraw ? situationSource.apply(context) : DrawWeighting.Situation.EVEN;
     }
 
-    /**
-     * Picks a card the way a draw does, also for Wildcard Foresight and the reroll: with the weighted draw on, melee
-     * cards leave the pool while the two sides are far apart.
-     */
+    /** Picks a card the way a draw does, also for Wildcard Foresight and the reroll. */
     private WildcardRule pickForDraw(GameContext context, List<WildcardRule> candidates, DrawWeighting.Situation situation) {
-        if (context.getConfig().adaptiveWildcardDraw) {
-            candidates = DrawWeighting.withoutMelee(candidates, WildcardRule::getName, situation, context.getConfig());
-        }
         return pickWeighted(candidates, context.getRandom(), situation, context.getConfig());
     }
 
@@ -444,12 +465,13 @@ public class WildcardManager {
     private static final double EVENT_WEIGHT = 0.35;
 
     /**
-     * Only cards of the 2.0 deck are drawn. Big events come at most once per round and never while a participant is
-     * in the End, so the dragon fight is not turned upside down.
+     * Only cards of the situation deck are drawn on the clock; the encounter deck is drawn by fights
+     * ({@link EncounterManager}), and the card a fight plays right now is not drawn here as well. Big events come at
+     * most once per round and never while a participant is in the End, so the dragon fight is not turned upside down.
      */
     private boolean drawable(GameContext context, WildcardRule rule) {
         WildcardCatalog.Card card = WildcardCatalog.get(rule.getName());
-        if (card == null || !rule.canStart(context)) {
+        if (card == null || card.deck() != WildcardCatalog.Deck.SITUATION || !rule.canStart(context)) {
             return false;
         }
         if (!card.event()) {
@@ -530,7 +552,7 @@ public class WildcardManager {
         activeRuleDurationTicks = Math.max(20, activeRule.getDurationTicks(context.getConfig(), context.getRandom()));
         activeRuleRemainingTicks = activeRuleDurationTicks;
 
-        CardItems.beginSession();
+        CardItems.beginSession(activeRule.getName());
         activeRule.onStart(context);
         bossBarManager.updateWildcardBar(context, activeRule.getName(), activeRuleRemainingTicks, activeRuleDurationTicks);
         HunterWildcardPackets.sendWildcardIntro(context, activeRule.getName(), activeRule.getDescriptionKey());
@@ -554,8 +576,8 @@ public class WildcardManager {
         if (activeRule != null) {
             messageManager.toParticipants(context, HunterWildcardText.translatable("msg.wildcard.ended", activeRule.getDisplayName()));
             activeRule.onStop(context);
+            CardItems.endSession(activeRule.getName());
         }
-        CardItems.endSession();
 
         activeRule = null;
         activeRuleRemainingTicks = 0;

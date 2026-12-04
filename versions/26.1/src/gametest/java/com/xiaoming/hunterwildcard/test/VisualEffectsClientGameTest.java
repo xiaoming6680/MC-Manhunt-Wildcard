@@ -1,7 +1,6 @@
 package com.xiaoming.hunterwildcard.test;
 
 import com.mojang.authlib.GameProfile;
-import com.xiaoming.hunterwildcard.block.RiftGate;
 import com.xiaoming.hunterwildcard.client.WorldTiltClient;
 import com.xiaoming.hunterwildcard.client.render.BoundaryFenceClient;
 import com.xiaoming.hunterwildcard.config.ModConfig;
@@ -10,7 +9,6 @@ import com.xiaoming.hunterwildcard.game.GameManager;
 import com.xiaoming.hunterwildcard.game.GameState;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.team.PlayerRole;
-import com.xiaoming.hunterwildcard.wildcard.rules.PortalRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.SupplyDropRule;
 import java.util.List;
 import java.util.Random;
@@ -30,9 +28,9 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 
 /**
- * Screenshots and checks for the new visuals: the hunters' preparation fence, the rift gate of the Portals wildcard,
- * the glowing supply chest with its HUD card, the World Tilt camera at the pitch limit, and the mod's own world
- * effects ({@link WorldFxShots}). Card cues must reach only their player ({@link CueSoundAssertions}).
+ * Screenshots and checks for the new visuals: the hunters' preparation fence, the glowing supply chest with its HUD
+ * card, the World Tilt camera at the pitch limit, and the mod's own world effects ({@link WorldFxShots}). Card cues
+ * must reach only their player ({@link CueSoundAssertions}).
  */
 public final class VisualEffectsClientGameTest implements FabricClientGameTest {
     @Override
@@ -57,7 +55,6 @@ public final class VisualEffectsClientGameTest implements FabricClientGameTest {
             world.getServer().runOnServer(CueSoundAssertions::run);
             WorldFxShots.run(c, world);
             boundaryFence(c, world);
-            riftGate(c, world);
             supplyDrop(c, world);
             tiltPitchLimit(c, world);
         }
@@ -166,34 +163,6 @@ public final class VisualEffectsClientGameTest implements FabricClientGameTest {
     }
 
     /** A claimed gate in front of the player, seen head on and from the side (it always turns to the viewer). */
-    private static void riftGate(ClientGameTestContext c, TestSingleplayerContext world) {
-        AtomicReference<BlockPos> gate = new AtomicReference<>();
-        world.getServer().runOnServer(server -> {
-            ServerPlayer player = player(server);
-            BlockPos feet = player.blockPosition();
-            BlockPos at = feet.offset(0, 0, 4);
-            for (BlockPos pos : BlockPos.betweenClosed(at.offset(-2, 0, -2), at.offset(2, 3, 2))) {
-                player.level().setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
-            }
-            PortalRule.claimRift(player.level(), at);
-            player.level().setBlockAndUpdate(at, RiftGate.BLOCK.defaultBlockState().setValue(RiftGate.COLOR, 1));
-            face(player, feet.getX() + 0.5, feet.getY(), feet.getZ() + 0.5, 0, -8);
-            gate.set(at);
-        });
-        c.waitTicks(30);
-        world.getServer().runOnServer(server -> check(player(server).level().getBlockState(gate.get()).is(RiftGate.BLOCK), "A claimed rift gate stays in place"));
-        c.takeScreenshot("rift-gate-front");
-        world.getServer().runOnServer(server -> {
-            ServerPlayer player = player(server);
-            BlockPos at = gate.get();
-            face(player, at.getX() + 4.5, at.getY(), at.getZ() + 0.5, 90, -8);
-        });
-        c.waitTicks(20);
-        c.takeScreenshot("rift-gate-side");
-        world.getServer().runOnServer(server -> PortalRule.releaseRift(player(server).level(), gate.get()));
-        c.waitTicks(30);
-        world.getServer().runOnServer(server -> check(!player(server).level().getBlockState(gate.get()).is(RiftGate.BLOCK), "An unclaimed rift gate removes itself"));
-    }
 
     /** Announce: HUD card and beam. Land: the chest glows through a wall and the card says it has landed. */
     private static void supplyDrop(ClientGameTestContext c, TestSingleplayerContext world) {

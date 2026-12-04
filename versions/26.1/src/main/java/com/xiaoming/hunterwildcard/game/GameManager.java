@@ -13,8 +13,8 @@ import com.xiaoming.hunterwildcard.ui.BossBarManager;
 import com.xiaoming.hunterwildcard.ui.MessageManager;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
 import com.xiaoming.hunterwildcard.util.PlayerUtil;
+import com.xiaoming.hunterwildcard.wildcard.EncounterManager;
 import com.xiaoming.hunterwildcard.wildcard.WildcardManager;
-import com.xiaoming.hunterwildcard.wildcard.rules.TinyPlayersRule;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -87,6 +87,7 @@ public class GameManager {
     private final WinConditionManager winConditionManager = new WinConditionManager();
     private final RoleModifierManager roleModifierManager = new RoleModifierManager();
     private final WildcardManager wildcardManager = new WildcardManager(bossBarManager, messageManager);
+    private final EncounterManager encounterManager = new EncounterManager(messageManager);
     private final RoundLog roundLog = new RoundLog();
     private final PointsManager pointsManager = new PointsManager();
     private final ShopEffects shopEffects = new ShopEffects();
@@ -121,6 +122,14 @@ public class GameManager {
             }
         });
         wildcardManager.drawSituationSource(this::drawSituation);
+        encounterManager.roundBansSource(() -> roundBans);
+        encounterManager.drawSituationSource(this::drawSituation);
+        encounterManager.situationCardSource(wildcardManager::getActiveRuleName);
+        encounterManager.onRuleStarted(id -> {
+            if (state == GameState.RUNNING) {
+                roundLog.event(runningTicks / 20, "wildcard", "", HunterWildcardText.spec("console.event.encounter", HunterWildcardText.wildcardNameKey(id)));
+            }
+        });
     }
 
     /**
@@ -276,6 +285,7 @@ public class GameManager {
         // Everyone starts together and empty-handed; the tracking compass comes when the countdown ends.
         origin.gather(teamManager.getParticipants(server));
         wildcardManager.reset();
+        encounterManager.reset();
         respawnManager.clear();
         winConditionManager.clear();
         WinConditionManager.pickRandomReachTarget(server, config, context().getRandom());
@@ -366,6 +376,7 @@ public class GameManager {
         GameContext leaveContext = wildcardEventContext(player);
         if (leaveContext != null) {
             wildcardManager.onPlayerLeave(leaveContext, player);
+            encounterManager.onPlayerLeave(leaveContext, player);
         }
         PlayerRole oldRole = teamManager.leave(player);
         player.removeEffect(MobEffects.GLOWING);
@@ -409,6 +420,10 @@ public class GameManager {
 
     public WildcardManager getWildcardManager() {
         return wildcardManager;
+    }
+
+    public EncounterManager getEncounterManager() {
+        return encounterManager;
     }
 
     public PointsManager getPointsManager() {
@@ -537,6 +552,10 @@ public class GameManager {
         }
         MinecraftServer targetServer = source.getServer();
         GameContext testContext = new GameContext(targetServer, config, teamManager, random, List.of(tester));
+        if (state == GameState.RUNNING) {
+            // One instance of a card's state at a time: a fight playing this card ends before the debug run starts.
+            encounterManager.yieldCard(context(), wildcardName);
+        }
         boolean started = wildcardManager.startRuleByName(testContext, wildcardName);
         if (started) {
             server = targetServer;
@@ -663,6 +682,7 @@ public class GameManager {
         respawnManager.start(context);
         winConditionManager.start(context);
         wildcardManager.reset();
+        encounterManager.reset();
         compassTracker.giveCompasses(context);
         roleModifierManager.apply(context);
         messageManager.broadcast(server, HunterWildcardText.translatable("msg.game.running_started"));
@@ -670,11 +690,12 @@ public class GameManager {
 
     private void tickRunning() {
         GameContext context = context();
-        compassTracker.tick(context, wildcardManager.getActiveRule());
+        compassTracker.tick(context);
         compassTracker.removeRunnerCompasses(context);
         respawnManager.tick(context, compassTracker);
         roleModifierManager.tick(context);
         wildcardManager.tick(context);
+        encounterManager.tick(context);
         checkWinConditions();
         if (state != GameState.RUNNING) {
             return;
@@ -722,6 +743,7 @@ public class GameManager {
 
         GameContext context = context();
         wildcardManager.onPlayerDeath(context, player);
+        encounterManager.onPlayerDeath(context, player);
 
         PlayerRole role = teamManager.getRole(player);
         ServerPlayer hunterKiller = damageSource.getEntity() instanceof ServerPlayer attacker && teamManager.isHunter(attacker)
@@ -781,7 +803,9 @@ public class GameManager {
             return;
         }
 
-        wildcardManager.onEntityKilled(context(), killer, entity);
+        GameContext context = context();
+        wildcardManager.onEntityKilled(context, killer, entity);
+        encounterManager.onEntityKilled(context, killer, entity);
     }
 
     private void handleAfterRespawn(ServerPlayer player) {
@@ -796,7 +820,9 @@ public class GameManager {
     /** A death-wait spectator is back in the field; the active card re-applies what it gives players. */
     public void handleParticipantRevived(ServerPlayer player) {
         if (state == GameState.RUNNING) {
-            wildcardManager.onPlayerRespawn(context(), player);
+            GameContext context = context();
+            wildcardManager.onPlayerRespawn(context, player);
+            encounterManager.onPlayerRespawn(context, player);
         }
     }
 
@@ -808,6 +834,7 @@ public class GameManager {
         GameContext eventContext = wildcardEventContext(player);
         if (eventContext != null) {
             wildcardManager.onPlayerAttack(eventContext, player, target);
+            encounterManager.onPlayerAttack(eventContext, player, target);
         }
     }
 
@@ -820,6 +847,11 @@ public class GameManager {
         GameContext eventContext = wildcardEventContext(player);
         if (eventContext != null) {
             wildcardManager.onPlayerDamaged(eventContext, player, source, damageTaken);
+            encounterManager.onPlayerDamaged(eventContext, player, source, damageTaken);
+            if (state == GameState.RUNNING && damageTaken > 0.0F && source.getEntity() instanceof ServerPlayer attacker
+                    && attacker != player) {
+                encounterManager.onCrossTeamHit(eventContext, attacker, player);
+            }
         }
     }
 
@@ -839,7 +871,7 @@ public class GameManager {
 
     /** Wildcard damage hook for any living victim (players arrive here through {@link #modifyIncomingDamage}). */
     public float modifyLivingDamage(LivingEntity victim, DamageSource source, float amount) {
-        if (amount <= 0.0F || !wildcardManager.hasRuleInProgress()) {
+        if (amount <= 0.0F || !wildcardManager.hasRuleInProgress() && !encounterManager.isRunning()) {
             return amount;
         }
         ServerPlayer anchor = victim instanceof ServerPlayer victimPlayer
@@ -849,13 +881,20 @@ public class GameManager {
             return amount;
         }
         GameContext eventContext = wildcardEventContext(anchor);
-        return eventContext == null ? amount : wildcardManager.modifyDamage(eventContext, victim, source, amount);
+        if (eventContext == null) {
+            return amount;
+        }
+        if (wildcardManager.hasRuleInProgress()) {
+            amount = wildcardManager.modifyDamage(eventContext, victim, source, amount);
+        }
+        return encounterManager.modifyDamage(eventContext, victim, source, amount);
     }
 
     public void handleDamageDealt(ServerPlayer attacker, LivingEntity victim, float damageDealt) {
         GameContext eventContext = wildcardEventContext(attacker);
         if (eventContext != null) {
             wildcardManager.onDamageDealt(eventContext, attacker, victim, damageDealt);
+            encounterManager.onDamageDealt(eventContext, attacker, victim, damageDealt);
         }
     }
 
@@ -863,6 +902,7 @@ public class GameManager {
         GameContext eventContext = wildcardEventContext(player);
         if (eventContext != null) {
             wildcardManager.onItemDropped(eventContext, player, item);
+            encounterManager.onItemDropped(eventContext, player, item);
         }
     }
 
@@ -879,6 +919,7 @@ public class GameManager {
         GameContext eventContext = wildcardEventContext(player);
         if (eventContext != null) {
             wildcardManager.onItemUse(eventContext, player, hand, stack);
+            encounterManager.onItemUse(eventContext, player, hand, stack);
         }
     }
 
@@ -922,6 +963,7 @@ public class GameManager {
         GameContext eventContext = wildcardEventContext(player);
         if (eventContext != null) {
             wildcardManager.onPlayerAteFood(eventContext, player, eatenStack);
+            encounterManager.onPlayerAteFood(eventContext, player, eatenStack);
         }
     }
 
@@ -929,6 +971,7 @@ public class GameManager {
         GameContext eventContext = wildcardEventContext(player);
         if (eventContext != null) {
             wildcardManager.onBlockBroken(eventContext, player, world, pos, state);
+            encounterManager.onBlockBroken(eventContext, player, world, pos, state);
         }
     }
 
@@ -936,6 +979,7 @@ public class GameManager {
         GameContext eventContext = wildcardEventContext(player);
         if (eventContext != null) {
             wildcardManager.onBlockPlaced(eventContext, player, world, pos, state, before);
+            encounterManager.onBlockPlaced(eventContext, player, world, pos, state, before);
         }
     }
 
@@ -1097,6 +1141,7 @@ public class GameManager {
         GameContext leaveContext = wildcardEventContext(player);
         if (leaveContext != null && (teamManager.getRole(player) != null || player.getUUID().equals(wildcardTestPlayerUuid))) {
             wildcardManager.onPlayerLeave(leaveContext, player);
+            encounterManager.onPlayerLeave(leaveContext, player);
         }
         debugMenuPlayers.remove(player.getUUID());
         forcedSpectators.remove(player.getUUID());
@@ -1348,6 +1393,7 @@ public class GameManager {
         actionBarTicks = 0;
         wildcardTestPlayerUuid = null;
         wildcardManager.reset();
+        encounterManager.reset();
         compassTracker.reset();
         shopEffects.reset();
         SupplyDropRule.clearCalledDrops();
@@ -1360,6 +1406,7 @@ public class GameManager {
     }
 
     private void clearRoundEffects(GameContext context) {
+        encounterManager.clear(context);
         wildcardManager.clear(context);
         bossBarManager.clear();
         hunterBoundaryManager.clear();
@@ -1374,7 +1421,6 @@ public class GameManager {
             player.removeEffect(MobEffects.SLOW_FALLING);
             player.removeEffect(MobEffects.GLOWING);
             player.removeEffect(MobEffects.NIGHT_VISION);
-            TinyPlayersRule.removeScale(player);
         }
     }
 

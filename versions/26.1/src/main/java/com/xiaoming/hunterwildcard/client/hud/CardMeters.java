@@ -11,15 +11,14 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
  * Meters of the wildcards that leave each player something to count, stacked under the current wildcard card below
- * the weapon heat ({@link EffectPanels}): Last Stand's lethal band, the one-blow kills left on the Stay Away! sword,
- * Shadow Step's blinks with the time to the next one, Sneak Freeze's freeze and cooldown, and the countdowns that
- * used to tick in the action bar (World Tilt, Space Shift, the Backrooms reveal, the airdrop). The server sends a meter
- * when it changes and once a second; the timers run on here in between.
+ * the weapon heat ({@link EffectPanels}): Last Stand's lethal band, Shadow Step's blinks with the time to the next one,
+ * Sneak Freeze's freeze and cooldown, and the countdowns that used to tick in the action bar (World Tilt, the Backrooms
+ * reveal, the airdrop). The server sends a meter when it changes and once a second; the timers run on here in between.
  *
  * <p>A meter opens from the card's left edge in three steps and folds back the same way, and its outline is paper for
  * the first frame it stands open. A change marks what it concerns in paper for one frame; a loss also turns the lost
- * cells magenta for a moment and shakes the meter. A spent sword and a freeze that is ready again stay for
- * {@link #LINGER_MS} and then fold. Nothing here flashes the whole screen.</p>
+ * cells magenta for a moment and shakes the meter. A freeze that is ready again stays for {@link #LINGER_MS} and then
+ * folds. Nothing here flashes the whole screen.</p>
  */
 public final class CardMeters {
     /** Height of one meter, and the gap to the next one. */
@@ -30,17 +29,13 @@ public final class CardMeters {
     /** The last second of a freeze turns the bar magenta: it is about to end by itself. */
     private static final long FREEZE_WARN_MS = 1000L;
     private static final long FAR_PAST = -100_000L;
-    /** The supply drops' gold: the Stay Away! sword is a golden one. */
-    private static final int GOLD = 0xFFFFC832;
     /** A countdown running out turns magenta for its last seconds, as long as the server beeps for them. */
     private static final long COUNTDOWN_WARN_MS = 5000L;
-    private static final long SPACE_SHIFT_WARN_MS = 3000L;
-    /** A countdown that starts over (Space Shift) jumps back by more than this, and is marked like a change. */
+    /** A countdown that starts over jumps back by more than this, and is marked like a change. */
     private static final long RESTART_MS = 1500L;
     /** The countdown meters and the phases each one shows ({@link HunterWildcardPackets#COUNTDOWN_NEXT} and on). */
     private static final Map<String, int[]> COUNTDOWNS = Map.of(
             WildcardIds.WORLD_TILT, new int[] {HunterWildcardPackets.COUNTDOWN_NEXT},
-            WildcardIds.SPACE_SHIFT, new int[] {HunterWildcardPackets.COUNTDOWN_NEXT},
             WildcardIds.BACKROOMS, new int[] {HunterWildcardPackets.COUNTDOWN_NEXT, HunterWildcardPackets.COUNTDOWN_ACTIVE},
             WildcardIds.AIRDROP, new int[] {HunterWildcardPackets.COUNTDOWN_NEXT, HunterWildcardPackets.COUNTDOWN_INCOMING});
     private static final float[] OPEN = {0.3F, 0.7F, 1.0F};
@@ -50,8 +45,8 @@ public final class CardMeters {
     private static final Map<String, Meter> METERS = new LinkedHashMap<>();
 
     static {
-        for (String card : new String[] {WildcardIds.BLOOD_RAGE, WildcardIds.STAY_AWAY, WildcardIds.SHADOW_STEP, WildcardIds.SNEAK_FREEZE,
-                WildcardIds.WORLD_TILT, WildcardIds.SPACE_SHIFT, WildcardIds.BACKROOMS, WildcardIds.AIRDROP}) {
+        for (String card : new String[] {WildcardIds.BLOOD_RAGE, WildcardIds.SHADOW_STEP, WildcardIds.SNEAK_FREEZE,
+                WildcardIds.WORLD_TILT, WildcardIds.BACKROOMS, WildcardIds.AIRDROP}) {
             METERS.put(card, new Meter());
         }
     }
@@ -73,8 +68,12 @@ public final class CardMeters {
         long foldAt = Long.MAX_VALUE;
     }
 
-    /** Card meter packet; a card this client has no meter for is ignored. */
+    /** Card meter packet; 「不屈」's goes to the encounter panel, and a card this client has no meter for is ignored. */
     public static void set(String card, int value, int max, int timerTicks, int timerTotalTicks, boolean visible) {
+        if (WildcardIds.UNDERDOG.equals(card)) {
+            EncounterHud.underdog(visible && value > 0);
+            return;
+        }
         Meter m = METERS.get(card);
         if (m == null) {
             return;
@@ -151,10 +150,9 @@ public final class CardMeters {
         return top;
     }
 
-    /** A spent sword and a ready freeze: shown for a moment after the change, never opened for. */
+    /** A ready freeze: shown for a moment after the change, never opened for. */
     private static boolean quiet(String card, int value) {
-        return WildcardIds.STAY_AWAY.equals(card) && value <= 0
-                || WildcardIds.SNEAK_FREEZE.equals(card) && value == HunterWildcardPackets.FREEZE_READY;
+        return WildcardIds.SNEAK_FREEZE.equals(card) && value == HunterWildcardPackets.FREEZE_READY;
     }
 
     private static void settle(Meter m, long now) {
@@ -206,11 +204,6 @@ public final class CardMeters {
                 float progress = charging ? 1.0F - left / (float) m.timerTotal : 0.0F;
                 cells(f, m, x, y, w, Ui.LIME, progress, sinceChange, lost);
             }
-            case WildcardIds.STAY_AWAY -> {
-                String label = m.value > 0 ? HudLayout.tr("hud2.meter.stay_away", m.value, m.max) : HudLayout.tr("hud2.meter.stay_away.spent");
-                Ui.text(g, font, label, x, y - 10, m.value > 0 ? Ui.MUTED : Ui.MAG, false);
-                cells(f, m, x, y, w, GOLD, 0.0F, sinceChange, lost);
-            }
             case WildcardIds.SNEAK_FREEZE -> freeze(f, m, x, y, w, left, seconds, sinceChange);
             default -> countdown(f, card, m, x, y, w, left, seconds, sinceChange);
         }
@@ -223,10 +216,9 @@ public final class CardMeters {
      */
     private static void countdown(HudFrame f, String card, Meter m, int x, int y, int w, long left, String seconds, long sinceChange) {
         GuiGraphicsExtractor g = f.g;
-        long warnMs = WildcardIds.SPACE_SHIFT.equals(card) ? SPACE_SHIFT_WARN_MS : COUNTDOWN_WARN_MS;
         boolean alarm = m.value != HunterWildcardPackets.COUNTDOWN_NEXT;
-        boolean warn = alarm || left <= warnMs;
-        boolean newSecond = left > 0 && left <= warnMs && Ui.first(Math.floorMod(-left, 1000L));
+        boolean warn = alarm || left <= COUNTDOWN_WARN_MS;
+        boolean newSecond = left > 0 && left <= COUNTDOWN_WARN_MS && Ui.first(Math.floorMod(-left, 1000L));
         Ui.text(g, f.font, HudLayout.tr(countdownKey(card, m.value)), x, y - 10, alarm ? Ui.MAG : Ui.MUTED, false);
         Ui.textRight(g, f.font, seconds, x + w, y - 10, newSecond ? Ui.PAPER : warn ? Ui.MAG : Ui.MUTED, false);
         float fill = Math.clamp(left / (float) m.timerTotal, 0.0F, 1.0F);
@@ -324,8 +316,6 @@ public final class CardMeters {
     private static int labelWidth(Font font, String card, Meter m) {
         return switch (card) {
             case WildcardIds.BLOOD_RAGE -> font.width(HudLayout.tr("hud2.meter.blood_rage"));
-            case WildcardIds.STAY_AWAY -> Math.max(font.width(HudLayout.tr("hud2.meter.stay_away", m.max, m.max)),
-                    font.width(HudLayout.tr("hud2.meter.stay_away.spent")));
             case WildcardIds.SHADOW_STEP -> font.width(HudLayout.tr("hud2.meter.shadow_step", m.max, m.max));
             case WildcardIds.SNEAK_FREEZE -> Math.max(font.width(HudLayout.tr("hud2.meter.sneak_freeze.frozen")),
                     Math.max(font.width(HudLayout.tr("hud2.meter.sneak_freeze.cooling")), font.width(HudLayout.tr("hud2.meter.sneak_freeze.ready"))));
@@ -335,7 +325,7 @@ public final class CardMeters {
 
     /**
      * Room for the time, and a gap before it, on the meters that show one: two digits, three for the countdowns (a
-     * Space Shift interval can run past 99 seconds).
+     * configured airdrop interval can run past 99 seconds).
      */
     private static int timerWidth(Font font, String card) {
         if (COUNTDOWNS.containsKey(card)) {

@@ -19,8 +19,9 @@ import net.minecraft.world.item.component.CustomData;
  *       who left during the card and items kept through death with keep-inventory.</li>
  * </ul>
  *
- * <p>The session counter starts from a random value at every server start, so tags written before a restart
- * never match a new session.</p>
+ * <p>Each card has its own session, since a fight's encounter card can run while a situation card does: the end of
+ * one never takes back what the other gave. The session counter starts from a random value at every server start, so
+ * tags written before a restart never match a new session.</p>
  */
 public final class CardItems {
     private static final String CARD_KEY = "hunterwildcard_card";
@@ -29,21 +30,29 @@ public final class CardItems {
     private static final String LEGACY_SWORD_KEY = "hunterwildcard_stay_away_sword";
 
     private static long nextSession = (new java.util.Random().nextLong() & 0x3FFF_FFFF_FFFFL) << 16;
-    private static long currentSession;
+    /** The running session of each card that runs now. */
+    private static final java.util.Map<String, Long> SESSIONS = new java.util.HashMap<>();
 
     private CardItems() {
     }
 
-    public static void beginSession() {
-        currentSession = ++nextSession;
+    /** {@code cardId} starts running: what it hands out from now on belongs to this new session. */
+    public static void beginSession(String cardId) {
+        SESSIONS.put(cardId, ++nextSession);
     }
 
-    public static void endSession() {
-        currentSession = 0L;
+    /** {@code cardId} stopped: everything it handed out is expired. */
+    public static void endSession(String cardId) {
+        SESSIONS.remove(cardId);
+    }
+
+    /** Every card stopped (the round ended or was reset). */
+    public static void endAllSessions() {
+        SESSIONS.clear();
     }
 
     public static ItemStack tag(ItemStack stack, String cardId) {
-        long session = currentSession;
+        long session = SESSIONS.getOrDefault(cardId, 0L);
         CustomData.update(DataComponents.CUSTOM_DATA, stack, nbt -> {
             nbt.putString(CARD_KEY, cardId);
             nbt.putLong(SESSION_KEY, session);
@@ -77,7 +86,8 @@ public final class CardItems {
             return false;
         }
         if (tag.contains(CARD_KEY)) {
-            return currentSession == 0L || tag.getLongOr(SESSION_KEY, 0L) != currentSession;
+            long live = SESSIONS.getOrDefault(tag.getStringOr(CARD_KEY, ""), 0L);
+            return live == 0L || tag.getLongOr(SESSION_KEY, 0L) != live;
         }
         return tag.contains(LEGACY_SWORD_KEY);
     }

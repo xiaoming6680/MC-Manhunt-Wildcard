@@ -68,8 +68,8 @@ import org.lwjgl.glfw.GLFW;
 public final class ShopClientGameTest implements FabricClientGameTest {
     private static final String COMPASS_TAG = "hunterwildcard_compass";
     /** Cards that change nothing about where players are, so the wildcard items can be tested in peace. */
-    private static final List<String> CARDS = List.of(WildcardIds.STILL_GLOW, WildcardIds.HUNGER_CHASE, WildcardIds.FLASH,
-            WildcardIds.HUNTER_RADAR);
+    private static final List<String> CARDS = List.of(WildcardIds.HARVEST, WildcardIds.WEAPON_OVERHEAT, WildcardIds.BLOOD_RAGE,
+            WildcardIds.EXPOSURE);
     /** The test client's player; looked up by id because a respawn moves the player to the end of the list. */
     private static UUID clientId;
 
