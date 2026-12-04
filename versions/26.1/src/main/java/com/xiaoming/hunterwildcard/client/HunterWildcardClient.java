@@ -90,6 +90,8 @@ public class HunterWildcardClient implements ClientModInitializer {
                         com.xiaoming.hunterwildcard.client.hud.SwapCross.start();
                     } else if (HunterWildcardPackets.KILL_FLASH_STYLE.equals(payload.style())) {
                         com.xiaoming.hunterwildcard.client.hud.KillFlash.start();
+                    } else if (HunterWildcardPackets.MOMENT_STYLE.equals(payload.style())) {
+                        com.xiaoming.hunterwildcard.client.hud.MomentBanner.push(payload.title(), payload.line1());
                     } else {
                         CombatFeed.notice(payload.title(), payload.line1(), payload.line2(), payload.style());
                     }

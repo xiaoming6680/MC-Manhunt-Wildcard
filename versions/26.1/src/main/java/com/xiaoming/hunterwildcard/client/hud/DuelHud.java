@@ -73,6 +73,11 @@ public final class DuelHud {
         return phase == 1 || phase == 2;
     }
 
+    /** True while the countdown band or the slam of the fight holds the upper third of the screen. */
+    static boolean bandShown(long now) {
+        return phase == 1 || phase == 2 && now - fightAt >= 0 && now - fightAt < SLAM_MS;
+    }
+
     /** True for the local player when they are one of the two fighters. */
     static boolean fighting() {
         var player = Minecraft.getInstance().player;

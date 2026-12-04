@@ -87,6 +87,7 @@ public class GameManager {
     private final TeamMarkTracker teamMarkTracker = new TeamMarkTracker();
     private final StalemateWatch stalemateWatch = new StalemateWatch();
     private final LateGame lateGame = new LateGame();
+    private final RoundMoments moments = new RoundMoments();
     private final RespawnManager respawnManager = new RespawnManager();
     private final HunterBoundaryManager hunterBoundaryManager = new HunterBoundaryManager();
     private final WinConditionManager winConditionManager = new WinConditionManager();
@@ -309,6 +310,7 @@ public class GameManager {
         teamMarkTracker.reset();
         stalemateWatch.reset();
         lateGame.reset();
+        moments.reset();
         hunterBoundaryManager.start(context(), origin);
         bossBarManager.updatePrepareBar(context(), preparingTicks, config.getPreparingTicks());
 
@@ -727,6 +729,7 @@ public class GameManager {
         compassTracker.tick(context, wildcardManager.getActiveRule());
         compassTracker.removeRunnerCompasses(context);
         teamMarkTracker.tick(context);
+        moments.tick(context);
         respawnManager.tick(context, compassTracker);
         roleModifierManager.tick(context);
         wildcardManager.tick(context);
@@ -776,6 +779,7 @@ public class GameManager {
         wildcardManager.doublePace();
         compassTracker.updateEverySecond();
         messageManager.broadcast(server, HunterWildcardText.translatable("msg.game.late_game", config.lateGameMinutes));
+        RoundMoments.lateGame(server);
     }
 
     private void tickEnding() {
@@ -1010,6 +1014,7 @@ public class GameManager {
     public void onEndPortalOpened(ServerPlayer player, BlockPos center) {
         if (state == GameState.RUNNING && server != null) {
             teamMarkTracker.endPortalOpened(context(), player, center);
+            moments.endPortalOpened(context(), player);
         }
     }
 
@@ -1585,6 +1590,7 @@ public class GameManager {
         teamMarkTracker.clear(targetServer);
         stalemateWatch.reset();
         lateGame.reset();
+        moments.reset();
 
         returnAfterRound.addAll(heldSeats.keySet());
         heldSeats.clear();

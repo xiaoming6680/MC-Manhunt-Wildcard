@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 
@@ -30,6 +31,10 @@ public final class Sfx {
     public static final String POINTS = "points";
     public static final String VOTE = "vote";
     public static final String END = "end";
+    /** Five seconds rising to the wildcard reveal, under the countdown's ticks. */
+    public static final String RISER = "riser";
+    /** The hit of a wildcard's face and of a turning point of the round. */
+    public static final String IMPACT = "impact";
 
     private static final Map<String, SoundEvent> EVENTS = new HashMap<>();
     /** Hover sounds are rate limited so sweeping the mouse over a grid does not rattle. */
@@ -39,13 +44,34 @@ public final class Sfx {
     }
 
     public static void play(String name, float pitch, float volume) {
+        start(name, pitch, volume);
+    }
+
+    /** Plays a sound and returns it, so it can be stopped before it ends ({@link #stop}); null without a sound manager. */
+    public static SoundInstance start(String name, float pitch, float volume) {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.getSoundManager() == null) {
-            return;
+            return null;
         }
         SoundEvent event = EVENTS.computeIfAbsent(name,
                 id -> SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(HunterWildcardMod.MOD_ID, "ui." + id)));
-        minecraft.getSoundManager().play(SimpleSoundInstance.forUI(event, pitch, volume));
+        SoundInstance sound = SimpleSoundInstance.forUI(event, pitch, volume);
+        minecraft.getSoundManager().play(sound);
+        return sound;
+    }
+
+    /** Stops a sound from {@link #start} if it still plays. */
+    public static void stop(SoundInstance sound) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (sound != null && minecraft.getSoundManager() != null) {
+            minecraft.getSoundManager().stop(sound);
+        }
+    }
+
+    /** True while a sound from {@link #start} plays. */
+    public static boolean playing(SoundInstance sound) {
+        Minecraft minecraft = Minecraft.getInstance();
+        return sound != null && minecraft.getSoundManager() != null && minecraft.getSoundManager().isActive(sound);
     }
 
     public static void play(String name, float volume) {

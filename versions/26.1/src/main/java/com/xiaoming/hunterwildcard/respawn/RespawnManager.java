@@ -6,6 +6,7 @@ import com.xiaoming.hunterwildcard.config.ModConfig;
 import com.xiaoming.hunterwildcard.fx.FxMarks;
 import com.xiaoming.hunterwildcard.game.GameContext;
 import com.xiaoming.hunterwildcard.game.HunterVictoryType;
+import com.xiaoming.hunterwildcard.game.RoundMoments;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.team.PlayerRole;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
@@ -223,6 +224,9 @@ public class RespawnManager {
         Component outMessage = HunterWildcardText.translatable("msg.death.out", deathPrefix);
         if (endingReason == null && role == PlayerRole.RUNNER) {
             endingReason = runnerLossReason(context, player);
+        }
+        if (endingReason == null && role == PlayerRole.RUNNER) {
+            RoundMoments.runnerOut(context, player, runnersLeft(context));
         }
         return endingReason != null ? DeathOutcome.messageAndEnd(outMessage, endingReason) : DeathOutcome.message(outMessage);
     }
@@ -795,6 +799,13 @@ public class RespawnManager {
         }
 
         return allRunnersOut(context);
+    }
+
+    /** The runners on the side who are not out, a runner away on a held seat included. */
+    private List<UUID> runnersLeft(GameContext context) {
+        return context.getTeamManager().memberIds(PlayerRole.RUNNER).stream()
+                .filter(id -> !outPlayers.contains(id))
+                .toList();
     }
 
     /**

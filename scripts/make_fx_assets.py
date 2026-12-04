@@ -1,4 +1,4 @@
-"""Generates the textures and sounds of the mod's world effects (teleport bursts, the bomb fuse).
+"""Generates the textures and sounds of the mod's world effects (teleport bursts, the bomb fuse) and two HUD cues.
 
 Writes, under versions/26.1/src/main/resources/assets/hunterwildcard:
     textures/effect/fx_soft.png   soft band profile across u, for columns, rings and streaks
@@ -6,9 +6,12 @@ Writes, under versions/26.1/src/main/resources/assets/hunterwildcard:
     sounds/fx/blink_out.ogg       a player vanishing: a swell pulled upwards that stops short
     sounds/fx/blink_in.ogg        a player appearing: a bright pop falling into a low thump
     sounds/fx/bomb_beep.ogg       one beep of a thrown bomb's fuse
+    sounds/ui/riser.ogg           five seconds rising to a wildcard's reveal, cut off at the top
+    sounds/ui/impact.ogg          the hit of a wildcard's face and of a turning point of the round
 
 Everything is synthesised here, so the files carry no third-party rights. The sounds are mono so that Minecraft
-places them in the world (stereo files play without distance or direction).
+places them in the world (stereo files play without distance or direction); the HUD cues play without a position.
+New sounds go after the old ones in main(), so the random numbers each old sound draws stay the same.
 
 Usage:
     python -I scripts/make_fx_assets.py <ffmpeg.exe>
@@ -136,6 +139,40 @@ def bomb_beep():
     return finish(room(tone * env, seconds=0.15, wet=0.1), -6.0)
 
 
+def riser():
+    """Five seconds of rising tension: filtered air sweeping up, a climbing tone and its fifth, a sub swell and a
+    tremolo that speeds up from 4 to 24 pulses a second; it stops dead at the top, where the card's face hits."""
+    length = 5.0
+    t = t_axis(length)
+    p = t / length
+    air = swept_noise(length, 250, 7000, q=3.0) * p ** 2.5
+    tone = chirp(110, 880, length, curve=2.0)
+    tone += 0.5 * chirp(165, 1320, length, curve=2.0)
+    tone += 0.25 * chirp(220, 1760, length, curve=2.0)
+    tone *= 0.32 * p ** 2.0
+    sub = np.sin(2 * np.pi * np.cumsum(40 + 25 * p) / RATE) * 0.35 * p ** 1.5
+    rate = 4 + 20 * p ** 1.6
+    tremolo = 0.65 + 0.35 * np.sin(2 * np.pi * np.cumsum(rate) / RATE)
+    out = (air + tone) * tremolo + sub
+    cut = n_of(length - 0.02)
+    out[cut:] *= np.linspace(1, 0, len(out) - cut)
+    return finish(out, -4.0)
+
+
+def impact():
+    """A hit: a noise crack, a body thump and a sub drop, air falling away and a bright chord ringing out."""
+    length = 1.2
+    t = t_axis(length)
+    crack = band_noise(length, 1500, 9000) * np.exp(-t / 0.012) * 1.3
+    thump = chirp(220, 80, length, curve=0.5) * np.exp(-t / 0.06) * 0.9
+    sub = chirp(90, 38, length, curve=0.6) * np.exp(-t / 0.25) * np.minimum(1, t / 0.004)
+    air = swept_noise(length, 6000, 600, q=2.5) * np.exp(-t / 0.15) * 0.3
+    chord = sum(np.sin(2 * np.pi * f * t) + 0.5 * np.sin(2 * np.pi * f * 1.003 * t) for f in (880.0, 1318.5, 1760.0))
+    chord *= np.minimum(1, t / 0.01) * np.exp(-t / 0.45) * 0.07
+    body = np.tanh(1.6 * (crack + thump + sub + air)) + chord
+    return finish(room(body, seconds=0.6, wet=0.22), -2.0)
+
+
 def write_ogg(ffmpeg, samples, path):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     pcm = (np.clip(samples, -1, 1) * 32767).astype("<i2")
@@ -184,7 +221,9 @@ def main():
     soft_dot(os.path.join(ROOT, "textures", "effect", "fx_dot.png"))
     for name, make in (("blink_out", blink_out), ("blink_in", blink_in), ("bomb_beep", bomb_beep)):
         write_ogg(ffmpeg, make(), os.path.join(ROOT, "sounds", "fx", name + ".ogg"))
-    print("Wrote 2 textures and 3 sounds under", os.path.normpath(ROOT))
+    for name, make in (("riser", riser), ("impact", impact)):
+        write_ogg(ffmpeg, make(), os.path.join(ROOT, "sounds", "ui", name + ".ogg"))
+    print("Wrote 2 textures and 5 sounds under", os.path.normpath(ROOT))
 
 
 if __name__ == "__main__":

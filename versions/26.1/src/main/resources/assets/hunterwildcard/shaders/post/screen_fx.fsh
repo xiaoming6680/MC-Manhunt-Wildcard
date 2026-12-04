@@ -1,12 +1,13 @@
 #version 330
 
-// Screen effects over the world (the HUD is drawn after them): the Space Shift swap and the kill flash.
+// Screen effects over the world (the HUD is drawn after them): the Space Shift swap, the kill flash, the hit of a
+// wildcard's face and the heavy turning points of the round.
 // Their strengths change every frame, but the uniforms of a post chain are fixed when it loads, so they come from the
 // 4x1 texture ParamsSampler that ScreenFx writes each frame (0..1 per channel):
 //   pixel 0: r = warp (zoom blur and colour split of the swap), g = ring radius / 1.5, b = ring strength
 //   pixel 1: r = punch (zoom-in and colour split of the kill), g = lime grade, b = dark edges
 //   pixel 2: r, g = shake (0.5 is still), b = white flash
-//   pixel 3: r = the dip after the flash
+//   pixel 3: r = the dip after the flash, g = red and blue swapped
 
 uniform sampler2D InSampler;
 uniform sampler2D ParamsSampler;
@@ -51,6 +52,7 @@ void main() {
     float edges = kill.b;
     float white = hit.b;
     float dark = after.r;
+    float swapRB = after.g;
 
     // Distances in screen heights, so the rings stay round on any window.
     float aspect = OutSize.x / OutSize.y;
@@ -86,6 +88,9 @@ void main() {
     // A thin bright line just ahead of the ring, so the wave reads as it sweeps outward.
     float front = (r - ring - 0.06) / 0.012;
     color += Lime * 0.3 * ringAmount * exp(-front * front);
+
+    // The sides trade colours: red for blue, for a frame or two when the rules change.
+    color = mix(color, color.bgr, swapRB);
 
     float l = dot(color, Luma);
     color = mix(color, mix(Ink, Lime, smoothstep(0.02, 0.85, l)), tint);
