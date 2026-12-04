@@ -66,7 +66,7 @@ The Display page only affects your own client: HUD scale, background opacity, sc
 | | |
 | --- | --- |
 | ![Wildcard reveal](screenshot/2.0/en/reveal.webp) | **Wildcard reveal**: the card drops in and flips over to show its name, lean and effect, then shrinks to the top left with the time left. |
-| ![Rail and chips](screenshot/2.0/en/rail.webp) | **Compass rail**: marks supply drops, airdrop landing spots, the reach-location goal and the positions marked by Exposure, Bounty and Regroup, as well as your teammates (face and distance) and the portals your side went through or opened (both ends of a nether portal and end portals, with their distance). Hunters also see the tracked runner's direction on it, marked by the runner's face; like the compass itself, it shows no name or distance. The tracking compass may be anywhere in the inventory; it need not be held or kept in the hotbar. While Silence is active, the compass is jammed, the runner is in another dimension or no runner can be tracked, the hint chip says so. During Deadline the hint chip shows the task; in the last 10 seconds before a wildcard, or while hunters are held during preparation, the hint chip turns into an alert. |
+| ![Rail and chips](screenshot/2.0/en/rail.webp) | **Compass rail**: marks supply drops, airdrop landing spots, the reach-location goal and the positions marked by Exposure, Bounty and Regroup, as well as your teammates (face and distance) and the portals your side went through or opened (both ends of a nether portal and end portals, with their distance). Hunters also see the tracked runner's direction on it, marked by the runner's face; like the compass itself, it shows no name or distance. The tracking compass may be anywhere in the inventory; it need not be held or kept in the hotbar. While Silence is active, the runner is in another dimension or no runner can be tracked, the hint chip says so. During Deadline the hint chip shows the task; in the last 10 seconds before a wildcard, or while hunters are held during preparation, the hint chip turns into an alert. |
 | ![Spectating a teammate](screenshot/2.0/spectate.webp) | **Waiting to respawn**: the band opens from a magenta line, shows the countdown and lives left, and a fuse along its bottom burns in from both ends; the camera follows a living teammate, or flies free when nobody is left. |
 | ![Respawn](screenshot/2.0/en/revive.webp) | **Respawn**: a lime slab opens from the middle with "Respawned", chevrons rise at both sides, then the band folds away. When the last life is gone, "ELIMINATED" is stamped in; after 4 seconds it moves up under the compass rail and stays there until the round ends. |
 
@@ -76,57 +76,51 @@ The kill feed and point tickets appear at the top right (the attacker's name on 
 
 ## Points shop
 
-Press **B**. Points are earned during a round and reset with it; click an item, then click it again within 3 seconds to buy. Each item has a per-round limit. The shop adds choices, not shortcuts: weapons and armor stop at iron, so diamonds still have to be found; runner items help them get away, hunter items help them catch up.
+Press **B**. Points are earned during a round and reset with it; click an item, then click it again within 3 seconds to buy. Each item has a per-round limit, and the two items that help the whole side are sold once per side. Runners' items help them get away or stay in the round, hunters' items help them find and reach the runners. The shop sells no weapons or armor, and bought ender pearls make no Eye of Ender, so the way to the End still has to be found.
 
 ![Points shop](screenshot/2.0/en/shop.webp)
+
+Every item says when it helps. The items that fit the player's situation right now (being hit, glowing, on the last life, a teammate out or waiting to respawn, the compass finding no one or pointing into another dimension) come first in the shop, marked "Fits". When one of them is affordable and no channel is running, a hint with its name, price and when it helps shows above the hotbar for 8 seconds: hold **B** to buy it on the spot, or tap **B** to open the shop with it selected. While a hunter waits to respawn, Instant Respawn is offered the same way under the respawn band. "Shop hints" on the Display page turns the hints off.
 
 | Earn points | Points |
 | --- | --- |
 | Kill a runner / Kill a hunter | 5 / 3 |
+| A runner dies (every other hunter) | 2 |
 | Complete an advancement | 1 |
 | Open a supply drop | 5 |
 | Win a duel / Lose a duel | 5 / 2 |
-| Runners, every 5 minutes alive | 2 |
+| Runners, every 5 minutes alive / Hunters, every 5 minutes in the field | 2 / 2 |
 
 A hunter's runner kills in one round pay 5, 4, then 3 points for every further kill. The side with fewer players earns 1.5 times the points (rounded half up).
 
 <details>
 <summary>Items</summary>
 
-| Item | Price | Per round |
-| --- | --- | --- |
-| Bread ×16 / Cooked beef ×16 | 2 / 4 | 4 each |
-| Golden apple | 8 | 3 |
-| Ender pearls ×2 | 6 | 3 |
-| Arrows ×16 / Bow | 4 / 10 | 3 / 1 |
-| Iron sword | 6 | 1 |
-| Iron helmet / chestplate / leggings / boots | 6 / 10 / 9 / 7 | 1 each |
-| Escape Swiftness Potion (runners only, Speed I, 3 min) | 8 | 2 |
-| Escape Invisibility Potion (runners only, 1 min) | 12 | 1 |
-| Chase Swiftness Potion (hunters only, Speed II, 90 s) | 10 | 2 |
-| Chase Fire Resistance Potion (hunters only, 3 min) | 8 | 2 |
-| Supply Flare | 20 | 1 |
-| Signal Jammer (runners only) | 15 | 2 |
-| Rift Tracker (hunters only) | 15 | 1 |
-| Wildcard Foresight (runners only) | 10 | 2 |
-| Wildcard Reroll | 30 | 1 |
-| Wildcard Hasten | 20 | 1 |
-| Totem of Undying (runners only) | 40 | 1 |
+| Item | Side | Price | Per round | Effect |
+| --- | --- | --- | --- | --- |
+| Decoy Signal | Runners | 10 | 3 | For 3 minutes every hunter's compass and compass rail place the user where it was put down; it ends once a hunter comes within 10 blocks of it. |
+| Flashbang | Runners | 8 | 3 | Thrown; hunters within 8 blocks of where it lands are blinded for 8 seconds. |
+| Cloak | Runners | 15 | 2 | Invisible for 3 minutes, armor and held items included; no compass or Locator Pulse finds the user. Attacking anyone ends it. |
+| Emergency Evac | Runners | 25 | 1 | After 2 seconds of channelling, lands the user on safe ground 300 to 500 blocks away in the same dimension, away from the hunters. |
+| Extra Life | Runners | 15 | 1 | With limited lives, the user's lives go up by 1 at once. |
+| Team Life | Runners | 28 | 1 per side | With limited lives, every runner still in the field gains 1 life. |
+| Recall | Runners | 25 | 2 | After 3 seconds of channelling, a teammate who is out comes back next to the user with 1 life; each runner can be recalled once per round. |
+| Locator Pulse | Hunters | 10 | 3 | Every runner who is not cloaked glows for 30 seconds and every hunter gets their coordinates; the hunters' next Pulse is ready 3 minutes later. |
+| Slowing Splash ×2 | Hunters | 6 | 3 | Thrown; runners within 4 blocks of where it lands get Slowness II for 6 seconds. |
+| Chase Swiftness Potion | Hunters | 8 | 2 | Speed III and Jump Boost II for 2 minutes. |
+| Raid | Hunters | 25 | 1 | Pick a runner in the user's dimension; they are warned 5 seconds ahead, then the user lands about 60 blocks from them. |
+| Instant Respawn | Hunters | 4 | 5 | The user, or the teammate who has waited longest, respawns at once with Speed II and Strength for 20 seconds. |
+| Rift Tracker | Hunters | 15 | 1 per side | For every hunter, for the rest of the round: while the tracked runner is in another dimension, the compass points to where they left (usually the portal they took). |
+| Wildcard Pick | Both | 20 | 1 | While no situation card or duel is in play, pick one of the round's drawable situation cards from a list; it starts at once. Encounter cards are not offered. |
+| Ender pearls ×4 | Both | 6 | 2 | Bought pearls make no Eye of Ender. |
+| Golden apples ×2 | Both | 8 | 3 | |
+| Supply Flare | Both | 15 | 1 | Calls one supply drop near the user; every player learns where it lands 20 seconds ahead. The chest holds no blaze rods, ender pearls or obsidian. |
 
 </details>
 
-The shop's own items are used with right-click. They only work in the round they were bought in and are removed when the next round starts:
+The shop's own items are used with right-click; the Flashbang and the Slowing Splash are thrown. They only work in the round they were bought in, and everything bought in a round, pearls and apples included, is removed when the next round starts. Damage breaks a channel (Emergency Evac, Recall), and the item is kept. Running effects show as bars on the left of the HUD (Cloak, Decoy Signal, the Pulse's glow and cooldown, Chase Swiftness, being slowed); a channel or the Raid's countdown shows as a bar in the middle; a runner targeted by a Raid sees a warning across the screen; a Flashbang whites out the screen of every hunter it hits (grey with "Flash effects" off).
 
-| Item | Effect |
-| --- | --- |
-| Supply Flare | Calls one supply drop near the user; every player learns where it lands 20 seconds ahead. |
-| Signal Jammer | Every hunter's tracking compass loses its target and spins for 30 seconds; another jammer adds 30 seconds. The hunters' compass rail shows the time left. |
-| Rift Tracker | For the rest of the round, while the tracked runner is in another dimension, the compass points to where they left the hunter's dimension (usually the portal they took). |
-| Wildcard Foresight | Tells the user which situation card comes next; that card is then the next one drawn. |
-| Wildcard Reroll | Used within 5 seconds of a situation card's reveal, replaces the card with another; each card can be rerolled at most once per round on the whole server. |
-| Wildcard Hasten | Used while no situation card is in play, the next one starts at once. |
-
-Prices and categories can be changed in `config/hunterwildcard.json`: `shopPrices` lists the price of every item (delete an entry to restore its default price), and `shopCategories` switches whole categories off (food, weapon, armor, consumable, potion, gadget, wildcard, rare). Run `/hw config reload` before a round starts to apply them. The "Purchases" column of the result page lists what each player bought in the round.
+Prices and categories can be changed in `config/hunterwildcard.json`: `shopPrices` lists the price of every item (delete an entry to restore its default price), and `shopCategories` switches whole categories off (gadget, life, potion, supply, wildcard). Run `/hw config reload` before a round starts to apply them. The "Purchases" column of the result page lists what each player bought in the round.
 
 ## Duel
 
@@ -179,10 +173,10 @@ The share that drops, the items always kept and the grace time can be changed in
 | Situation | Deadline | Runner | Drawn only in Defeat the Ender Dragon rounds. Each runner gets a 180-second task fitting their progress: finishing it grants a life and 30 seconds of Speed V; failing it makes the runner glow for 60 seconds and drops the hunters nearby |
 | Situation | Harvest | Runner | Blazes drop 2–4 Blaze Rods, endermen 2 Ender Pearls and piglins barter 4–8 Ender Pearls half the time; mining an ore also breaks the connected ore of the same kind (diagonals included, up to 64 blocks), iron, gold and copper dropping as ingots. Each block wears the tool |
 | Situation | Rubber Band | Hunter | The farther hunters are from the nearest runner, the faster they run: Speed III, VI and X from 100, 300 and 800 blocks; runners get Speed V when a hunter comes within 32 blocks |
-| Situation | Exposure | Hunter | When the card starts and every 30 seconds after, each runner's position is marked on the hunters' compass rail with a hollow blue diamond and the runner's name until the next scan; a scanned runner sees magenta brackets flash in the screen corners and their own marked position on their rail |
+| Situation | Exposure | Hunter | When the card starts and every 30 seconds after, each runner's real position (a Decoy Signal does not move it) is marked on the hunters' compass rail with a hollow blue diamond and the runner's name until the next scan; a scanned runner sees magenta brackets flash in the screen corners and their own marked position on their rail |
 | Situation | Regroup | Neutral | After 5 seconds, runners are teleported to the teammate furthest along the route and hunters to the teammate nearest a runner; the meeting point shows on the side's compass rail beforehand as a lime square. A side with fewer than 2 players in the field is not moved |
 | Situation | Bounty | Neutral | A random runner has a bounty on them for 120 seconds: their live position shows on every other player's compass rail as their face in a magenta frame, and a magenta border runs around their own screen. Surviving it grants an extra life; dying during it ends the card at once |
-| Situation | Silence | Runner | Hunters' tracking compasses stop pointing at runners, the compass rail shows no tracked target and fills with noise, and hunters cannot choose a target; everything returns as soon as the card ends |
+| Situation | Silence | Runner | Hunters' tracking compasses stop pointing at runners, the compass rail shows no tracked target and fills with noise, and hunters cannot choose a target; the compasses do not point at a runner's Decoy Signal either; everything returns as soon as the card ends |
 | Situation | World Tilt | Neutral | After 30 seconds gravity turns sideways; view and controls turn with it. The countdown shows under the wildcard card (big event) |
 | Situation | Backrooms! | Neutral | Everyone drops into a yellow maze; a false floor takes you back to the Overworld. Every 20 seconds both sides are revealed for 5 seconds, with a countdown under the wildcard card (big event) |
 | Encounter | Wind Charge Brawl | Neutral | Members get Wind Charges at intervals, with stronger blasts |
@@ -313,7 +307,7 @@ Minecraft `26.1–26.2`（2.0）· `1.21.1–1.21.11`（1.4.6）· Fabric · 22 
 | | |
 | --- | --- |
 | ![外卡揭晓](screenshot/2.0/zh/reveal.webp) | **外卡揭晓**：卡牌落下、翻面，写明名称、倾向与效果；生效后缩到左上角，显示剩余时间。 |
-| ![罗盘条与提示条](screenshot/2.0/zh/rail.webp) | **罗盘条**：标出补给空投、空降落点、「到达指定地点」的目标点与「暴露」「悬赏」「会师」标出的位置，以及本方队友（头像与距离）和本方经过或激活的传送门（下界传送门的两端与末地传送门，附距离）。猎人另可在罗盘条上看到追踪目标的方向，以其头像标出，与指南针一样不显示名字与距离；追踪指南针放在背包任意位置即可，无须拿在手上或放在快捷栏。「静默」生效、信号受到干扰、目标位于其他维度或当前没有可追踪的逃亡者时，由提示条说明。限时任务期间，提示条显示任务内容；下一张外卡最后 10 秒、猎人准备阶段被限制时，提示条变为警示样式。 |
+| ![罗盘条与提示条](screenshot/2.0/zh/rail.webp) | **罗盘条**：标出补给空投、空降落点、「到达指定地点」的目标点与「暴露」「悬赏」「会师」标出的位置，以及本方队友（头像与距离）和本方经过或激活的传送门（下界传送门的两端与末地传送门，附距离）。猎人另可在罗盘条上看到追踪目标的方向，以其头像标出，与指南针一样不显示名字与距离；追踪指南针放在背包任意位置即可，无须拿在手上或放在快捷栏。「静默」生效、目标位于其他维度或当前没有可追踪的逃亡者时，由提示条说明。限时任务期间，提示条显示任务内容；下一张外卡最后 10 秒、猎人准备阶段被限制时，提示条变为警示样式。 |
 | ![观察队友](screenshot/2.0/spectate.webp) | **复活等待**：横幅从一条品红线展开，中间显示倒计时与剩余生命，底边引线从两端烧向中间；镜头跟随存活队友，没有队友时自由观察。 |
 | ![复活](screenshot/2.0/zh/revive.webp) | **复活**：青柠色斜块从中间展开写出「已复活」，两侧箭头上升，随后横幅折起。生命用尽时「已出局」盖章落下，4 秒后收到罗盘条下方，保留至本局结束。 |
 
@@ -323,57 +317,51 @@ Minecraft `26.1–26.2`（2.0）· `1.21.1–1.21.11`（1.4.6）· Fabric · 22 
 
 ## 积分商城
 
-按 **B** 打开。积分在对局中获得、随对局清零；同一件商品单击后 3 秒内再次单击即购买，每局有购买上限。商城只增加选择，不提供捷径：武器与护甲最高为铁制，钻石须自行获取；逃亡者的商品用于脱身，猎人的商品用于追击。
+按 **B** 打开。积分在对局中获得、随对局清零；同一件商品单击后 3 秒内再次单击即购买。每件商品每局有购买上限，其中两件对全队生效的商品每队每局限购 1 次。逃亡者的商品用于脱身与保命，猎人的商品用于定位与追击。商城不出售武器与护甲，购买的末影珍珠不能合成末影之眼，通往末地的材料仍须自行获取。
 
 ![积分商城](screenshot/2.0/zh/shop.webp)
+
+每件商品均写明适用时机。当前适用的商品（受到攻击、发光、只剩 1 条命、有队友出局或等待复活、指南针找不到目标或目标位于其他维度等）在商城中排在最前，并标注「适用」。其中有积分足以购买的商品、且没有正在进行的引导时，快捷栏上方显示提示，写明商品名称、价格与适用时机，持续 8 秒：长按 **B** 直接购买，短按 **B** 打开商城并选中该商品。猎人等待复活时，「立即复活」以同样方式显示在等待复活横幅下方。在「显示」页关闭「商店提示」后不再提示。
 
 | 获得积分 | 积分 |
 | --- | --- |
 | 击杀逃亡者 / 击杀猎人 | 5 / 3 |
+| 逃亡者死亡（其余每名猎人） | 2 |
 | 完成进度 | 1 |
 | 开启补给空投 | 5 |
 | 决斗获胜 / 决斗落败 | 5 / 2 |
-| 逃亡者每存活 5 分钟 | 2 |
+| 逃亡者每存活 5 分钟 / 猎人每在场 5 分钟 | 2 / 2 |
 
 同一名猎人在一局内击杀逃亡者，所得积分依次为 5、4、3，此后每次 3 分。人数较少的一方获得的积分乘以 1.5（四舍五入）。
 
 <details>
 <summary>商品列表</summary>
 
-| 商品 | 价格 | 每局上限 |
-| --- | --- | --- |
-| 面包 ×16 / 熟牛肉 ×16 | 2 / 4 | 各 4 |
-| 金苹果 | 8 | 3 |
-| 末影珍珠 ×2 | 6 | 3 |
-| 箭 ×16 / 弓 | 4 / 10 | 3 / 1 |
-| 铁剑 | 6 | 1 |
-| 铁头盔 / 胸甲 / 护腿 / 靴子 | 6 / 10 / 9 / 7 | 各 1 |
-| 逃脱迅捷药水（仅逃亡者，速度 I，3 分钟） | 8 | 2 |
-| 逃脱隐身药水（仅逃亡者，隐身，1 分钟） | 12 | 1 |
-| 追击迅捷药水（仅猎人，速度 II，90 秒） | 10 | 2 |
-| 追击抗火药水（仅猎人，抗火，3 分钟） | 8 | 2 |
-| 空投信号弹 | 20 | 1 |
-| 信号干扰器（仅逃亡者） | 15 | 2 |
-| 跨维度追踪器（仅猎人） | 15 | 1 |
-| 预知外卡（仅逃亡者） | 10 | 2 |
-| 重抽外卡 | 30 | 1 |
-| 提前触发外卡 | 20 | 1 |
-| 不死图腾（仅逃亡者） | 40 | 1 |
+| 商品 | 阵营 | 价格 | 每局上限 | 效果 |
+| --- | --- | --- | --- | --- |
+| 假信号 | 逃亡者 | 10 | 3 | 3 分钟内，全体猎人的追踪指南针与罗盘条将使用者定位于放置处；有猎人进入其 10 格内即失效。 |
+| 闪光弹 | 逃亡者 | 8 | 3 | 投掷使用，落点 8 格内的猎人失明 8 秒。 |
+| 隐匿 | 逃亡者 | 15 | 2 | 完全隐身 3 分钟，盔甲与手持物品一并隐藏，指南针与定位脉冲均无法找到使用者；攻击他人即现形。 |
+| 紧急撤离 | 逃亡者 | 25 | 1 | 引导 2 秒后，传送至同一维度 300 至 500 格外远离猎人的安全地面。 |
+| 个人续命 | 逃亡者 | 15 | 1 | 命数有限时，使用者的命数立即加 1。 |
+| 全队续命 | 逃亡者 | 28 | 每队 1 | 命数有限时，场上每名逃亡者的命数各加 1。 |
+| 召回队友 | 逃亡者 | 25 | 2 | 引导 3 秒后，一名已出局的队友带 1 条命回到使用者身边；每名逃亡者每局只能被召回 1 次。 |
+| 定位脉冲 | 猎人 | 10 | 3 | 未隐匿的逃亡者全部发光 30 秒，其坐标发送给全体猎人；猎人方 3 分钟后方可再次使用。 |
+| 减速药水 ×2 | 猎人 | 6 | 3 | 投掷使用，落点 4 格内的逃亡者获得缓慢 II，持续 6 秒。 |
+| 追击迅捷药水 | 猎人 | 8 | 2 | 速度 III 与跳跃提升 II，持续 2 分钟。 |
+| 突袭 | 猎人 | 25 | 1 | 选择一名同一维度的逃亡者，对方提前 5 秒收到预警，随后使用者传送至其约 60 格外。 |
+| 立即复活 | 猎人 | 4 | 5 | 使用者或等待最久的队友立即复活，并获得速度 II 与力量 I 各 20 秒。 |
+| 跨维度追踪器 | 猎人 | 15 | 每队 1 | 本局剩余时间内对全体猎人生效：目标逃亡者位于其他维度时，指南针指向其离开的位置（通常为所经过的传送门）。 |
+| 指定外卡 | 双方 | 20 | 1 | 没有局势卡或决斗进行时，从本局可抽取的局势卡中任选一张，立即触发；交战卡不在可选之列。 |
+| 末影珍珠 ×4 | 双方 | 6 | 2 | 购买的末影珍珠不能合成末影之眼。 |
+| 金苹果 ×2 | 双方 | 8 | 3 | |
+| 空投信号弹 | 双方 | 15 | 1 | 在使用者附近呼叫一只补给空投，全体玩家提前 20 秒得知落点；箱内不含烈焰棒、末影珍珠与黑曜石。 |
 
 </details>
 
-专属道具右键使用，只在购买它的那一局有效，下一局开始时自动删除：
+专属道具右键使用，闪光弹与减速药水为投掷使用。道具只在购买它的那一局有效；下一局开始时，上一局购买的全部物品（含末影珍珠与金苹果）自动删除。引导（紧急撤离、召回队友）期间受到伤害即中断，道具保留。持续中的效果在 HUD 左侧以计时条显示（隐匿、假信号、定位脉冲的发光与冷却、追击迅捷药水、被减速）；引导与突袭倒计时在屏幕中央显示进度条；被突袭的逃亡者在屏幕中央收到预警；被闪光弹击中的猎人屏幕闪白（关闭「闪光效果」后改为灰色）。
 
-| 道具 | 效果 |
-| --- | --- |
-| 空投信号弹 | 在使用者附近呼叫一只补给空投，全体玩家提前 20 秒得知落点。 |
-| 信号干扰器 | 所有猎人的追踪指南针失去目标并旋转 30 秒，再次使用延长 30 秒；猎人的罗盘条显示剩余时间。 |
-| 跨维度追踪器 | 本局剩余时间内，目标逃亡者位于其他维度时，指南针指向其离开本维度的位置（通常为所经过的传送门）。 |
-| 预知外卡 | 告知使用者下一张局势卡，该卡随后必定被抽出。 |
-| 重抽外卡 | 局势卡揭晓后 5 秒内使用，将其更换为另一张；每张外卡每局在全服至多被重抽一次。 |
-| 提前触发外卡 | 没有局势卡生效时使用，下一张局势卡立即开始。 |
-
-价格与分类可在 `config/hunterwildcard.json` 中调整：`shopPrices` 记录每件商品的价格（删除某一项即恢复默认价格），`shopCategories` 可关闭整个分类（food、weapon、armor、consumable、potion、gadget、wildcard、rare）。修改后在对局开始前执行 `/hw config reload` 生效。结算页的「本局购买」一栏列出每名玩家本局购买的商品。
+价格与分类可在 `config/hunterwildcard.json` 中调整：`shopPrices` 记录每件商品的价格（删除某一项即恢复默认价格），`shopCategories` 可关闭整个分类（gadget、life、potion、supply、wildcard）。修改后在对局开始前执行 `/hw config reload` 生效。结算页的「本局购买」一栏列出每名玩家本局购买的商品。
 
 ## 决斗
 
@@ -426,10 +414,10 @@ Minecraft `26.1–26.2`（2.0）· `1.21.1–1.21.11`（1.4.6）· Fabric · 22 
 | 局势卡 | 限时任务 | 利逃亡者 | 只在「击败末影龙」的对局中抽出。每名逃亡者按通关进度领到一项 180 秒的任务：完成获得 1 条生命与 30 秒速度 V；未完成则发光 60 秒，猎人空降到其附近 |
 | 局势卡 | 丰收 | 利逃亡者 | 烈焰人掉落 2～4 根烈焰棒，末影人掉落 2 颗末影珍珠，猪灵交易有一半概率给出 4～8 颗末影珍珠；挖矿石时相连的同种矿石一并破坏（斜向相连亦计入，最多 64 块），铁、金、铜矿直接掉落锭，每块消耗工具耐久 |
 | 局势卡 | 橡皮筋 | 利猎人 | 猎人离最近的逃亡者越远速度越高：100、300、800 格以上分别为速度 III、VI、X；有猎人进入 32 格内时，逃亡者获得速度 V |
-| 局势卡 | 暴露 | 利猎人 | 开始时与此后每 30 秒扫描一次逃亡者的位置，以蓝色空心菱形与名字标在猎人的罗盘条上，保留到下一次扫描；被扫描的逃亡者屏幕四角闪现品红色括号，罗盘条标出自己被标记的位置 |
+| 局势卡 | 暴露 | 利猎人 | 开始时与此后每 30 秒扫描一次逃亡者的真实位置（不受假信号影响），以蓝色空心菱形与名字标在猎人的罗盘条上，保留到下一次扫描；被扫描的逃亡者屏幕四角闪现品红色括号，罗盘条标出自己被标记的位置 |
 | 局势卡 | 会师 | 中立 | 5 秒后逃亡者传送到路线进度最快的队友身边，猎人传送到距逃亡者最近的队友身边；集合点提前以青柠色方块标在本方罗盘条上。在场不足 2 人的一方不传送 |
 | 局势卡 | 悬赏 | 中立 | 随机一名逃亡者被悬赏 120 秒，其实时位置以品红框头像标在其他所有玩家的罗盘条上，本人屏幕四周显示品红色边框；存活到悬赏结束获得 1 条额外生命，期间阵亡则外卡立即结束 |
-| 局势卡 | 静默 | 利逃亡者 | 猎人的追踪指南针不再指向逃亡者，罗盘条不显示追踪目标并出现噪点，猎人不能选择追踪目标；外卡结束后立即恢复 |
+| 局势卡 | 静默 | 利逃亡者 | 猎人的追踪指南针不再指向逃亡者，罗盘条不显示追踪目标并出现噪点，猎人不能选择追踪目标，指南针也不指向逃亡者放置的假信号；外卡结束后立即恢复 |
 | 局势卡 | 地动山摇 | 中立 | 30 秒后重力转向随机水平方向，视角与操作随之翻转；外卡卡片下方显示倒计时（大事件） |
 | 局势卡 | 后室！ | 中立 | 全员掉进黄色迷宫，踩中假地板回到主世界；每 20 秒双方位置暴露 5 秒，外卡卡片下方显示倒计时（大事件） |
 | 交战卡 | 风弹乱斗 | 中立 | 交战成员定期获得风弹，爆炸更强 |

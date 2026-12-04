@@ -7,6 +7,7 @@ import com.xiaoming.hunterwildcard.client.console.ConsoleScreen;
 import com.xiaoming.hunterwildcard.client.console.Ui;
 import com.xiaoming.hunterwildcard.game.GameState;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.SyncConfigPayload;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -15,6 +16,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.resources.Identifier;
 
 /**
@@ -22,8 +24,10 @@ import net.minecraft.resources.Identifier;
  * parts can hand layout to each other within a frame. Drawing order follows the prototype: compass rail and chips
  * ({@link TopRail}), current wildcard card ({@link WildcardDrawOverlay}) with the weapon heat and card meters under it
  * ({@link EffectPanels}), status card ({@link GameStatusHud}), wildcard countdown and reveal, supply-drop alert,
- * round-start band ({@link Banners}), death band ({@link DeathWaitOverlay}), kill feed and points toasts
- * ({@link CombatFeed}), result banner.
+ * round-start band ({@link Banners}), death band ({@link DeathWaitOverlay}), the shop's channel, raid warning and
+ * quick-buy plate ({@link ShopHud}), kill feed and points toasts ({@link CombatFeed}) and result banner. The shop's
+ * quick-buy plate and the white-out of a Flashbang are a second element drawn over the chat: the plate asks for a key
+ * within seconds while the chat often fills the same place above the hotbar, and a flash blinds the chat as well.
  *
  * <p>Everything is drawn at the HUD scale preference. Motion uses the toolkit's three shapes only (one-frame snap,
  * stepped jumps, fast-then-slow) with local one-frame inverts, and reduced motion shows every end state. The vanilla
@@ -33,6 +37,7 @@ import net.minecraft.resources.Identifier;
  */
 public final class GameHud {
     private static final Identifier ID = Identifier.fromNamespaceAndPath(HunterWildcardMod.MOD_ID, "game_hud");
+    private static final Identifier OVER_CHAT_ID = Identifier.fromNamespaceAndPath(HunterWildcardMod.MOD_ID, "game_hud_over_chat");
     static final Deadline PHASE = new Deadline();
     static final Deadline NEXT_CARD = new Deadline();
     static final Deadline CARD_END = new Deadline();
@@ -77,6 +82,7 @@ public final class GameHud {
             g.pose().popMatrix();
         });
         HudElementRegistry.attachElementAfter(VanillaHudElements.BOSS_BAR, ID, GameHud::render);
+        HudElementRegistry.attachElementAfter(VanillaHudElements.CHAT, OVER_CHAT_ID, GameHud::renderOverChat);
     }
 
     /** Clears every part (leaving a server). */
@@ -110,7 +116,7 @@ public final class GameHud {
         HudFrame f = HudFrame.capture(g, mc, scale);
         // Round changes are followed even while the HUD is hidden, so nothing starts late when it returns.
         poll(f);
-        if (mc.options.hideGui || Minecraft.getInstance().screen instanceof ConsoleScreen || BackroomsClient.isCoverVisible()) {
+        if (hidden(mc)) {
             return;
         }
         g.pose().pushMatrix();
@@ -134,6 +140,7 @@ public final class GameHud {
         EncounterHud.renderReveal(f);
         MomentBanner.render(f);
         DeathWaitOverlay.render(f);
+        ShopHud.renderCenter(f);
         CombatFeed.render(f);
         Banners.renderResult(f);
         g.pose().popMatrix();
@@ -142,6 +149,35 @@ public final class GameHud {
         lastTrack = f.track;
         lastTeamMarks = List.copyOf(f.teamMarks);
         lastChips = Set.copyOf(f.chips);
+    }
+
+    /**
+     * The shop's quick-buy plate and the Flashbang white-out, over the chat. The plate is left out while the chat is
+     * open, where the shop key types into the chat instead. Its box joins the boxes of the frame's main element.
+     */
+    private static void renderOverChat(GuiGraphicsExtractor g, DeltaTracker delta) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.player == null || hidden(client)) {
+            return;
+        }
+        float scale = HudLayout.scale();
+        HudFrame f = HudFrame.capture(g, client, scale);
+        g.pose().pushMatrix();
+        g.pose().scale(scale, scale);
+        if (!(client.screen instanceof ChatScreen)) {
+            ShopHud.renderQuick(f);
+        }
+        ShopHud.renderFlash(f);
+        g.pose().popMatrix();
+        if (!f.boxes.isEmpty()) {
+            Map<String, int[]> boxes = new LinkedHashMap<>(lastBoxes);
+            boxes.putAll(f.boxes);
+            lastBoxes = Map.copyOf(boxes);
+        }
+    }
+
+    private static boolean hidden(Minecraft client) {
+        return client.options.hideGui || client.screen instanceof ConsoleScreen || BackroomsClient.isCoverVisible();
     }
 
     // ---------------------------------------------------------------- debug page previews

@@ -128,20 +128,23 @@ public final class ConsoleClientGameTest implements FabricClientGameTest {
         c.takeScreenshot(shot);
     }
 
-    /** Gear stops at iron, the iron set costs 32 in all, and the totem is the only runner-only offer at 40. */
+    /**
+     * The shop sells no gear; every offer has a limit and a line saying when it helps; the offers that help the whole
+     * side are sold once per side.
+     */
     private static void shopCatalog() {
         for (com.xiaoming.hunterwildcard.shop.ShopCatalog.Offer offer : com.xiaoming.hunterwildcard.shop.ShopCatalog.OFFERS) {
-            if (offer.id().contains("diamond")) {
-                throw new AssertionError("Shop still sells " + offer.id());
+            if (offer.id().contains("iron") || offer.id().contains("diamond") || offer.limit() < 1) {
+                throw new AssertionError("Shop offer " + offer.id() + " is gear or has no limit");
+            }
+            if (!net.minecraft.locale.Language.getInstance().has(offer.whenKey())) {
+                throw new AssertionError("Shop offer " + offer.id() + " has no line saying when it helps");
             }
         }
-        int ironSet = 0;
-        for (String id : List.of("iron_helmet", "iron_chestplate", "iron_leggings", "iron_boots")) {
-            ironSet += com.xiaoming.hunterwildcard.shop.ShopCatalog.get(id).cost();
-        }
-        com.xiaoming.hunterwildcard.shop.ShopCatalog.Offer totem = com.xiaoming.hunterwildcard.shop.ShopCatalog.get("totem");
-        if (ironSet != 32 || totem.cost() != 40 || totem.only() != com.xiaoming.hunterwildcard.team.PlayerRole.RUNNER) {
-            throw new AssertionError("Shop prices: iron set " + ironSet + ", totem " + totem.cost());
+        for (String id : List.of("team_life", "rift_tracker")) {
+            if (!com.xiaoming.hunterwildcard.shop.ShopCatalog.get(id).teamLimit()) {
+                throw new AssertionError(id + " helps the whole side and must be sold once per side");
+            }
         }
     }
 
@@ -174,12 +177,11 @@ public final class ConsoleClientGameTest implements FabricClientGameTest {
             String alive = "hunterwildcard.ui.member.alive";
             List<HunterWildcardPackets.MemberEntry> members = List.of(
                     new HunterWildcardPackets.MemberEntry("Player0", hunter, alive, -1, 0, 3, 2, 41,
-                            java.util.Map.of("chase_swiftness", 2, "iron_sword", 1, "rift_tracker", 1)),
+                            java.util.Map.of("chase_swiftness", 2, "pulse", 1, "rift_tracker", 1)),
                     new HunterWildcardPackets.MemberEntry("Herobrine_x", hunter, alive, -1, 0, 1, 4, 18, java.util.Map.of()),
                     // More purchases than the column holds: the rest are counted after the icons.
-                    new HunterWildcardPackets.MemberEntry("Alex", runner, alive, 2, 0, 1, 1, 33, ordered("bread", 2, "ender_pearl", 3,
-                            "iron_chestplate", 1, "escape_swiftness", 2, "escape_invisibility", 1, "signal_jammer", 2,
-                            "wildcard_foresight", 1, "wildcard_reroll", 1, "totem", 1)),
+                    new HunterWildcardPackets.MemberEntry("Alex", runner, alive, 2, 0, 1, 1, 33, ordered("golden_apple", 2, "ender_pearl", 3,
+                            "decoy", 1, "flashbang", 2, "cloak", 1, "evac", 1, "extra_life", 1, "team_life", 1, "recall", 1)),
                     new HunterWildcardPackets.MemberEntry("Notch", runner, out, 0, 0, 0, 3, 12, java.util.Map.of("supply_flare", 1)));
             List<HunterWildcardPackets.RoundEvent> events = List.of(
                     new HunterWildcardPackets.RoundEvent(180, "wildcard", "", "hunterwildcard.console.event.wildcard\u001Fhunterwildcard.wildcard.flash.name"),

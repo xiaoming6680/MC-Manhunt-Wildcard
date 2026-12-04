@@ -1,6 +1,7 @@
 package com.xiaoming.hunterwildcard.client.console;
 
 import com.xiaoming.hunterwildcard.client.ClientGameStatus;
+import com.xiaoming.hunterwildcard.client.shop.ClientShop;
 import com.xiaoming.hunterwildcard.game.GameState;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.shop.ShopCatalog;
@@ -21,10 +22,13 @@ import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * The B-key points shop: an earn panel, then a grid of offer cards (icon, name, category or side restriction, price,
- * purchase pips). Clicking a card arms it for three seconds and a second click buys it; the armed card shows a
- * draining bar. A finished purchase inverts the card for one frame. Prices and the offers on sale come from the
- * server (the config file can change both); before the server has sent them, the catalog defaults are shown.
+ * The B-key points shop: an earn panel, then a grid of offer cards (icon, name, category or limit, price, purchase
+ * pips, and when the offer helps). Only the offers of the player's side are shown. The offers that fit the player's
+ * situation now come first, edged and tagged in lime, in the server's order of urgency; the rest follow in catalog
+ * order. Clicking a card arms it for three seconds and a second click buys it; the armed card shows a draining bar. A
+ * finished purchase inverts the card for one frame. The footer describes the card under the mouse. Opened from a
+ * quick-buy hint, the hinted offer starts armed. Prices and the offers on sale come from the server (the config file
+ * can change both); before the server has sent them, the catalog defaults are shown.
  */
 public final class ShopScreen extends Screen {
     private static final long CONFIRM_MS = 3000L;
@@ -40,6 +44,8 @@ public final class ShopScreen extends Screen {
     private long openedAt;
     private String confirmId;
     private long confirmAt;
+    /** The shop opened with an offer armed: the grid scrolls to it on the first frame. */
+    private boolean focusPending = true;
     private String flashId;
     private long flashAt = -100_000L;
     private int scroll;
@@ -52,8 +58,19 @@ public final class ShopScreen extends Screen {
     private int mouseX;
     private int mouseY;
 
+    private ShopCatalog.Offer hovered;
+
     public ShopScreen() {
+        this(null);
+    }
+
+    /** The shop with {@code focus} (an offer id, may be null) armed as if clicked once. */
+    public ShopScreen(String focus) {
         super(Component.translatable("hunterwildcard.console.shop.title"));
+        if (focus != null && ShopCatalog.get(focus) != null) {
+            confirmId = focus;
+            confirmAt = Ui.now();
+        }
     }
 
     /** Points and purchases from the server; reset when leaving a server. */
@@ -87,6 +104,43 @@ public final class ShopScreen extends Screen {
             }
         }
         return list;
+    }
+
+    /** This player's purchases of {@code offerId} this round. */
+    public static int bought(String offerId) {
+        return bought.getOrDefault(offerId, 0);
+    }
+
+    /** Purchases that count against the offer's limit: the side's for an offer sold once per side. */
+    static int counted(ShopCatalog.Offer offer) {
+        return offer.teamLimit() ? ClientShop.teamBought(offer.id()) : bought(offer.id());
+    }
+
+    /**
+     * The offers this player's side can buy (every offer without a side), those that fit now first in the server's
+     * order, then the rest in catalog order.
+     */
+    public static List<ShopCatalog.Offer> shown(String role) {
+        PlayerRole side = "hunter".equals(role) ? PlayerRole.HUNTER : "runner".equals(role) ? PlayerRole.RUNNER : null;
+        List<ShopCatalog.Offer> mine = new ArrayList<>();
+        for (ShopCatalog.Offer offer : offers()) {
+            if (side == null || offer.only() == null || offer.only() == side) {
+                mine.add(offer);
+            }
+        }
+        List<ShopCatalog.Offer> sorted = new ArrayList<>();
+        for (String id : ClientShop.fits()) {
+            ShopCatalog.Offer offer = ShopCatalog.get(id);
+            if (offer != null && mine.contains(offer) && !sorted.contains(offer)) {
+                sorted.add(offer);
+            }
+        }
+        for (ShopCatalog.Offer offer : mine) {
+            if (!sorted.contains(offer)) {
+                sorted.add(offer);
+            }
+        }
+        return sorted;
     }
 
     /** Current price of an offer on sale. */
@@ -192,6 +246,7 @@ public final class ShopScreen extends Screen {
         Ui.text(g, font, label, px - 5 - font.width(label), 30, Ui.MUTED, false);
         float grow = Ui.steps(t, 1, 0.3F, 0.7F, 1.0F);
         Ui.fill(g, x0, 44, x0 + Math.round(cw * grow), 45, Ui.alpha(Ui.PAPER, 0.12F));
+        hovered = null;
         body(g, x0, cw, 50, height - 20);
         if (status != null && Ui.now() - statusAt < STATUS_MS) {
             String msg = Ui.fit(font, status, cw - 12);
@@ -201,8 +256,11 @@ public final class ShopScreen extends Screen {
             Ui.plate(g, x0, y, w, 12, inv ? Ui.PAPER : Ui.alpha(Ui.INK, 0.95F), 2);
             Ui.fill(g, x0, y + 2, x0 + 2, y + 10, statusColor);
             Ui.text(g, font, msg, x0 + 7, y + 2, inv ? Ui.INK : Ui.PAPER, false);
+        } else if (hovered != null) {
+            Ui.textFit(g, font, Component.translatable(hovered.loreKey()).getString(), x0, height - 13, cw, Ui.PAPER, false);
         } else {
-            Ui.textFit(g, font, tr("console.shop.footer"), x0, height - 13, cw, Ui.MUTED, false);
+            Ui.textFit(g, font, tr("console.shop.footer", com.xiaoming.hunterwildcard.client.key.HunterWildcardKeyBindings.shopKeyName()),
+                    x0, height - 13, cw, Ui.MUTED, false);
         }
         super.extractRenderState(g, mouseX, mouseY, partialTick);
     }
@@ -261,10 +319,20 @@ public final class ShopScreen extends Screen {
         Font font = this.font;
         int gap = 5;
         int minW = 74;
-        int ch = 46;
+        int ch = 58;
         int cols = Math.max(1, (cw + gap) / (minW + gap));
         int cwid = (cw - gap * (cols - 1)) / cols;
-        List<ShopCatalog.Offer> offers = offers();
+        String r = role();
+        List<ShopCatalog.Offer> offers = shown(r);
+        List<String> fits = ClientShop.fits();
+        if (focusPending && confirmId != null) {
+            focusPending = false;
+            for (int i = 0; i < offers.size(); i++) {
+                if (offers.get(i).id().equals(confirmId)) {
+                    scroll = (i / cols) * (ch + gap);
+                }
+            }
+        }
         if (offers.isEmpty()) {
             Ui.textFit(g, font, tr("console.shop.empty"), x0, gy0 + 4, cw, Ui.DIM, false);
             maxScroll = 0;
@@ -277,7 +345,6 @@ public final class ShopScreen extends Screen {
         gridY0 = gy0;
         gridY1 = gy1;
         g.enableScissor(x0 - 4, gy0, x0 + cw + 4, gy1);
-        String r = role();
         int points = ClientPoints.points();
         for (int i = 0; i < offers.size(); i++) {
             ShopCatalog.Offer it = offers.get(i);
@@ -293,7 +360,8 @@ public final class ShopScreen extends Screen {
             if (y > gy1 || y + ch < gy0) {
                 continue;
             }
-            int owned = bought.getOrDefault(it.id(), 0);
+            int owned = counted(it);
+            boolean fit = fits.contains(it.id());
             boolean full = owned >= it.limit();
             int price = price(it);
             boolean afford = points >= price;
@@ -307,12 +375,25 @@ public final class ShopScreen extends Screen {
                 Ui.stripes(g, x + 1, y + 1, cwid - 2, ch - 2, Ui.alpha(Ui.PAPER, 0.035F), 0);
             }
             Ui.fade = full || barred ? 0.4F : 1.0F;
+            if (fit && !full) {
+                Ui.fill(g, x, y + 2, x + 2, y + ch - 2, Ui.LIME);
+            }
             Ui.fill(g, x + 5, y + 5, x + 21, y + 21, 0xFF24242C);
             Icons.draw(g, it.icon(), x + 5, y + 5, 2);
+            String tag = fit && !full ? tr("console.shop.fits") : null;
+            int tagW = tag == null ? 0 : font.width(tag) + 6;
             String name = name(it);
-            Ui.text(g, font, Ui.fit(font, name, cwid - 30), x + 25, y + 5, flash ? Ui.INK : Ui.PAPER, !flash);
-            String sub = only != null ? tr("console.shop.only", tr("console.team." + only)) : tr("console.shop.cat." + it.category());
-            Ui.text(g, font, Ui.fit(font, sub, cwid - 30), x + 25, y + 15, only != null ? ConsoleScreen.teamColor(only) : Ui.DIM, false);
+            Ui.text(g, font, Ui.fit(font, name, cwid - 30 - tagW), x + 25, y + 5, flash ? Ui.INK : Ui.PAPER, !flash);
+            if (tag != null) {
+                Ui.plate(g, x + cwid - tagW - 3, y + 4, tagW, 10, Ui.LIME, 1);
+                Ui.text(g, font, tag, x + cwid - tagW, y + 5, Ui.INK, false);
+            }
+            String sub = it.teamLimit() ? tr("console.shop.team_limit", it.limit())
+                    : "none".equals(r) && only != null ? tr("console.shop.only", tr("console.team." + only)) : tr("console.shop.cat." + it.category());
+            int subColor = it.teamLimit() ? Ui.LIME : "none".equals(r) && only != null ? ConsoleScreen.teamColor(only) : Ui.DIM;
+            Ui.text(g, font, Ui.fit(font, sub, cwid - 30), x + 25, y + 15, flash ? Ui.INK : subColor, false);
+            String when = Component.translatable(it.whenKey()).getString();
+            Ui.text(g, font, Ui.fit(font, when, cwid - 10), x + 5, y + 45, flash ? Ui.INK : fit ? Ui.LIME : Ui.MUTED, false);
             String cost = String.valueOf(price);
             Ui.big(g, font, cost, x + 5, y + 26, 2, afford ? acc(Ui.LIME) : Ui.MAG, true);
             Ui.text(g, font, tr("console.shop.unit"), x + 7 + font.width(cost) * 2, y + 33, Ui.MUTED, false);
@@ -335,6 +416,9 @@ public final class ShopScreen extends Screen {
             }
             if (note != null) {
                 Ui.textRight(g, font, note, x + cwid - 6, y + 26, noteColor, false);
+            }
+            if (hover) {
+                hovered = it;
             }
             if (hover && !full && !barred && !armed) {
                 Ui.frame(g, x, y, cwid, ch, Ui.alpha(Ui.LIME, 0.7F));
@@ -373,8 +457,8 @@ public final class ShopScreen extends Screen {
             say(tr("console.shop.not_running"), Ui.MAG);
         } else if (only != null && !only.equals(r)) {
             say(tr("console.shop.side_only", name, tr("console.team." + only)), Ui.MAG);
-        } else if (bought.getOrDefault(it.id(), 0) >= it.limit()) {
-            say(tr("console.shop.limit", name), Ui.MAG);
+        } else if (counted(it) >= it.limit()) {
+            say(tr(it.teamLimit() ? "console.shop.team_limit_reached" : "console.shop.limit", name), Ui.MAG);
         } else if (ClientPoints.points() < price) {
             say(tr("console.shop.need_points", price - ClientPoints.points()), Ui.MAG);
         } else if (it.id().equals(confirmId) && Ui.now() - confirmAt <= CONFIRM_MS) {

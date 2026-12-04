@@ -58,8 +58,8 @@ import org.joml.Vector3f;
  * Supply drops between the two sides.
  *
  * <ul>
- *   <li>The shop's Supply Flare calls one chest near its user through the same path ({@link #callDrop}); those drops
- *       are ticked by the server tick rather than by a running card.</li>
+ *   <li>The shop's Supply Flare calls one chest near its user through the same path ({@link #callDrop}), without blaze
+ *       rods, ender pearls and obsidian; those drops are ticked by the server tick rather than by a running card.</li>
  *   <li>The loot of every chest is rolled when the drop is announced, so the HUD shows its high-value items twenty
  *       seconds ahead (see SupplyDropsClient).</li>
  *   <li>Announced and unopened drops are marked by a gold beam the client draws; nothing is placed in the world.
@@ -89,6 +89,8 @@ public class SupplyDropRule implements WildcardRule {
     /** An opened chest is left as an ordinary chest after this long. */
     private static final int OPENED_TRACK_TICKS = 5 * 60 * 20;
     private static final int RESEND_INTERVAL_TICKS = 100;
+    /** Blocks round a drop's spot, measured flat, within which a player is not shown its particles. */
+    private static final double MARKER_CLEARANCE = 3.0;
     private static final int GLOW_COLOR = 0xFFC832;
     private static final String GLOW_TAG = "hunterwildcard_supply_glow";
     /** Parachutes are taken back this often (and at once when a chest is opened). */
@@ -313,7 +315,7 @@ public class SupplyDropRule implements WildcardRule {
         }
 
         int chestCount = Math.max(1, Math.min(MAX_CHESTS, context.getActiveRunners().size()));
-        List<DropPoint> points = findDropPositions(world, BlockPos.containing(center), chestCount, context.getRandom());
+        List<DropPoint> points = findDropPositions(world, BlockPos.containing(center), chestCount, context.getRandom(), false);
         if (points.isEmpty()) {
             return;
         }
@@ -349,7 +351,7 @@ public class SupplyDropRule implements WildcardRule {
         if (!(caller.level() instanceof ServerLevel world)) {
             return null;
         }
-        List<DropPoint> points = findDropPositions(world, caller.blockPosition(), 1, context.getRandom());
+        List<DropPoint> points = findDropPositions(world, caller.blockPosition(), 1, context.getRandom(), true);
         if (points.isEmpty()) {
             return null;
         }
@@ -495,7 +497,8 @@ public class SupplyDropRule implements WildcardRule {
         return count == 0 ? null : new Vec3(x / count, y / count, z / count);
     }
 
-    private static List<DropPoint> findDropPositions(ServerLevel world, BlockPos center, int count, Random random) {
+    /** {@code flare}: the chest of the shop's Supply Flare, which holds nothing on the route to the End but flint and steel. */
+    private static List<DropPoint> findDropPositions(ServerLevel world, BlockPos center, int count, Random random, boolean flare) {
         List<DropPoint> points = new ArrayList<>();
         int maxY = world.getMinY() + world.getHeight() - 2;
         for (int attempt = 0; attempt < 40 && points.size() < count; attempt++) {
@@ -523,7 +526,8 @@ public class SupplyDropRule implements WildcardRule {
                 }
             }
             if (!tooClose) {
-                points.add(new DropPoint(landingPos.immutable(), spawnPos.immutable(), SupplyLoot.roll(LOOT_RANDOM)));
+                points.add(new DropPoint(landingPos.immutable(), spawnPos.immutable(),
+                        flare ? SupplyLoot.rollFlare(LOOT_RANDOM) : SupplyLoot.roll(LOOT_RANDOM)));
             }
         }
         return points;
@@ -731,8 +735,12 @@ public class SupplyDropRule implements WildcardRule {
     private static void playDropStartEffects(ServerLevel world, BlockPos pos) {
         world.playSound(null, pos, SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.BLOCKS, 1.7F, 0.7F);
         world.playSound(null, pos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.2F, 1.45F);
-        world.sendParticles(ParticleTypes.FIREWORK, pos.getX() + 0.5, pos.getY() + 1.6, pos.getZ() + 0.5, 48, 0.75, 1.0, 0.75, 0.08);
-        world.sendParticles(ParticleTypes.GLOW, pos.getX() + 0.5, pos.getY() + 1.1, pos.getZ() + 0.5, 30, 0.65, 0.7, 0.65, 0.05);
+        double x = pos.getX() + 0.5;
+        double z = pos.getZ() + 0.5;
+        for (ServerPlayer viewer : markerViewers(world, x, z)) {
+            world.sendParticles(viewer, ParticleTypes.FIREWORK, false, false, x, pos.getY() + 1.6, z, 48, 0.75, 1.0, 0.75, 0.08);
+            world.sendParticles(viewer, ParticleTypes.GLOW, false, false, x, pos.getY() + 1.1, z, 30, 0.65, 0.7, 0.65, 0.05);
+        }
         spawnGroundMarker(world, pos);
     }
 
@@ -759,9 +767,27 @@ public class SupplyDropRule implements WildcardRule {
     private static void spawnGroundMarker(ServerLevel world, BlockPos pos) {
         double x = pos.getX() + 0.5;
         double z = pos.getZ() + 0.5;
-        world.sendParticles(ParticleTypes.END_ROD, x, pos.getY() + 0.15, z, 14, 0.65, 0.05, 0.65, 0.0);
-        world.sendParticles(ParticleTypes.ELECTRIC_SPARK, x, pos.getY() + 1.0, z, 16, 0.75, 0.65, 0.75, 0.04);
-        world.sendParticles(ParticleTypes.GLOW, x, pos.getY() + 1.0, z, 10, 0.8, 0.45, 0.8, 0.02);
+        for (ServerPlayer viewer : markerViewers(world, x, z)) {
+            world.sendParticles(viewer, ParticleTypes.END_ROD, false, false, x, pos.getY() + 0.15, z, 14, 0.65, 0.05, 0.65, 0.0);
+            world.sendParticles(viewer, ParticleTypes.ELECTRIC_SPARK, false, false, x, pos.getY() + 1.0, z, 16, 0.75, 0.65, 0.75, 0.04);
+            world.sendParticles(viewer, ParticleTypes.GLOW, false, false, x, pos.getY() + 1.0, z, 10, 0.8, 0.45, 0.8, 0.02);
+        }
+    }
+
+    /**
+     * Players shown the particles of a drop's spot. Those standing in it are left out, as the caller of a Supply Flare
+     * is: the particles would fill their camera, and the beam and the drop alert already show them the spot.
+     */
+    private static List<ServerPlayer> markerViewers(ServerLevel world, double x, double z) {
+        List<ServerPlayer> viewers = new ArrayList<>();
+        for (ServerPlayer player : world.players()) {
+            double dx = player.getX() - x;
+            double dz = player.getZ() - z;
+            if (dx * dx + dz * dz >= MARKER_CLEARANCE * MARKER_CLEARANCE) {
+                viewers.add(player);
+            }
+        }
+        return viewers;
     }
 
     private static void playBeamStopEffects(ServerLevel world, BlockPos pos, boolean opened) {

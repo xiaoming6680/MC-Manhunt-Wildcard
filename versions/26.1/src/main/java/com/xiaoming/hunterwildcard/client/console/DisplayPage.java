@@ -107,7 +107,11 @@ final class DisplayPage {
                                 p.statusHud, false, on -> change(() -> p.statusHud = on))),
                 new Row(ConsoleScreen.tr("console.display.teammate_glow"), ConsoleScreen.tr("console.display.teammate_glow_desc"),
                         (g, x, y, w, h) -> c.toggle(g, "display:teammateGlow", x, y, w, h,
-                                p.teammateGlow, false, on -> change(() -> p.teammateGlow = on)))));
+                                p.teammateGlow, false, on -> change(() -> p.teammateGlow = on))),
+                new Row(ConsoleScreen.tr("console.display.shop_hints"),
+                        ConsoleScreen.tr("console.display.shop_hints_desc", HunterWildcardKeyBindings.shopKeyName()),
+                        (g, x, y, w, h) -> c.toggle(g, "display:shopHints", x, y, w, h,
+                                p.shopHints, false, on -> change(() -> p.shopHints = on)))));
         // Only builds that carry the music have something to switch.
         if (MusicDirector.available()) {
             rows.add(new Row(ConsoleScreen.tr("console.display.music"), ConsoleScreen.tr("console.display.music_desc"),
@@ -247,6 +251,7 @@ final class DisplayPage {
         p.killFlash = d.killFlash;
         p.statusHud = d.statusHud;
         p.teammateGlow = d.teammateGlow;
+        p.shopHints = d.shopHints;
         p.modMusic = d.modMusic;
         p.customTitle = d.customTitle;
         if (p.save()) {
@@ -258,6 +263,6 @@ final class DisplayPage {
 
     private static String snapshot(DisplayPreferences p) {
         return p.scale + "|" + p.opacity + "|" + p.inset + "|" + p.feedbackHoldSeconds + "|" + p.reducedMotion + "|" + p.killFlash
-                + "|" + p.statusHud + "|" + p.teammateGlow + "|" + p.modMusic + "|" + p.customTitle;
+                + "|" + p.statusHud + "|" + p.teammateGlow + "|" + p.shopHints + "|" + p.modMusic + "|" + p.customTitle;
     }
 }

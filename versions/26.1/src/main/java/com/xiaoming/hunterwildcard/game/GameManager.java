@@ -128,6 +128,7 @@ public class GameManager {
     private GameManager() {
         pointsManager.setConfig(config);
         compassTracker.setShopEffects(shopEffects);
+        shopEffects.bind(respawnManager, compassTracker, wildcardManager, pointsManager);
         wildcardManager.roundBansSource(() -> roundBans);
         wildcardManager.onRuleStarted(id -> {
             if (state == GameState.RUNNING) {
@@ -294,6 +295,7 @@ public class GameManager {
         roundLog.clear();
         pointsManager.reset();
         shopEffects.reset();
+        shopEffects.clearClients(server);
         SupplyDropRule.clearCalledDrops();
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             ShopItems.sweep(player, shopItemRound());
@@ -774,11 +776,16 @@ public class GameManager {
             messageManager.toParticipants(context, HunterWildcardText.translatable("msg.stalemate.duel",
                     stalemate.hunter().getDisplayName(), stalemate.runner().getDisplayName(), config.stalemateDuelSeconds));
         }
-        if (runningTicks % ShopCatalog.SURVIVE_INTERVAL_TICKS == 0) {
+        if (runningTicks % ShopCatalog.INCOME_INTERVAL_TICKS == 0) {
             for (ServerPlayer runner : context.getActiveRunners()) {
                 pointsManager.award(teamManager, runner, ShopCatalog.SURVIVE);
             }
+            // Hunters earn for staying in the chase, waiting to respawn included.
+            for (ServerPlayer hunter : context.getHunters()) {
+                pointsManager.award(teamManager, hunter, ShopCatalog.HUNT);
+            }
         }
+        shopEffects.tick(context, pointsManager.round());
         actionBarTicks--;
         // The role reminder only runs for the first seconds of the chase; after that the HUD stays quiet.
         if (actionBarTicks <= 0 && runningTicks <= ROLE_ACTIONBAR_TICKS) {
@@ -867,6 +874,14 @@ public class GameManager {
             roundLog.event(second, "kill", teamManager.isHunter(killer) ? "hunter" : "runner",
                     HunterWildcardText.spec("console.event.kill", PlayerUtil.displayNameSpec(killer), PlayerUtil.displayNameSpec(player)));
         }
+        if (!duel && role == PlayerRole.RUNNER) {
+            // Every runner death pays the other hunters too, so the whole side earns from the chase.
+            for (ServerPlayer hunter : teamManager.getHunters(server)) {
+                if (hunter != killer) {
+                    pointsManager.award(teamManager, hunter, ShopCatalog.TEAM_KILL);
+                }
+            }
+        }
         if (respawnManager.isOut(player)) {
             roundLog.event(second, "out", team, HunterWildcardText.spec("console.event.out", PlayerUtil.displayNameSpec(player)));
         }
@@ -897,6 +912,8 @@ public class GameManager {
             GameContext context = context();
             wildcardManager.onPlayerRespawn(context, player);
             encounterManager.onPlayerRespawn(context, player);
+            pointsManager.deliverPending(player);
+            shopEffects.onRevived(context, player);
         }
     }
 
@@ -916,6 +933,12 @@ public class GameManager {
         if (state == GameState.RUNNING && teamManager.isRunner(player)
                 && source.getEntity() instanceof ServerPlayer attacker && teamManager.isHunter(attacker)) {
             respawnManager.recordHunterHit(player, attacker);
+        }
+        if (state == GameState.RUNNING) {
+            shopEffects.onDamaged(player);
+            if (source.getEntity() instanceof ServerPlayer attacker && attacker != player) {
+                shopEffects.onPlayerHit(context(), player, attacker);
+            }
         }
         if (state == GameState.RUNNING && source.getEntity() instanceof ServerPlayer attacker
                 && (teamManager.isRunner(player) && teamManager.isHunter(attacker) || teamManager.isHunter(player) && teamManager.isRunner(attacker))) {
@@ -969,6 +992,9 @@ public class GameManager {
     }
 
     public void handleDamageDealt(ServerPlayer attacker, LivingEntity victim, float damageDealt) {
+        if (state == GameState.RUNNING) {
+            shopEffects.onDamageDealt(attacker);
+        }
         GameContext eventContext = wildcardEventContext(attacker);
         if (eventContext != null) {
             wildcardManager.onDamageDealt(eventContext, attacker, victim, damageDealt);
@@ -1035,6 +1061,13 @@ public class GameManager {
             return true;
         }
         return receiverRole == teamManager.getRole(sourcePlayer);
+    }
+
+    /** A stack bought in the shop was drunk or eaten. */
+    public void handleShopConsumed(ServerPlayer player, ItemStack stack) {
+        if (state == GameState.RUNNING) {
+            shopEffects.onConsumed(context(), player, stack);
+        }
     }
 
     public void handlePlayerAteFood(ServerPlayer player, ItemStack eatenStack) {
@@ -1229,15 +1262,16 @@ public class GameManager {
         if (state != GameState.RUNNING) {
             return new PointsManager.Purchase(false, HunterWildcardText.spec("shop.error.not_running"));
         }
-        return pointsManager.buy(context(), player, offerId);
+        return pointsManager.buy(context(), player, offerId, shopEffects, respawnManager);
     }
 
     /**
      * Right-click with one of the shop's own items: runs its effect for a player of the right side in the field of
-     * the round the item was bought in. Returns true when the effect took place (the item is then used up);
-     * otherwise the player is told why on the action bar and keeps the item. An item of an earlier round is deleted.
+     * the round the item was bought in. The item is used up when the effect took place, or later when an effect that
+     * needs a choice or a channel completes; otherwise the player is told why on the action bar and keeps the item. An
+     * item of an earlier round is deleted.
      */
-    public boolean useShopItem(ServerPlayer player, ItemStack stack) {
+    public ShopEffects.Outcome useShopItem(ServerPlayer player, ItemStack stack) {
         String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
         ShopCatalog.Offer offer = ShopCatalog.get(id);
         PlayerRole role = teamManager.getRole(player);
@@ -1254,14 +1288,28 @@ public class GameManager {
         } else if (offer != null && offer.only() != null && offer.only() != role) {
             error = HunterWildcardText.spec("shop.error.side", offer.nameKey(), offer.only().getTranslationKey());
         } else {
-            ShopEffects.Use use = shopEffects.use(context(), player, id, wildcardManager, compassTracker);
-            if (use.done()) {
-                return true;
+            ShopEffects.Use use = shopEffects.use(context(), player, stack);
+            if (use.outcome() != ShopEffects.Outcome.FAILED) {
+                return use.outcome();
             }
             error = use.error();
         }
         player.sendSystemMessage(HunterWildcardText.fromSpec(error).copy().withStyle(ChatFormatting.RED), true);
-        return false;
+        return ShopEffects.Outcome.FAILED;
+    }
+
+    /** A choice from the list a shop item opened (Recall, Raid, Pick a Wildcard). */
+    public void chooseShopTarget(ServerPlayer player, String itemId, String choice) {
+        if (state == GameState.RUNNING && server != null) {
+            shopEffects.choose(context(), player, itemId, choice, pointsManager.round());
+        }
+    }
+
+    /** A thrown shop item (Flashbang, Slow Splash) landed. */
+    public void shopThrownLanded(ItemStack item, ServerPlayer thrower, ServerLevel level, net.minecraft.world.phys.Vec3 at) {
+        if (state == GameState.RUNNING && server != null && ShopItems.roundOf(item) == pointsManager.round()) {
+            shopEffects.thrownLanded(context(), item, thrower, level, at);
+        }
     }
 
     /** Shop items of this round id are kept; outside a round every bought item is deleted (0 is never a round id). */
@@ -1450,6 +1498,8 @@ public class GameManager {
         sendEndingSummary(endingContext, reason, winningSide);
         launchWinnerFireworks(endingContext, winningSide);
         clearRoundEffects(endingContext);
+        shopEffects.reset();
+        shopEffects.clearClients(server);
     }
 
     private void sendEndingFeedback(String reason, WinningSide winningSide) {
@@ -1652,6 +1702,7 @@ public class GameManager {
         encounterManager.reset();
         compassTracker.reset();
         shopEffects.reset();
+        shopEffects.clearClients(targetServer);
         SupplyDropRule.clearCalledDrops();
         respawnManager.clear();
         hunterBoundaryManager.clear();

@@ -30,7 +30,7 @@ import java.util.UUID;
 
 public class HunterWildcardPackets {
     // Bump this whenever a payload layout changes incompatibly, even within a mod release.
-    public static final int PROTOCOL_VERSION = 8;
+    public static final int PROTOCOL_VERSION = 9;
 
     private static Identifier protocolId(String name) {
         return Identifier.fromNamespaceAndPath(HunterWildcardMod.MOD_ID, "v" + PROTOCOL_VERSION + "/" + name);

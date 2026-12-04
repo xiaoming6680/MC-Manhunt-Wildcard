@@ -33,8 +33,10 @@ public class HunterWildcardMod implements ModInitializer {
         com.xiaoming.hunterwildcard.network.FxMarksPayload.registerType();
         com.xiaoming.hunterwildcard.network.LobbyStatePayload.registerType();
         com.xiaoming.hunterwildcard.network.LobbyActionPayload.registerType();
+        com.xiaoming.hunterwildcard.network.ShopPayloads.registerTypes();
         com.xiaoming.hunterwildcard.fx.FxMarks.register();
         HunterWildcardPackets.registerServerReceivers();
+        com.xiaoming.hunterwildcard.network.ShopPayloads.registerServerReceivers();
         com.xiaoming.hunterwildcard.wildcard.rules.BreakawayRule.registerEvents();
         SupplyDropRule.registerEvents();
         ServerTickEvents.END_SERVER_TICK.register(SupplyDropRule::tickTrackedDrops);

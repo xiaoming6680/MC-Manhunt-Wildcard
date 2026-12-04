@@ -206,6 +206,11 @@ public final class DeathWaitOverlay {
 
     // ---------------------------------------------------------------- band
 
+    /** Bottom edge of the band; the shop's Instant Respawn offer sits under it while this player waits. */
+    static int bandBottom(HudFrame f) {
+        return Math.round(f.gh * 0.3F) + BAND_BOTTOM;
+    }
+
     private static int bandMid(int y) {
         return y + (BAND_TOP + BAND_BOTTOM) / 2;
     }

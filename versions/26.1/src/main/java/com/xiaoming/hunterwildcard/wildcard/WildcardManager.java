@@ -44,17 +44,11 @@ public class WildcardManager {
     private final DrawWeighting.Tally tally = new DrawWeighting.Tally();
     /** 2 in the late game (wildcards come twice as often), 1 otherwise. */
     private int paceDivisor = 1;
-    /** False while the card being revealed is a stalemate duel, which does not count as a draw. */
-    private boolean pendingCounted;
     private int activeRuleRemainingTicks;
     private int activeRuleDurationTicks;
     private int pendingRuleDrawTicks;
     private int ticksUntilNextWildcard = -1;
     private boolean stopRequested;
-    /** The card a Wildcard Foresight showed; it is the next one drawn while it can still be drawn. */
-    private WildcardRule foreseenRule;
-    /** Cards rerolled this round; each card can be rerolled once per round across the whole server. */
-    private final java.util.Set<String> rerolledCards = new java.util.HashSet<>();
     /** Told the id of every card that starts (after its draw animation), for the round log. */
     private java.util.function.Consumer<String> startListener = id -> {
     };
@@ -105,8 +99,6 @@ public class WildcardManager {
         pendingRuleDrawTicks = 0;
         ticksUntilNextWildcard = -1;
         stopRequested = false;
-        foreseenRule = null;
-        rerolledCards.clear();
     }
 
     /**
@@ -304,32 +296,6 @@ public class WildcardManager {
         return false;
     }
 
-    /**
-     * The situation cards a draw could pick right now: enabled, not banned this round, able to start; a big event only
-     * while none ran this round and nobody is in the End. For a shop offer that plays a card of the player's choice.
-     */
-    public List<String> drawableCards(GameContext context) {
-        List<String> ids = new ArrayList<>();
-        for (WildcardRule rule : getEnabledRules(context.getConfig())) {
-            if (drawable(context, rule)) {
-                ids.add(rule.getName());
-            }
-        }
-        return ids;
-    }
-
-    /**
-     * Plays one card of {@link #drawableCards} through the usual reveal, counted as drawn. False while a card is being
-     * revealed or runs, and for a card the draw could not pick now.
-     */
-    public boolean playNow(GameContext context, String cardId) {
-        if (hasRuleInProgress() || !drawableCards(context).contains(cardId)) {
-            return false;
-        }
-        WildcardRule rule = registeredRule(cardId);
-        return rule != null && startRule(context, rule);
-    }
-
     public boolean stopActiveRule(GameContext context) {
         if (pendingRule != null) {
             cancelPendingRule(context, true);
@@ -376,79 +342,28 @@ public class WildcardManager {
         return statuses;
     }
 
-    /** Outcome of a reroll; {@code from} and {@code to} are card ids (empty when unknown). */
-    public record Reroll(RerollOutcome outcome, String from, String to) {
-    }
-
-    public enum RerollOutcome { DONE, NOT_REVEALING, ALREADY_REROLLED, NO_OTHER_CARD }
-
     /**
-     * Wildcard Foresight: the id of the card that will be drawn next (picked now if it was not yet), or null when no
-     * card can be drawn. The card is kept until it is drawn; if it can no longer be drawn by then, a random one comes.
+     * Cards a player may pick with the shop's Pick a Wildcard: situation cards that are enabled and drawable now, big
+     * events excluded. Encounter cards are drawn by the fights themselves and never offered.
      */
-    public String foresee(GameContext context) {
-        if (foreseenRule == null || !canDraw(context, foreseenRule)) {
-            DrawWeighting.Situation situation = currentSituation(context);
-            List<WildcardRule> candidates = drawCandidates(context);
-            foreseenRule = candidates.isEmpty() ? null : pickWeighted(candidates, context.getRandom(), situation, context.getConfig());
+    public List<String> drawableCards(GameContext context) {
+        List<String> cards = new ArrayList<>();
+        for (WildcardRule rule : getEnabledRules(context.getConfig())) {
+            WildcardCatalog.Card card = WildcardCatalog.get(rule.getName());
+            if (card != null && !card.event() && drawable(context, rule)) {
+                cards.add(rule.getName());
+            }
         }
-        return foreseenRule == null ? null : foreseenRule.getName();
+        return cards;
     }
 
-    /**
-     * Reroll: only while a card is being revealed. The card is replaced by another one (never the same, never the
-     * foreseen next card) and the reveal starts over for the new card.
-     */
-    public Reroll reroll(GameContext context) {
-        if (pendingRule == null) {
-            return new Reroll(RerollOutcome.NOT_REVEALING, "", "");
-        }
-        WildcardRule old = pendingRule;
-        if (rerolledCards.contains(old.getName())) {
-            return new Reroll(RerollOutcome.ALREADY_REROLLED, old.getName(), "");
-        }
-        List<WildcardRule> others = getEnabledRules(context.getConfig());
-        others.removeIf(rule -> rule.getClass() == old.getClass() || rule == foreseenRule || !drawable(context, rule));
-        if (others.isEmpty()) {
-            return new Reroll(RerollOutcome.NO_OTHER_CARD, old.getName(), "");
-        }
-        rerolledCards.add(old.getName());
-        // The replaced card was never played, so it does not count as drawn (a stalemate duel never counted).
-        if (pendingCounted) {
-            drawCounts.computeIfPresent(old.getClass(), (k, n) -> n > 1 ? n - 1 : null);
-            drawnThisCycle.remove(old.getClass());
-            tally.count(leanOf(old), -1);
-        }
-        forgetStalematePair();
-        DrawWeighting.Situation situation = currentSituation(context);
-        List<WildcardRule> fresh = new ArrayList<>(others);
-        fresh.removeIf(rule -> drawnThisCycle.contains(rule.getClass()));
-        List<WildcardRule> candidates = fresh.isEmpty() ? others : fresh;
-        WildcardRule next = pickWeighted(candidates, context.getRandom(), situation, context.getConfig());
-        startRule(context, next);
-        return new Reroll(RerollOutcome.DONE, old.getName(), next.getName());
-    }
-
-    /** Hasten: the next card comes on the next tick; false while a card is being revealed or is active. */
-    public boolean hasten() {
-        if (activeRule != null || pendingRule != null) {
+    /** Draws {@code id} at once, revealed like any draw; false while a card is in play or when it cannot be drawn. */
+    public boolean playNow(GameContext context, String id) {
+        if (hasRuleInProgress() || !drawableCards(context).contains(id)) {
             return false;
         }
-        ticksUntilNextWildcard = 1;
-        return true;
-    }
-
-    /** The card Wildcard Foresight picked for the next draw; null when none was picked. */
-    public String getForeseenRuleName() {
-        return foreseenRule == null ? null : foreseenRule.getName();
-    }
-
-    public boolean wasRerolled(String cardId) {
-        return rerolledCards.contains(cardId);
-    }
-
-    private boolean canDraw(GameContext context, WildcardRule rule) {
-        return allowed(context.getConfig(), rule.getName()) && drawable(context, rule);
+        WildcardRule rule = registeredRule(id);
+        return rule != null && startRule(context, rule);
     }
 
     /**
@@ -481,11 +396,6 @@ public class WildcardManager {
     }
 
     private boolean startRandomRule(GameContext context) {
-        WildcardRule foreseen = foreseenRule;
-        foreseenRule = null;
-        if (foreseen != null && canDraw(context, foreseen)) {
-            return startRule(context, foreseen);
-        }
         DrawWeighting.Situation situation = currentSituation(context);
         List<WildcardRule> candidates = drawCandidates(context);
 
@@ -595,7 +505,6 @@ public class WildcardManager {
             return false;
         }
         duel.presetPair(hunter.getUUID(), runner.getUUID());
-        pendingCounted = false;
         return reveal(context, duel);
     }
 
@@ -611,7 +520,6 @@ public class WildcardManager {
         drawCounts.merge(lastDrawnRuleClass, 1, Integer::sum);
         drawnThisCycle.add(lastDrawnRuleClass);
         tally.count(leanOf(rule), 1);
-        pendingCounted = true;
         return reveal(context, rule);
     }
 

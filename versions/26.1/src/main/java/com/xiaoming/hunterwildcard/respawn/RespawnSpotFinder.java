@@ -53,6 +53,22 @@ public final class RespawnSpotFinder {
         return best;
     }
 
+    /**
+     * A standable block one block to the side of {@code at} as seen facing {@code yaw}, or else behind it; null when
+     * none of them is. Someone placed there facing the same way does not have the player at {@code at} in front.
+     */
+    public static Vec3 beside(ServerLevel world, Vec3 at, float yaw) {
+        Vec3 back = Vec3.directionFromRotation(0.0F, yaw).reverse();
+        Vec3 side = new Vec3(-back.z, 0.0D, back.x);
+        for (Vec3 offset : new Vec3[] {side, side.reverse(), back}) {
+            BlockPos feet = BlockPos.containing(at.add(offset));
+            if (isStandable(world, feet)) {
+                return Vec3.atBottomCenterOf(feet);
+            }
+        }
+        return null;
+    }
+
     private static double clearanceSquared(ServerLevel world, BlockPos spot, List<ServerPlayer> avoid) {
         double nearest = Double.MAX_VALUE;
         for (ServerPlayer player : avoid) {

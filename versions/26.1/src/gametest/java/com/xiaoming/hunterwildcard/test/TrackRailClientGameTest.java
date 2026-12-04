@@ -6,6 +6,8 @@ import com.xiaoming.hunterwildcard.config.ModConfig;
 import com.xiaoming.hunterwildcard.game.GameContext;
 import com.xiaoming.hunterwildcard.game.GameManager;
 import com.xiaoming.hunterwildcard.game.GameState;
+import com.xiaoming.hunterwildcard.shop.ShopEffects;
+import com.xiaoming.hunterwildcard.shop.ShopItems;
 import com.xiaoming.hunterwildcard.team.PlayerRole;
 import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
 import java.util.List;
@@ -39,7 +41,7 @@ import net.minecraft.world.phys.Vec3;
  * The hunter's tracking target on the compass rail, with the tracking compass kept in the backpack instead of the
  * hotbar: the runner's face in the runner's direction, without name or distance; a target behind the hunter at the rail's end; the chosen runner
  * and the fallback to the nearest one when the chosen runner leaves; nothing but a chip when there is no runner to
- * track, when the runner is in another dimension and when the compass is jammed; the exit marker of the Rift Tracker;
+ * track and when the runner is in another dimension; the exit marker of the Rift Tracker; a Decoy marked as the runner;
  * the anonymous name during "Who are you?"; nothing while the hunter is a spectator. On the server: a full backpack gets
  * one compass at the hunter's feet, not one per update; with no runner to track the compass forgets the last target.
  * Screenshots in Chinese, named
@@ -109,7 +111,7 @@ public final class TrackRailClientGameTest implements FabricClientGameTest {
             named(c, world, runnerA.get(), runnerB.get());
             elsewhere(c, world, runnerA.get());
             exit(c, world, base.get());
-            jammed(c, world, runnerA.get(), base.get());
+            decoy(c, world, runnerA.get(), base.get());
             anonymous(c, world);
             hunterSpectating(c, world);
 
@@ -284,8 +286,9 @@ public final class TrackRailClientGameTest implements FabricClientGameTest {
     private static void exit(ClientGameTestContext c, TestSingleplayerContext world, BlockPos base) {
         world.getServer().runOnServer(server -> {
             GameManager manager = GameManager.getInstance();
-            check(manager.getShopEffects().use(context(server), player(server), "rift_tracker", manager.getWildcardManager(),
-                    manager.getCompassTracker()).done(), "The Rift Tracker works");
+            manager.getPointsManager().setPoints(player(server), 100);
+            var purchase = manager.buy(player(server), "rift_tracker");
+            check(purchase.success() && manager.getShopEffects().riftTrackerActive(), "The Rift Tracker works: " + purchase.message());
         });
         TestWait.untilServer(c, world, server -> compassKey(player(server)).equals(KEY + "targeting_portal"), 60,
                 "the compass to point at where the runner left");
@@ -300,24 +303,40 @@ public final class TrackRailClientGameTest implements FabricClientGameTest {
         shot(c, "track-exit");
     }
 
-    /** A runner's Signal Jammer: no icon, only the jam chip with its countdown. */
-    private static void jammed(ClientGameTestContext c, TestSingleplayerContext world, ServerPlayer runnerA, BlockPos base) {
+    /**
+     * A runner's Decoy: the rail marks the runner where the Decoy stands, as the compass does, with nothing that gives
+     * the Decoy away; the runner itself has moved to the other side of the rail.
+     */
+    private static void decoy(ClientGameTestContext c, TestSingleplayerContext world, ServerPlayer runnerA, BlockPos base) {
+        BlockPos decoy = base.offset(20, 0, 40);
+        BlockPos moved = base.offset(-20, 0, 40);
         world.getServer().runOnServer(server -> {
             GameManager manager = GameManager.getInstance();
-            place(server.overworld(), runnerA, base.offset(20, 0, 40));
-            check(manager.getShopEffects().use(context(server), runnerA, "signal_jammer", manager.getWildcardManager(),
-                    manager.getCompassTracker()).done(), "The jammer works");
+            place(server.overworld(), runnerA, decoy);
+            manager.getPointsManager().setPoints(runnerA, 100);
+            var purchase = manager.buy(runnerA, "decoy");
+            check(purchase.success(), "Runner_A buys a Decoy: " + purchase.message());
+            ItemStack stack = ItemStack.EMPTY;
+            for (int slot = 0; slot < runnerA.getInventory().getContainerSize(); slot++) {
+                if (runnerA.getInventory().getItem(slot).is(ShopItems.DECOY)) {
+                    stack = runnerA.getInventory().getItem(slot);
+                }
+            }
+            check(manager.useShopItem(runnerA, stack) == ShopEffects.Outcome.DONE, "The Decoy works");
+            place(server.overworld(), runnerA, moved);
         });
-        TestWait.untilServer(c, world, server -> compassKey(player(server)).equals(KEY + "jammed"), 60, "the compass to be jammed");
-        c.waitTicks(5);
+        c.waitFor(client -> GameHud.trackMark() != null && Math.abs(GameHud.trackMark().x() - expectedX(client, decoy)) <= 3, 60);
+        c.waitTicks(10);
         c.runOnClient(client -> {
-            check(GameHud.trackMark() == null, "A jammed compass puts nothing on the rail: " + GameHud.trackMark());
-            check(GameHud.chips().contains("jam"), "The jam chip is shown: " + GameHud.chips());
+            GameHud.TrackMark mark = GameHud.trackMark();
+            check("target".equals(mark.mode()) && "Runner_A".equals(mark.name()), "The Decoy is marked as the runner: " + mark);
+            check(Math.abs(mark.x() - expectedX(client, moved)) > 20, "The rail does not give the runner's real bearing away: " + mark);
         });
-        shot(c, "track-jammed");
+        shot(c, "track-decoy");
         world.getServer().runOnServer(server -> {
             GameManager manager = GameManager.getInstance();
             manager.getShopEffects().reset();
+            place(server.overworld(), runnerA, decoy);
             manager.getCompassTracker().refreshSoon();
         });
         waitTarget(c, "Runner_A");

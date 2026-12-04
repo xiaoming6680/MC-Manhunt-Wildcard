@@ -767,6 +767,9 @@ final class TopRail {
         int w = Math.max(f.font.width(title) * 2, f.font.width(sub)) + 30;
         int baseY = f.slotY;
         int y = Math.round(baseY - 22 * (1 - Ui.remain(at)));
+        // The kill feed and the points toasts keep clear of it, as of a wildcard reveal.
+        f.revealRight = Math.max(f.revealRight, f.gw / 2 + w / 2 + 2);
+        f.revealBottom = Math.max(f.revealBottom, baseY + ALERT_H + 2);
         // Threat colour against the lime frame: the flash band and the hatching are magenta.
         if (Ui.first(at)) {
             Ui.fill(g, 0, baseY - 6, f.gw, baseY + ALERT_H + 6, Ui.alpha(Ui.MAG, 0.2F));

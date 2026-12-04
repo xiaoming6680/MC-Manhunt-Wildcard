@@ -153,6 +153,16 @@ public final class SupplyLoot {
         return 2;
     }
 
+    /** The route to the End that a chest called with the shop's Supply Flare leaves out, so buying a flare skips none of it. */
+    private static final Set<Item> FLARE_EXCLUDED = Set.of(Items.BLAZE_ROD, Items.ENDER_PEARL, Items.OBSIDIAN);
+
+    /** A chest called with the shop's Supply Flare: like any chest, without blaze rods, ender pearls and obsidian. */
+    public static List<ItemStack> rollFlare(Random random) {
+        List<ItemStack> loot = roll(random);
+        loot.removeIf(stack -> FLARE_EXCLUDED.contains(stack.getItem()));
+        return loot;
+    }
+
     private record LootEntry(Item item, int minCount, int maxCount) {
         private ItemStack createStack(Random random) {
             int count = minCount == maxCount ? minCount : minCount + random.nextInt(maxCount - minCount + 1);

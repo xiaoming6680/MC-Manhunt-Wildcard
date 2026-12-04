@@ -1,6 +1,6 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "hunterwildcard:item/signal_jammer"
+    "model": "hunterwildcard:item/slow_splash"
   }
 }

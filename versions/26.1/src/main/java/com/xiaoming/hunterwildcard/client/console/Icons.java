@@ -35,6 +35,9 @@ public final class Icons {
         PALETTE['a'] = 0xFF7CDFFF;
         PALETTE['A'] = 0xFF2F8FD6;
         PALETTE['v'] = 0xFFB4B4C8;
+        // The shop's Cloak and Pick Wildcard.
+        PALETTE['q'] = 0xFF8A4FD8;
+        PALETTE['Q'] = 0xFF4B2A80;
     }
 
     public static final Map<String, String[]> ICONS = Map.ofEntries(
@@ -55,11 +58,19 @@ public final class Icons {
             Map.entry("potion_chase", potion('A')),
             Map.entry("potion_fire", potion('o')),
             Map.entry("flare", new String[]{"..t...g.", "g..t.t..", "...gtg..", "..rRRr..", "..rRRr..", "..rRRr..", "..rRRr..", "..kkkk.."}),
-            Map.entry("jammer", new String[]{"......s.", "......s.", "nnnnnnsn", "nVkVkVkn", "nkVkVkVn", "nVkVkVkn", "nnnnnnnn", ".n....n."}),
-            Map.entry("foresight", new String[]{".VVVVVV.", "VnnnnnnV", "VnwwwwnV", "VwwkkwwV", "VwwkkwwV", "VnwwwwnV", "VnnnnnnV", ".VVVVVV."}),
             Map.entry("tracker", new String[]{"..ssss..", ".sppPps.", "spPPPRps", "sPPPRPPs", "sPPkPPPs", "spPPPPps", ".sppPps.", "..ssss.."}),
-            Map.entry("reroll", new String[]{"..gggg.g", ".g....gg", "g....ggg", "g.......", ".......g", "ggg....g", "gg....g.", "g.gggg.."}),
-            Map.entry("hasten", new String[]{"........", "o...o...", "oo..oo..", "ooo.ooo.", "ooo.ooo.", "oo..oo..", "o...o...", "........"}),
+            Map.entry("decoy", new String[]{"c..RR..c", ".c.RR.c.", "c..ss..c", "...ss...", "...ss...", "..ssss..", ".sIIIIs.", ".kkkkkk."}),
+            Map.entry("flash", new String[]{"...kk.t.", "..kssk.t", "..kkkkt.", ".kwwwwk.", ".kwiiwk.", ".kwwwwk.", ".kiiiik.", "..kkkk.."}),
+            Map.entry("cloak", new String[]{"..qqqq..", ".qQkkQq.", ".qkkkkq.", ".qQkkQq.", "qqqqqqqq", "qQqqqqQq", "qQqqqqQq", "qqqqqqqq"}),
+            Map.entry("evac", new String[]{"...aa...", "..aaaa..", ".aaaaaa.", "...aa...", "...aa...", ".AAaaAA.", "AAAAAAAA", ".AAAAAA."}),
+            Map.entry("life", new String[]{".rr..rr.", "rRRrrRRr", "rRRwwRRr", "rRwwwwRr", ".rRwwRr.", "..rRRr..", "...rr...", "........"}),
+            Map.entry("team_life", new String[]{".tt..tt.", "tggttggt", "tgggwggt", "tggwwwgt", ".tggwgt.", "..tggt..", "...tt...", "........"}),
+            Map.entry("recall", new String[]{"..eeee..", ".e....e.", "e.r..r.e", "erRrrRre", "erRRRRre", "e.rRRr.e", ".e.rr.e.", "..eeee.."}),
+            Map.entry("pulse", new String[]{"..cccc..", ".c....c.", "c..cc..c", "c.cRRc.c", "c.cRRc.c", "c..cc..c", ".c....c.", "..cccc.."}),
+            Map.entry("slow", potion('v')),
+            Map.entry("raid", new String[]{"...rr...", ".rrRRrr.", ".r.ww.r.", "rRwrrwRr", "rRwrrwRr", ".r.ww.r.", ".rrRRrr.", "...rr..."}),
+            Map.entry("respawn", new String[]{"...ee...", "..eeee..", ".ee..ee.", "e..ee..e", "..eeee..", ".ee..ee.", "e......e", "........"}),
+            Map.entry("pick_card", new String[]{".tttttt.", "tqqqqqqt", "tqqwwqqt", "tqwwwwqt", "tqqwwqqt", "tqwqqwqt", "tqqqqqqt", ".tttttt."}),
             Map.entry("gem", new String[]{"........", "..cccc..", ".cwCCCc.", "cwCCCCCc", ".cCCCCc.", "..cCCc..", "...cc...", "........"}),
             Map.entry("totem", new String[]{"..tttt..", ".tkttkt.", ".tttttt.", "e.tttt.e", "..tttt..", "..tttt..", "..t..t..", "..t..t.."}),
             Map.entry("axe", new String[]{"..nnn...", ".nnnnb..", ".nnnb...", "..nb....", "...b....", "....b...", ".....b..", "......b."}),

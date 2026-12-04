@@ -887,6 +887,40 @@ public class RespawnManager {
 
     private static final int KILLER_HIGHLIGHT_TICKS = 200;
 
+    /** Shop (Instant Respawn): ends the wait of a player waiting to respawn; they are back on the next tick. */
+    public boolean reviveNow(ServerPlayer player) {
+        WaitingPlayer wait = waiting.get(player.getUUID());
+        if (wait == null || wait.remainingTicks <= 0 || outPlayers.contains(player.getUUID())) {
+            return false;
+        }
+        wait.remainingTicks = 1;
+        return true;
+    }
+
+    /** Shop (Recall): a player who is out comes back next to {@code caller} with one life. */
+    public boolean recall(GameContext context, ServerPlayer player, ServerPlayer caller) {
+        UUID uuid = player.getUUID();
+        if (!player.isAlive() || !outPlayers.remove(uuid)) {
+            return false;
+        }
+        remainingLives.put(uuid, 1);
+        waiting.remove(uuid);
+        stopSpectating(context, player);
+        player.setDeltaMovement(Vec3.ZERO);
+        // Beside the caller rather than inside them, where the recalled player's camera would sit in the caller's head.
+        Vec3 beside = RespawnSpotFinder.beside(caller.level(), caller.position(), caller.getYRot());
+        Vec3 at = beside == null ? caller.position() : beside;
+        player.teleportTo(caller.level(), at.x, at.y, at.z, Set.<Relative>of(), caller.getYRot(), 0.0F, true);
+        player.setGameMode(GameType.SURVIVAL);
+        player.setHealth(player.getMaxHealth());
+        player.fallDistance = 0.0D;
+        HunterWildcardPackets.sendDeathWait(player, false, 0, "", "");
+        HunterWildcardPackets.sendObjectiveTo(player);
+        refreshHunterProgress(context);
+        com.xiaoming.hunterwildcard.game.GameManager.getInstance().handleParticipantRevived(player);
+        return true;
+    }
+
     private record HunterHit(UUID hunterId, int tick) {
     }
 
