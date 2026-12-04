@@ -35,6 +35,7 @@ public final class ConsoleClientGameTest implements FabricClientGameTest {
             }
         }
         CardTextAssertions.run(c);
+        TextWrapAssertions.run(c);
         consoleLogo(c);
         c.getInput().resizeWindow(1920, 1080);
         try (TestSingleplayerContext world = c.worldBuilder()

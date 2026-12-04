@@ -130,9 +130,22 @@ final class ColdOpen {
         if (t >= BUTTONS) {
             buttons(s, g, w, h, t);
         } else {
-            String hint = IntroScreen.tr("intro.open.skip_anim");
-            Ui.textCentered(g, s.font(), hint, w / 2, h - 14, Ui.DIM, false);
+            skipHint(s, g, w, h);
         }
+    }
+
+    /**
+     * The skip line, light grey on a small ink plate: under it the halves are bright, then dimmed, red and blue, on
+     * which bare grey text could not be read. The plate is no wider than the line, so it does not compete with the
+     * logo.
+     */
+    private static void skipHint(IntroScreen s, GuiGraphicsExtractor g, int w, int h) {
+        Font font = s.font();
+        String hint = Ui.fit(font, IntroScreen.tr("intro.open.skip_anim"), w - 32);
+        int tw = font.width(hint);
+        int x = (w - tw) / 2;
+        Ui.plate(g, x - 6, h - 17, tw + 12, 13, Ui.alpha(Ui.INK, 0.85F), 2);
+        Ui.text(g, font, hint, x, h - 14, Ui.MUTED, false);
     }
 
     // ---------------------------------------------------------------- where the logo lands
