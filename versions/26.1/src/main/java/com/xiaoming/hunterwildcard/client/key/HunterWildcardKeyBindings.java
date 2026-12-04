@@ -70,6 +70,20 @@ public class HunterWildcardKeyBindings {
         return openShopKey != null && openShopKey.matches(input);
     }
 
+    /** True when {@code input} is the key bound to the console (the tutorial asks the player to press it). */
+    public static boolean isPanelKey(net.minecraft.client.input.KeyEvent input) {
+        return openPanelKey != null && openPanelKey.matches(input);
+    }
+
+    /** True when {@code input} is the key bound to the status card toggle. */
+    public static boolean isHudKey(net.minecraft.client.input.KeyEvent input) {
+        return toggleHudKey != null && toggleHudKey.matches(input);
+    }
+
+    public static String shopKeyName() {
+        return openShopKey == null ? "B" : openShopKey.getTranslatedKeyMessage().getString();
+    }
+
     public static String duelWatchKeyName() {
         return duelWatchKey == null ? "V" : duelWatchKey.getTranslatedKeyMessage().getString();
     }

@@ -1,5 +1,6 @@
 package com.xiaoming.hunterwildcard.client.console;
 
+import com.xiaoming.hunterwildcard.client.intro.IntroGate;
 import com.xiaoming.hunterwildcard.client.key.HunterWildcardKeyBindings;
 import com.xiaoming.hunterwildcard.client.ui.DisplayPreferences;
 import java.util.List;
@@ -9,7 +10,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 /**
  * 04 Display: this device's HUD preferences on the left, a miniature game screen on the right where the wildcard
  * card, the status card and the kill feedback sit as the current settings place them. Every change is saved at once;
- * this page has no draft and no apply step.
+ * this page has no draft and no apply step. "Replay tutorial" beside "restore defaults" opens the new-player tutorial.
  *
  * <p>Motion: the intro and the form rows slide in one after another, fast then slow; the preview slides in from the
  * right. Any change flashes the preview frame inverted for one frame. In the preview the kill feedback slides in,
@@ -70,6 +71,9 @@ final class DisplayPage {
         String reset = ConsoleScreen.tr("console.display.reset");
         int bw = Math.max(56, font.width(reset) + 16);
         c.btn(g, "display:reset", x0 + cw - bw, c.gh() - 28, bw, 13, reset, false, this::restoreDefaults);
+        String replay = ConsoleScreen.tr("console.display.replay_intro");
+        int rw = Math.max(56, font.width(replay) + 16);
+        c.btn(g, "display:replayIntro", x0 + cw - bw - 6 - rw, c.gh() - 28, rw, 13, replay, false, IntroGate::replay);
     }
 
     private List<Row> rows() {

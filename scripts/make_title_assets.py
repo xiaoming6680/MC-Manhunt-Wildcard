@@ -8,16 +8,24 @@ Writes:
                                                                                          (512x64)
     src/main/resources/assets/hunterwildcard/icon.png   the mod icon shown in mod lists (256x256)
     brand/logo.png                                      title and strip put together, for the README (2048 wide)
+    versions/26.1/src/main/resources/assets/hunterwildcard/textures/gui/intro/title_letters.png
+    versions/26.1/src/main/resources/assets/hunterwildcard/textures/gui/intro/title_card.png
+                                                        the letters alone and the card alone (1024x256 each), for
+                                                        the tutorial's cold open, which lands the card first and the
+                                                        letters behind it; drawn over each other they are the title
     brand/cover.png                                     the 1:1 cover for Modrinth (1024x1024)
     versions/26.1/src/main/resources/assets/hunterwildcard/textures/gui/console/logo.png
-                                                        the title in the console's top left corner, 90x23 units
-                                                        (360x92), painted again on a smaller block grid rather
-                                                        than scaled down, which would lose the joints and outlines
+                                                        the title in the top left corner of the console and of
+                                                        the tutorial, 90x23 units (360x92), painted again on a
+                                                        smaller block grid rather than scaled down, which would
+                                                        lose the joints and outlines
 
 The vanilla LogoRenderer draws minecraft.png as 256x44 GUI units out of a 256x64 UV space and edition.png as
 128x14 units out of 128x16, centred, the strip 7 units over the bottom of the title. The textures are 4 texels per
 unit, like vanilla's. The title is drawn on one canvas of 256x51 units and cut into the two textures; the part of
 the title the strip covers is left empty in minecraft.png, so no pixel is drawn twice while the title fades in.
+The tutorial's two layers keep the whole canvas (padded to 256x64 units) in the mod's own namespace, so a resource
+pack that replaces the vanilla title does not change them.
 
 MAN has the runners' blue sides and HUNT the hunters' red ones; WILDCARD sits on a lime card like the in-game
 wildcard reveal. Colours come from the console palette (client/console/Ui.java). The letters are drawn here from
@@ -357,6 +365,8 @@ def manhunt_parts(shape, lines, cell):
 
 
 def render_title(rng):
+    """The title, and its letters and its card as separate layers (the card painted on its own with the same random
+    numbers, so the card layer over the letters layer is the title, pixel for pixel)."""
     canvas = np.zeros((CANVAS_H, CANVAS_W, 4), dtype=np.uint8)
     cell = 3 * U  # letters 9 cells tall: 27 units
     width = word(BIG, "MANHUNT", cell)[2]
@@ -366,8 +376,13 @@ def render_title(rng):
     block_letters(canvas, parts, (left, top), cell, vp, 0.97, 6, rng)
     # Card text: 7 cells of 1.5 units. The card ends 3 units above the strip's bottom, leaving room for its sides.
     card_h = 7 * 6 + 2 * 3 * U
-    lime_card(canvas, CANVAS_W / 2, CANVAS_H - 3 * U - card_h, 6, (4 * U, 3 * U), vp, 0.988, 6, rng)
-    return canvas
+    letters = canvas.copy()
+    card = np.zeros_like(canvas)
+    card_rng = np.random.Generator(type(rng.bit_generator)())
+    card_rng.bit_generator.state = rng.bit_generator.state
+    for target, r in ((canvas, rng), (card, card_rng)):
+        lime_card(target, CANVAS_W / 2, CANVAS_H - 3 * U - card_h, 6, (4 * U, 3 * U), vp, 0.988, 6, r)
+    return canvas, letters, card
 
 
 def card_face(size, inset, radius, line):
@@ -418,8 +433,9 @@ def render_cover(rng, size=1024):
 
 
 def render_console_logo(rng):
-    """The title for the console's top left corner, painted again with letter cells of 5 pixels instead of 12 (and
-    3 instead of 6 on the card) with everything else in proportion, at 4 pixels per GUI unit like the title."""
+    """The title for the top left corner of the console and the tutorial, painted again with letter cells of 5 pixels
+    instead of 12 (and 3 instead of 6 on the card) with everything else in proportion, at 4 pixels per GUI unit like
+    the title."""
     cell, card_cell, grain = 5, 3, U // 2
     s = cell / (3 * U)  # the size against the title
     outline = round(6 * s)
@@ -451,6 +467,13 @@ def split(canvas):
     return logo, strip
 
 
+def padded(layer):
+    """A layer of the title canvas on a 256x64-unit texture, like minecraft.png."""
+    out = np.zeros((64 * U, 256 * U, 4), dtype=np.uint8)
+    out[:CANVAS_H] = layer
+    return out
+
+
 def save(array, path, size=None):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     image = Image.fromarray(array, "RGBA")
@@ -463,7 +486,7 @@ def main():
     repo = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
     root = sys.argv[1] if len(sys.argv) > 1 else repo
 
-    title = render_title(np.random.default_rng(20261203))
+    title, letters, card = render_title(np.random.default_rng(20261203))
     logo, strip = split(title)
     title_dir = os.path.join(root, "versions", "26.1", "src", "main", "resources", "assets", "minecraft", "textures",
                              "gui", "title")
@@ -471,6 +494,10 @@ def main():
     save(logo, os.path.join(title_dir, "minceraft.png"))
     save(strip, os.path.join(title_dir, "edition.png"))
     save(title, os.path.join(root, "brand", "logo.png"), (CANVAS_W * 2, CANVAS_H * 2))
+    intro_dir = os.path.join(root, "versions", "26.1", "src", "main", "resources", "assets", "hunterwildcard", "textures",
+                             "gui", "intro")
+    save(padded(letters), os.path.join(intro_dir, "title_letters.png"))
+    save(padded(card), os.path.join(intro_dir, "title_card.png"))
 
     cover = render_cover(np.random.default_rng(20261204))
     save(cover, os.path.join(root, "brand", "cover.png"))

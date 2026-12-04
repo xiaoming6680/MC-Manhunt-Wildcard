@@ -6,6 +6,7 @@ import com.xiaoming.hunterwildcard.client.hud.EffectPanels;
 import com.xiaoming.hunterwildcard.client.hud.GameHud;
 import com.xiaoming.hunterwildcard.client.hud.GameStatusHud;
 import com.xiaoming.hunterwildcard.client.hud.WildcardDrawOverlay;
+import com.xiaoming.hunterwildcard.client.intro.IntroGate;
 import com.xiaoming.hunterwildcard.client.key.HunterWildcardKeyBindings;
 import com.xiaoming.hunterwildcard.client.screen.CompassTargetScreen;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
@@ -130,6 +131,7 @@ public class HunterWildcardClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(HunterWildcardPackets.S2C_BACKROOMS_PHASE, (payload, context) ->
                 context.client().execute(() -> BackroomsClient.onPhase(payload.phase(), payload.holdTicks())));
         HunterWildcardKeyBindings.register();
+        IntroGate.register();
         BackroomsClient.register();
         WorldTiltClient.register();
     }

@@ -22,6 +22,8 @@ Hunters chase, runners run, and every few minutes a wildcard rewrites the rules 
 
 Players without a side spectate. While waiting to respawn you watch a living teammate; press **Z / X** to switch.
 
+The first time you enter a world with the mod, a short opening animation plays, followed by a five-step tutorial you play rather than read: pick a side, catch a runner (or escape a hunter), draw a wildcard, press the three keys, and see how a round starts. **Esc** skips it at any time; **Replay tutorial** on the Display page shows it again.
+
 ## Console
 
 Press **M**. The left navigation switches between five pages and **Tab** moves to the next one; everyone can look, operators can change things.

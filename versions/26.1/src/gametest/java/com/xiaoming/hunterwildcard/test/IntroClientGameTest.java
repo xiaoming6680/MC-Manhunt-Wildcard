@@ -1,0 +1,334 @@
+package com.xiaoming.hunterwildcard.test;
+
+import com.google.gson.JsonObject;
+import com.xiaoming.hunterwildcard.client.console.ConsoleScreen;
+import com.xiaoming.hunterwildcard.client.console.Ui;
+import com.xiaoming.hunterwildcard.client.intro.IntroScreen;
+import com.xiaoming.hunterwildcard.client.ui.DisplayPreferences;
+import java.util.ArrayList;
+import java.util.List;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
+import org.lwjgl.glfw.GLFW;
+
+/**
+ * The new-player tutorial ({@code HW_INTRO_TEST_ONLY=1}). First, no Chinese string wraps with an opening bracket or
+ * quote at the end of a line. Then the tutorial opens by itself the first time a world with the mod is
+ * entered, the cold open is screenshotted at fixed moments, every step is played through with real clicks and key
+ * presses (picking a side, catching the runner, drawing a card, pressing the three keys), leaving marks it as seen,
+ * and the console's Display page opens it again. Then the settled steps in English, at GUI scale 2 and in a small
+ * window, and the reduced-motion end state.
+ */
+public final class IntroClientGameTest implements FabricClientGameTest {
+    @Override
+    public void runTest(ClientGameTestContext c) {
+        for (String only : List.of("HW_SHOP_TEST_ONLY", "HW_WATER_INPUT_TEST_ONLY", "HW_NETWORK_TEST_ONLY", "HW_INVENTORY_TEST_ONLY",
+                "HW_SPECTATE_TEST_ONLY", "HW_UI_TEST_ONLY", "HW_VISUAL_TEST_ONLY", "HW_CONSOLE_TEST_ONLY", "HW_DUEL_TEST_ONLY",
+                "HW_RULES_TEST_ONLY", "HW_CARDS_TEST_ONLY", "HW_DEBUG_TEST_ONLY", "HW_TRACK_TEST_ONLY")) {
+            if ("1".equals(System.getenv(only))) {
+                return;
+            }
+        }
+        c.getInput().resizeWindow(1920, 1080);
+        setLanguage(c, "zh_cn");
+        wrapKeepsOpeningMarks(c);
+        c.runOnClient(client -> DisplayPreferences.get.introSeen = false);
+        try (TestSingleplayerContext world = c.worldBuilder()
+                .adjustSettings(creator -> {
+                    creator.setGameMode(WorldCreationUiState.SelectedGameMode.SURVIVAL);
+                    creator.setAllowCommands(true);
+                })
+                .create()) {
+            world.getServer().runCommand("time set 6000");
+            world.getServer().runCommand("gamerule advance_time false");
+            // The gate waits for the world to be drawn; the tutorial then pauses the world, so the test does not wait
+            // for the chunks itself (they would never finish loading behind the paused screen).
+            c.waitFor(client -> client.screen instanceof IntroScreen, 400);
+            check(c.computeOnClient(client -> client.levelRenderer.hasRenderedAllSections()),
+                    "The tutorial opens once the world has been drawn");
+            coldOpen(c, "");
+            sides(c);
+            chase(c);
+            deck(c);
+            keys(c);
+            start(c);
+            replay(c);
+            settledSteps(c, "en-", () -> setLanguage(c, "en_us"));
+            setLanguage(c, "zh_cn");
+            int scale = c.computeOnClient(client -> client.options.guiScale().get());
+            settledSteps(c, "gui2-", () -> c.runOnClient(client -> client.options.guiScale().set(2)));
+            c.runOnClient(client -> client.options.guiScale().set(scale));
+            c.getInput().resizeWindow(854, 480);
+            c.waitTicks(5);
+            settledSteps(c, "small-", () -> { });
+            c.getInput().resizeWindow(1920, 1080);
+            c.waitTicks(5);
+            reducedMotion(c);
+            setLanguage(c, "en_us");
+        }
+    }
+
+    /**
+     * An opening quote or bracket stays with the text it opens: in the last step, a line ending 单击「 with 开始对局」
+     * on the next read as a stray mark. Every Chinese string, wrapped at a range of widths, has no line but its last
+     * ending on one.
+     */
+    private static void wrapKeepsOpeningMarks(ClientGameTestContext c) {
+        JsonObject zh = CardTextAssertions.load("zh_cn");
+        c.runOnClient(client -> {
+            Font font = client.font;
+            List<String> stray = new ArrayList<>();
+            for (String key : zh.keySet()) {
+                String text = zh.get(key).getAsString();
+                for (int max = 80; max <= 320; max += 10) {
+                    List<String> lines = Ui.wrap(font, text, max, 200);
+                    for (int i = 0; i < lines.size() - 1; i++) {
+                        String line = lines.get(i);
+                        if (!line.isEmpty() && "（「『《〈【“‘(".indexOf(line.charAt(line.length() - 1)) >= 0) {
+                            stray.add(key + " at " + max + ": " + line + " / " + lines.get(i + 1));
+                        }
+                    }
+                }
+            }
+            if (!stray.isEmpty()) {
+                throw new AssertionError(stray.size() + " lines end on an opening mark, e.g. " + stray.subList(0, Math.min(5, stray.size())));
+            }
+        });
+    }
+
+    /** The cold open at fixed moments of its timeline, then settled with its two buttons. */
+    private static void coldOpen(ClientGameTestContext c, String p) {
+        check(c.computeOnClient(client -> ((IntroScreen) client.screen).act() == -1), "Tutorial starts with the cold open");
+        for (int ms : new int[]{300, 640, 1150, 1750, 2340, 2440, 2960, 3400}) {
+            c.runOnClient(client -> ((IntroScreen) client.screen).seekOpening(ms));
+            c.takeScreenshot(p + "intro-open-" + ms);
+        }
+        c.runOnClient(client -> ((IntroScreen) client.screen).seekOpening(6000));
+        c.waitTicks(2);
+        c.takeScreenshot(p + "intro-open-settled");
+    }
+
+    /** Step 1: hovering each half, then picking the hunters with a click. */
+    private static void sides(ClientGameTestContext c) {
+        click(c, "start");
+        c.waitFor(client -> ((IntroScreen) client.screen).act() == 0, 40);
+        c.waitTicks(2);
+        c.takeScreenshot("intro-sides-entering");
+        waitMillis(c, 700);
+        c.takeScreenshot("intro-sides");
+        int[] r = rect(c, "sides");
+        cursor(c, r[0] + (r[2] - r[0]) * 0.2, (r[1] + r[3]) / 2.0);
+        waitMillis(c, 500);
+        c.takeScreenshot("intro-sides-hover-hunter");
+        cursor(c, r[0] + (r[2] - r[0]) * 0.8, (r[1] + r[3]) / 2.0);
+        waitMillis(c, 500);
+        c.takeScreenshot("intro-sides-hover-runner");
+        cursor(c, r[0] + (r[2] - r[0]) * 0.2, (r[1] + r[3]) / 2.0);
+        waitMillis(c, 300);
+        c.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+        c.waitTicks(2);
+        c.takeScreenshot("intro-sides-chosen-flash");
+        waitMillis(c, 600);
+        c.takeScreenshot("intro-sides-chosen");
+        check(c.computeOnClient(client -> "hunter".equals(((IntroScreen) client.screen).side())
+                && ((IntroScreen) client.screen).actDone()), "Clicking the hunter half picks the hunters");
+    }
+
+    /** Step 2 as a hunter: the fog and the compass, then catching the runner by moving the mouse onto it. */
+    private static void chase(ClientGameTestContext c) {
+        c.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
+        c.waitFor(client -> ((IntroScreen) client.screen).act() == 1, 40);
+        int[] r = rect(c, "next");
+        check(r != null, "Next button is drawn");
+        waitMillis(c, 800);
+        c.takeScreenshot("intro-chase-hunter");
+        boolean caught = false;
+        for (int i = 0; i < 600 && !caught; i++) {
+            float[] target = c.computeOnClient(client -> ((IntroScreen) client.screen).chaseTarget());
+            check(target != null, "Chase step reports the runner's position");
+            cursor(c, target[0], target[1]);
+            c.waitTick();
+            caught = c.computeOnClient(client -> ((IntroScreen) client.screen).actDone());
+        }
+        check(caught, "Moving onto the runner catches it");
+        c.takeScreenshot("intro-chase-caught");
+        waitMillis(c, 1200);
+        c.takeScreenshot("intro-chase-points");
+        // The runner's side of the same step: back to step 1, pick the runners, and let the hunter catch the dot.
+        c.getInput().pressKey(GLFW.GLFW_KEY_LEFT);
+        c.waitFor(client -> ((IntroScreen) client.screen).act() == 0, 40);
+        waitMillis(c, 400);
+        int[] s = rect(c, "sides");
+        cursor(c, s[0] + (s[2] - s[0]) * 0.8, (s[1] + s[3]) / 2.0);
+        waitMillis(c, 300);
+        c.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+        c.waitTicks(2);
+        check(c.computeOnClient(client -> "runner".equals(((IntroScreen) client.screen).side())), "Picking the runners");
+        c.getInput().pressKey(GLFW.GLFW_KEY_RIGHT);
+        c.waitFor(client -> ((IntroScreen) client.screen).act() == 1, 40);
+        waitMillis(c, 800);
+        c.takeScreenshot("intro-chase-runner");
+        float[] hunter = c.computeOnClient(client -> ((IntroScreen) client.screen).chaseTarget());
+        cursor(c, hunter[0], hunter[1]);
+        c.waitTicks(3);
+        waitMillis(c, 250);
+        c.takeScreenshot("intro-chase-runner-hit");
+    }
+
+    /** Step 3: a draw with Space (countdown, flight, reveal), a second with a click, and the docked HUD card. */
+    private static void deck(ClientGameTestContext c) {
+        c.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
+        c.waitFor(client -> ((IntroScreen) client.screen).act() == 2, 40);
+        waitMillis(c, 700);
+        c.takeScreenshot("intro-deck");
+        c.getInput().pressKey(GLFW.GLFW_KEY_SPACE);
+        waitMillis(c, 450);
+        c.takeScreenshot("intro-deck-countdown");
+        waitMillis(c, 600);
+        c.takeScreenshot("intro-deck-flip");
+        waitMillis(c, 700);
+        c.takeScreenshot("intro-deck-face");
+        check(c.computeOnClient(client -> ((IntroScreen) client.screen).actDone()), "Drawing a card finishes the step");
+        waitMillis(c, 3000);
+        c.takeScreenshot("intro-deck-docked");
+        click(c, "deck");
+        waitMillis(c, 1900);
+        c.takeScreenshot("intro-deck-second");
+    }
+
+    /** Step 4: the console, shop and status keys pressed with their real bindings (M, B, H by default). */
+    private static void keys(ClientGameTestContext c) {
+        c.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
+        c.waitFor(client -> ((IntroScreen) client.screen).act() == 3, 40);
+        waitMillis(c, 700);
+        c.takeScreenshot("intro-keys");
+        c.getInput().pressKey(GLFW.GLFW_KEY_M);
+        c.waitTicks(2);
+        check(c.computeOnClient(client -> client.screen instanceof IntroScreen), "The console key stays in the tutorial");
+        waitMillis(c, 600);
+        c.takeScreenshot("intro-keys-console");
+        c.getInput().pressKey(GLFW.GLFW_KEY_B);
+        waitMillis(c, 300);
+        c.getInput().pressKey(GLFW.GLFW_KEY_H);
+        waitMillis(c, 900);
+        c.takeScreenshot("intro-keys-all");
+        check(c.computeOnClient(client -> ((IntroScreen) client.screen).actDone()), "Pressing the three keys finishes the step");
+    }
+
+    /** Step 5, then "enter the world": the tutorial closes and counts as seen. */
+    private static void start(ClientGameTestContext c) {
+        c.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
+        c.waitFor(client -> ((IntroScreen) client.screen).act() == 4, 40);
+        waitMillis(c, 900);
+        c.takeScreenshot("intro-start");
+        click(c, "play");
+        c.waitTicks(3);
+        check(c.computeOnClient(client -> client.screen == null && DisplayPreferences.get.introSeen),
+                "Entering the world closes the tutorial and marks it as seen");
+    }
+
+    /** The Display page's replay button opens the tutorial again; Esc leaves it at once. */
+    private static void replay(ClientGameTestContext c) {
+        c.runOnClient(client -> client.setScreen(ConsoleScreen.open()));
+        c.waitTicks(5);
+        int[] r = null;
+        for (int i = 0; i < 6 && r == null; i++) {
+            c.getInput().pressKey(GLFW.GLFW_KEY_TAB);
+            c.waitTicks(20);
+            r = c.computeOnClient(client -> ((ConsoleScreen) client.screen).hitRect("display:replayIntro"));
+        }
+        check(r != null, "Display page has the replay button");
+        c.takeScreenshot("intro-display-replay");
+        cursor(c, (r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0);
+        c.waitTicks(2);
+        c.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+        c.waitTicks(3);
+        check(c.computeOnClient(client -> client.screen instanceof IntroScreen screen && screen.act() == -1),
+                "Replay opens the tutorial at its cold open");
+        c.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+        c.waitTicks(3);
+        check(c.computeOnClient(client -> client.screen == null), "Esc leaves the cold open");
+    }
+
+    /** After {@code setup}: the settled cold open and every step settled, opened again from the replay entry. */
+    private static void settledSteps(ClientGameTestContext c, String p, Runnable setup) {
+        setup.run();
+        c.runOnClient(client -> com.xiaoming.hunterwildcard.client.intro.IntroGate.replay());
+        c.waitTicks(2);
+        c.runOnClient(client -> ((IntroScreen) client.screen).seekOpening(6000));
+        c.waitTicks(2);
+        c.takeScreenshot(p + "intro-open-settled");
+        for (int i = 0; i < 5; i++) {
+            int index = i;
+            c.runOnClient(client -> ((IntroScreen) client.screen).goTo(index));
+            waitMillis(c, 900);
+            c.takeScreenshot(p + "intro-step" + (i + 1));
+        }
+        c.runOnClient(client -> client.setScreen(null));
+        c.waitTicks(3);
+    }
+
+    /** With reduced motion every animation shows its end state: the first frame is already the settled cold open. */
+    private static void reducedMotion(ClientGameTestContext c) {
+        c.runOnClient(client -> {
+            DisplayPreferences.get.reducedMotion = true;
+            com.xiaoming.hunterwildcard.client.intro.IntroGate.replay();
+        });
+        c.waitTicks(1);
+        c.takeScreenshot("reduced-intro-open");
+        c.runOnClient(client -> ((IntroScreen) client.screen).goTo(2));
+        c.waitTicks(1);
+        c.takeScreenshot("reduced-intro-deck");
+        c.runOnClient(client -> {
+            DisplayPreferences.get.reducedMotion = false;
+            client.setScreen(null);
+        });
+        c.waitTicks(3);
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    private static int[] rect(ClientGameTestContext c, String id) {
+        return c.computeOnClient(client -> ((IntroScreen) client.screen).hitRect(id));
+    }
+
+    /** Clicks the middle of the tutorial's click box {@code id}. */
+    private static void click(ClientGameTestContext c, String id) {
+        int[] r = rect(c, id);
+        check(r != null, "Tutorial draws the click box " + id);
+        cursor(c, (r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0);
+        c.waitTicks(2);
+        c.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+        c.waitTicks(2);
+    }
+
+    /** Puts the mouse at GUI coordinates. */
+    private static void cursor(ClientGameTestContext c, double x, double y) {
+        double k = c.computeOnClient(client -> client.getWindow().getGuiScale());
+        c.getInput().setCursorPos(x * k, y * k);
+    }
+
+    private static void setLanguage(ClientGameTestContext c, String code) {
+        c.runOnClient(client -> {
+            client.getLanguageManager().setSelected(code);
+            client.options.languageCode = code;
+            client.reloadResourcePacks();
+        });
+        c.waitFor(client -> client.getOverlay() == null, 1200);
+        c.waitTicks(5);
+    }
+
+    private static void waitMillis(ClientGameTestContext c, long millis) {
+        long until = System.currentTimeMillis() + millis;
+        c.waitFor(client -> System.currentTimeMillis() >= until, 400);
+    }
+
+    private static void check(boolean ok, String message) {
+        if (!ok) {
+            throw new AssertionError(message);
+        }
+    }
+}

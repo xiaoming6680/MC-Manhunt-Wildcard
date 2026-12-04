@@ -44,8 +44,8 @@ import org.lwjgl.glfw.GLFW;
 public final class ConsoleScreen extends Screen {
     public static final int LW = 122;
     /**
-     * The mod's title in the top left corner, drawn by scripts/make_title_assets.py at {@link #LOGO_W} x
-     * {@link #LOGO_H} units, 4 texels each.
+     * The mod's title in the top left corner (the tutorial's frame shows it too), drawn by
+     * scripts/make_title_assets.py at {@link #LOGO_W} x {@link #LOGO_H} units, 4 texels each.
      */
     public static final Identifier LOGO = Identifier.fromNamespaceAndPath(HunterWildcardMod.MOD_ID, "textures/gui/console/logo.png");
     public static final int LOGO_W = 90;
