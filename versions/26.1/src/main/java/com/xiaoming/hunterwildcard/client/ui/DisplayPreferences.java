@@ -26,6 +26,11 @@ public final class DisplayPreferences {
 
     public int version;
     public boolean compact = true, reducedMotion = false, killFlash = true, statusHud = true;
+    /**
+     * Shop hints during a round: the line above the hotbar naming an offer that helps right now, bought by holding the
+     * shop key. Files saved before it existed lack the field and keep this default.
+     */
+    public boolean shopHints = true;
     /** The mod's own music in the menus, the lobby and the round result (only builds that carry the music have it). */
     public boolean modMusic = true;
     /** The mod's look for the title screen; off shows the game's own title screen. */

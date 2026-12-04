@@ -66,7 +66,7 @@ The Display page only affects your own client: HUD scale, background opacity, sc
 | | |
 | --- | --- |
 | ![Wildcard reveal](screenshot/2.0/en/reveal.webp) | **Wildcard reveal**: the card drops in and flips over to show its name, lean and effect, then shrinks to the top left with the time left. |
-| ![Rail and chips](screenshot/2.0/en/rail.webp) | **Compass rail**: marks supply drops, airdrop landing spots and the reach-location goal. Hunters also see the tracked runner's direction on it, marked by the runner's face; like the compass itself, it shows no name or distance. The tracking compass may be anywhere in the inventory; it need not be held or kept in the hotbar. While the compass is jammed, the runner is in another dimension or no runner can be tracked, the hint chip says so. During Deadline the hint chip shows the task; in the last 10 seconds before a wildcard, or while hunters are held during preparation, the hint chip turns into an alert. |
+| ![Rail and chips](screenshot/2.0/en/rail.webp) | **Compass rail**: marks supply drops, airdrop landing spots and the reach-location goal. Hunters also see the tracked runner's direction on it, marked by the runner's face; like the compass itself, it shows no name or distance. The tracking compass may be anywhere in the inventory; it need not be held or kept in the hotbar. While the runner is in another dimension or no runner can be tracked, the hint chip says so. During Deadline the hint chip shows the task; in the last 10 seconds before a wildcard, or while hunters are held during preparation, the hint chip turns into an alert. |
 | ![Space Shift](screenshot/2.0/en/swap.webp) | **Swap**: the moment Space Shift swaps everyone, a lightning-like white flash hides the cut; the new spot then shows through, pulled toward the centre with streaks and colour fringes, while two rings sweep out to the corners and the view shakes. It is over in about half a second, and the HUD stays sharp throughout. |
 | ![Spectating a teammate](screenshot/2.0/spectate.webp) | **Waiting to respawn**: the band opens from a magenta line, shows the countdown and lives left, and a fuse along its bottom burns in from both ends; the camera follows a living teammate, or flies free when nobody is left. |
 | ![Respawn](screenshot/2.0/en/revive.webp) | **Respawn**: a lime slab opens from the middle with "Respawned", chevrons rise at both sides, then the band folds away. When the last life is gone, "ELIMINATED" is stamped in. |
@@ -75,57 +75,51 @@ The kill feed and point tickets appear at the top right (the attacker's name on 
 
 ## Points shop
 
-Press **B**. Points are earned during a round and reset with it; click an item, then click it again within 3 seconds to buy. Each item has a per-round limit. The shop adds choices, not shortcuts: weapons and armor stop at iron, so diamonds still have to be found; runner items help them get away, hunter items help them catch up.
+Press **B**. Points are earned during a round and reset with it; click an item, then click it again within 3 seconds to buy. Each item has a per-round limit, and the two items that help the whole side are sold once per side. Runners' items help them get away or stay in the round, hunters' items help them find and reach the runners. The shop sells no weapons or armor, and bought ender pearls make no Eye of Ender, so the way to the End still has to be found.
 
 ![Points shop](screenshot/2.0/en/shop.webp)
+
+Every item says when it helps. The items that fit the player's situation right now (being hit, glowing, on the last life, a teammate out or waiting to respawn, the compass finding no one or pointing into another dimension) come first in the shop, marked "Fits". When one of them is affordable and no channel is running, a hint with its name, price and when it helps shows above the hotbar for 8 seconds: hold **B** to buy it on the spot, or tap **B** to open the shop with it selected. While a hunter waits to respawn, Instant Respawn is offered the same way under the respawn band. "Shop hints" on the Display page turns the hints off.
 
 | Earn points | Points |
 | --- | --- |
 | Kill a runner / Kill a hunter | 5 / 3 |
+| A runner dies (every other hunter) | 2 |
 | Complete an advancement | 1 |
 | Open a supply drop | 5 |
 | Win a duel / Lose a duel | 5 / 2 |
-| Runners, every 5 minutes alive | 2 |
+| Runners, every 5 minutes alive / Hunters, every 5 minutes in the field | 2 / 2 |
 
 A hunter's runner kills in one round pay 5, 4, then 3 points for every further kill. The side with fewer players earns 1.5 times the points (rounded half up).
 
 <details>
 <summary>Items</summary>
 
-| Item | Price | Per round |
-| --- | --- | --- |
-| Bread ×16 / Cooked beef ×16 | 2 / 4 | 4 each |
-| Golden apple | 8 | 3 |
-| Ender pearls ×2 | 6 | 3 |
-| Arrows ×16 / Bow | 4 / 10 | 3 / 1 |
-| Iron sword | 6 | 1 |
-| Iron helmet / chestplate / leggings / boots | 6 / 10 / 9 / 7 | 1 each |
-| Escape Swiftness Potion (runners only, Speed I, 3 min) | 8 | 2 |
-| Escape Invisibility Potion (runners only, 1 min) | 12 | 1 |
-| Chase Swiftness Potion (hunters only, Speed II, 90 s) | 10 | 2 |
-| Chase Fire Resistance Potion (hunters only, 3 min) | 8 | 2 |
-| Supply Flare | 20 | 1 |
-| Signal Jammer (runners only) | 15 | 2 |
-| Rift Tracker (hunters only) | 15 | 1 |
-| Wildcard Foresight (runners only) | 10 | 2 |
-| Wildcard Reroll | 30 | 1 |
-| Wildcard Hasten | 20 | 1 |
-| Totem of Undying (runners only) | 40 | 1 |
+| Item | Side | Price | Per round | Effect |
+| --- | --- | --- | --- | --- |
+| Decoy Signal | Runners | 10 | 3 | For 3 minutes every hunter's compass and compass rail place the user where it was put down; it ends once a hunter comes within 10 blocks of it. |
+| Flashbang | Runners | 8 | 3 | Thrown; hunters within 8 blocks of where it lands are blinded for 8 seconds. |
+| Cloak | Runners | 15 | 2 | Invisible for 3 minutes, armor and held items included; no compass or Locator Pulse finds the user. Attacking anyone ends it. |
+| Emergency Evac | Runners | 25 | 1 | After 2 seconds of channelling, lands the user on safe ground 300 to 500 blocks away in the same dimension, away from the hunters. |
+| Extra Life | Runners | 15 | 1 | With limited lives, the user's lives go up by 1 at once. |
+| Team Life | Runners | 28 | 1 per side | With limited lives, every runner still in the field gains 1 life. |
+| Recall | Runners | 25 | 2 | After 3 seconds of channelling, a teammate who is out comes back next to the user with 1 life; each runner can be recalled once per round. |
+| Locator Pulse | Hunters | 10 | 3 | Every runner who is not cloaked glows for 30 seconds and every hunter gets their coordinates; the hunters' next Pulse is ready 3 minutes later. |
+| Slowing Splash ×2 | Hunters | 6 | 3 | Thrown; runners within 4 blocks of where it lands get Slowness II for 6 seconds. |
+| Chase Swiftness Potion | Hunters | 8 | 2 | Speed III and Jump Boost II for 2 minutes. |
+| Raid | Hunters | 25 | 1 | Pick a runner in the user's dimension; they are warned 5 seconds ahead, then the user lands about 60 blocks from them. |
+| Instant Respawn | Hunters | 4 | 5 | The user, or the teammate who has waited longest, respawns at once with Speed II and Strength for 20 seconds. |
+| Rift Tracker | Hunters | 15 | 1 per side | For every hunter, for the rest of the round: while the tracked runner is in another dimension, the compass points to where they left (usually the portal they took). |
+| Wildcard Pick | Both | 20 | 1 | While no wildcard is in play, pick one of the round's drawable wildcards from a list; it starts at once. |
+| Ender pearls ×4 | Both | 6 | 2 | Bought pearls make no Eye of Ender. |
+| Golden apples ×2 | Both | 8 | 3 | |
+| Supply Flare | Both | 15 | 1 | Calls one supply drop near the user; every player learns where it lands 20 seconds ahead. The chest holds no blaze rods, ender pearls or obsidian. |
 
 </details>
 
-The shop's own items are used with right-click. They only work in the round they were bought in and are removed when the next round starts:
+The shop's own items are used with right-click; the Flashbang and the Slowing Splash are thrown. They only work in the round they were bought in, and everything bought in a round, pearls and apples included, is removed when the next round starts. Damage breaks a channel (Emergency Evac, Recall), and the item is kept. Running effects show as bars on the left of the HUD (Cloak, Decoy Signal, the Pulse's glow and cooldown, Chase Swiftness, being slowed); a channel or the Raid's countdown shows as a bar in the middle; a runner targeted by a Raid sees a warning across the screen; a Flashbang whites out the screen of every hunter it hits (grey with "Flash effects" off).
 
-| Item | Effect |
-| --- | --- |
-| Supply Flare | Calls one supply drop near the user; every player learns where it lands 20 seconds ahead. |
-| Signal Jammer | Every hunter's tracking compass loses its target and spins for 30 seconds; another jammer adds 30 seconds. The hunters' compass rail shows the time left. |
-| Rift Tracker | For the rest of the round, while the tracked runner is in another dimension, the compass points to where they left the hunter's dimension (usually the portal they took). |
-| Wildcard Foresight | Tells the user which wildcard comes next; that card is then the next one drawn. |
-| Wildcard Reroll | Used within 5 seconds of a reveal, replaces the card with another; each card can be rerolled at most once per round on the whole server. |
-| Wildcard Hasten | Used while no wildcard is in play, the next card starts at once. |
-
-Prices and categories can be changed in `config/hunterwildcard.json`: `shopPrices` lists the price of every item (delete an entry to restore its default price), and `shopCategories` switches whole categories off (food, weapon, armor, consumable, potion, gadget, wildcard, rare). Run `/hw config reload` before a round starts to apply them. The "Purchases" column of the result page lists what each player bought in the round.
+Prices and categories can be changed in `config/hunterwildcard.json`: `shopPrices` lists the price of every item (delete an entry to restore its default price), and `shopCategories` switches whole categories off (gadget, life, potion, supply, wildcard). Run `/hw config reload` before a round starts to apply them. The "Purchases" column of the result page lists what each player bought in the round.
 
 ## Duel
 

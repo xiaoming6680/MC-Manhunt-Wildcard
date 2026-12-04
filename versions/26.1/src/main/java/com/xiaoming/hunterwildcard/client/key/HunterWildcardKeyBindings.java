@@ -47,12 +47,8 @@ public class HunterWildcardKeyBindings {
                     net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(new com.xiaoming.hunterwildcard.network.HunterWildcardPackets.DuelWatchPayload());
                 }
             }
-            while (openShopKey.consumeClick()) {
-                if (client.player != null && client.level != null && client.screen == null) {
-                    client.setScreen(new com.xiaoming.hunterwildcard.client.console.ShopScreen());
-                    com.xiaoming.hunterwildcard.client.console.Sfx.open();
-                }
-            }
+            // A press opens the shop; with a quick offer on screen, holding the key buys it instead.
+            com.xiaoming.hunterwildcard.client.shop.ClientShop.tickKey(client, openShopKey);
             while (openPanelKey.consumeClick()) {
                 if (client.player == null || client.level == null || client.screen != null) {
                     continue;

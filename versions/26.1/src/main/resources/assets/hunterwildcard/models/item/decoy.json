@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "hunterwildcard:item/signal_jammer"
+    "layer0": "hunterwildcard:item/decoy"
   }
 }

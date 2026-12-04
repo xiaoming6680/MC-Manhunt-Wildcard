@@ -34,14 +34,13 @@ Wildcards come in four categories, and each one leans towards the hunters, the r
 
 ### Points shop
 
-Press **B**. Points come from kills, advancements, supply drops and duels, and runners also earn them by staying alive; they reset every round. Weapons and armor stop at iron, so diamonds still have to be found. Side-specific potions and gadgets add choices rather than shortcuts:
+Press **B**. Points come from kills, a runner's death for the other hunters, advancements, supply drops, duels and time in the field; they reset every round. The shop sells no weapons or armor, and bought ender pearls make no Eye of Ender, so the way to the End still has to be found. Every item says when it helps, the items that fit the situation come first, and when one is affordable a hint shows above the hotbar: hold **B** to buy it on the spot.
 
-- **Supply Flare:** calls a supply drop near the user.
-- **Signal Jammer** (runners): every hunter's compass loses its target and spins for 30 seconds.
-- **Rift Tracker** (hunters): while the tracked runner is in another dimension, the compass points to where they left.
-- **Wildcard Foresight** (runners), **Reroll** and **Hasten:** see the next card, replace a card just revealed, or start the next card at once.
+- **Runners:** Decoy Signal (the hunters' compasses point at a spot left behind), Flashbang, Cloak (invisible and off every compass), Emergency Evac (300 to 500 blocks away), Extra Life, Team Life and Recall (brings back a teammate who is out).
+- **Hunters:** Locator Pulse (every runner glows and is located), Slowing Splash, Chase Swiftness Potion, Raid (lands about 60 blocks from a chosen runner, who is warned), Instant Respawn and Rift Tracker.
+- **Both sides:** Wildcard Pick (choose the next wildcard), ender pearls, golden apples and the Supply Flare.
 
-Prices and categories can be changed in the configuration.
+Each item has its own effects and HUD: running times, channel bars that damage breaks, a Raid warning, and a white-out for a Flashbang's victims. Prices and categories can be changed in the configuration.
 
 ![Points shop](https://raw.githubusercontent.com/xiaoming6680/MC-Manhunt-Wildcard/main/screenshot/2.0/en/shop.webp)
 
@@ -119,14 +118,13 @@ Manhunt Wildcard 将 Minecraft 猎人追逃变为可配置的多人游戏。猎�
 
 ### 积分商城
 
-按 **B** 打开。击杀、完成进度、开启补给空投与决斗均可获得积分，逃亡者存活也会持续获得积分；积分随对局清零。武器与护甲最高为铁制，钻石须自行获取。双方各有专属药水与道具，商城只增加选择，不提供捷径：
+按 **B** 打开。击杀、逃亡者死亡时其余猎人、完成进度、开启补给空投、决斗与在场时长均可获得积分；积分随对局清零。商城不出售武器与护甲，购买的末影珍珠不能合成末影之眼，通往末地的材料仍须自行获取。每件商品均写明适用时机，当前适用的商品排在最前；积分足以购买时，快捷栏上方显示提示，长按 **B** 即可直接购买。
 
-- **空投信号弹**：在使用者附近呼叫一只补给空投。
-- **信号干扰器**（逃亡者）：所有猎人的指南针失去目标并旋转 30 秒。
-- **跨维度追踪器**（猎人）：目标逃亡者位于其他维度时，指南针指向其离开的位置。
-- **预知外卡**（逃亡者）、**重抽外卡**与**提前触发外卡**：得知下一张外卡、更换刚揭晓的外卡，或令下一张外卡立即开始。
+- **逃亡者**：假信号（猎人的指南针指向留下的位置）、闪光弹、隐匿（隐身且不被指南针找到）、紧急撤离（传送至 300 至 500 格外）、个人续命、全队续命、召回队友（使已出局的队友回到身边）。
+- **猎人**：定位脉冲（全体逃亡者发光并公开坐标）、减速药水、追击迅捷药水、突袭（传送至所选逃亡者约 60 格外，对方提前收到预警）、立即复活、跨维度追踪器。
+- **双方**：指定外卡（任选下一张外卡）、末影珍珠、金苹果、空投信号弹。
 
-价格与分类可在配置文件中调整。
+每件道具均有对应的效果与 HUD：持续时间、受到伤害即中断的引导进度条、突袭预警，以及被闪光弹击中时的闪白。价格与分类可在配置文件中调整。
 
 ![积分商城](https://raw.githubusercontent.com/xiaoming6680/MC-Manhunt-Wildcard/main/screenshot/2.0/zh/shop.webp)
 

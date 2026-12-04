@@ -29,7 +29,7 @@ public class ModConfig {
      * Bumped whenever a default changes in a way saved files should follow; see {@link #followNewDefaults}. Files
      * written before this field existed count as revision 1.
      */
-    public static final int CONFIG_REVISION = 2;
+    public static final int CONFIG_REVISION = 3;
 
     public int preparingSeconds = 60;
     public int endingSeconds = 10;
@@ -191,7 +191,7 @@ public class ModConfig {
      * the config file only: the console does not edit or send it.
      */
     public Map<String, Integer> shopPrices = new LinkedHashMap<>();
-    /** Shop category -> on sale (food, weapon, armor, consumable, potion, gadget, wildcard, rare); missing ones are on. */
+    /** Shop category -> on sale (gadget, life, potion, supply, wildcard); missing ones are on. */
     public Map<String, Boolean> shopCategories = new LinkedHashMap<>();
 
     /** Wildcard id (snake_case) -> enabled. Missing ids count as enabled. */
@@ -242,9 +242,8 @@ public class ModConfig {
                 migrateLegacyWildcardToggles(json, config);
                 followNewDefaults(json, config);
             }
-            if (json == null || !json.has("shopPrices") || !json.has("shopCategories")) {
-                config.fillShopDefaults();
-            }
+            // Lists every price and category of the current shop, keeping the values the file already has.
+            config.fillShopDefaults();
             config.configRevision = CONFIG_REVISION;
             config.validate();
             config.save();
@@ -285,7 +284,22 @@ public class ModConfig {
                 config.pearlFrenzyIntervalSeconds = 20;
             }
         }
+        if (revision < 3) {
+            // Revision 3: the shop was rebuilt. Offers and categories that are gone leave the file, and a price still
+            // at its old default follows the new one (fillShopDefaults puts it back).
+            if (config.shopPrices != null) {
+                config.shopPrices.keySet().removeIf(id -> com.xiaoming.hunterwildcard.shop.ShopCatalog.get(id) == null);
+                OLD_SHOP_PRICES.forEach((id, old) -> config.shopPrices.remove(id, old));
+            }
+            if (config.shopCategories != null) {
+                config.shopCategories.keySet().retainAll(com.xiaoming.hunterwildcard.shop.ShopCatalog.CATEGORIES);
+            }
+        }
     }
+
+    /** Default prices before revision 3 of the offers the rebuilt shop kept. */
+    private static final Map<String, Integer> OLD_SHOP_PRICES = Map.of("golden_apple", 8, "ender_pearl", 6, "chase_swiftness", 10,
+            "supply_flare", 20, "rift_tracker", 15);
 
     /** Older files stored one {@code enableXxx} boolean per wildcard; carry those over for the wildcards that still exist. */
     private static void migrateLegacyWildcardToggles(JsonObject json, ModConfig config) {

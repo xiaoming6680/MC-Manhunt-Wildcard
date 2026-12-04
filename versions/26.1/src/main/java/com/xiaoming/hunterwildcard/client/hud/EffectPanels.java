@@ -7,7 +7,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  * Weapon heat (while the weapon-overheat card runs), drawn as a channel bar: a plate with the level above one segment
  * per heat level, lime while filling and magenta when full; the segment just filled is paper for one frame, the next
  * one to fill is framed in lime, and reaching full turns every segment paper for two frames. The other wildcards'
- * meters ({@link CardMeters}) stack below it.
+ * meters ({@link CardMeters}) stack below it, and the rows of the shop's effects ({@link ShopHud}) below those.
  *
  * <p>The stack hangs under the current wildcard card on the left, as wide as the card and following its slide, so the
  * state of a card sits with the card and the middle of the screen stays clear. Without a card it takes the card's
@@ -51,6 +51,7 @@ public final class EffectPanels {
             top += CardMeters.HEIGHT + CardMeters.GAP;
         }
         top = CardMeters.render(f, x, top, w);
+        top = ShopHud.renderBars(f, x, top, w);
         if (top > start) {
             f.box("meters", x, start, w, top - CardMeters.GAP - start);
             f.leftBottom = top - CardMeters.GAP;

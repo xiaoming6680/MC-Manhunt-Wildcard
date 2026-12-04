@@ -33,6 +33,7 @@ public class HunterWildcardClient implements ClientModInitializer {
         com.xiaoming.hunterwildcard.client.render.BoundaryFenceClient.register();
         com.xiaoming.hunterwildcard.client.hud.CardHints.register();
         com.xiaoming.hunterwildcard.client.console.ShopScreen.register();
+        com.xiaoming.hunterwildcard.client.shop.ClientShop.register();
         com.xiaoming.hunterwildcard.client.lobby.LobbyClient.register();
         com.xiaoming.hunterwildcard.client.title.TitleSkin.register();
         com.xiaoming.hunterwildcard.client.console.DebugPreviews.register();
@@ -60,6 +61,7 @@ public class HunterWildcardClient implements ClientModInitializer {
                     if (payload.requestId() == 0) {
                         com.xiaoming.hunterwildcard.client.console.ConsoleScreen.receiveOperationResult(payload);
                         com.xiaoming.hunterwildcard.client.console.ShopScreen.receiveOperationResult(payload);
+                        com.xiaoming.hunterwildcard.client.shop.ClientShop.receiveOperationResult(payload);
                         com.xiaoming.hunterwildcard.client.lobby.LobbyScreen.receiveOperationResult(payload);
                     }
                 }));

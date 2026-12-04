@@ -32,6 +32,8 @@
     "CardItemBundleMixin",
     "CardItemMenuMixin",
     "CardItemAdvancementMixin",
+    "ShopThrowMixin",
+    "ShopCraftMixin",
     "StayAwaySwordDragonMixin",
     "DisplayInvoker",
     "BlockDisplayInvoker"
@@ -49,7 +51,8 @@
     "client.MusicEngineMixin",
     "client.MusicManagerMixin",
     "client.SoundManagerAccessor",
-    "client.TitleScreenMixin"
+    "client.TitleScreenMixin",
+    "client.ShopCloakRenderMixin"
   ],
   "injectors": {
     "defaultRequire": 1
