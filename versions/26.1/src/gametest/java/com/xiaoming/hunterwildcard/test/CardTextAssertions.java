@@ -3,6 +3,7 @@ package com.xiaoming.hunterwildcard.test;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.xiaoming.hunterwildcard.client.hud.WildcardDrawOverlay;
 import com.xiaoming.hunterwildcard.wildcard.WildcardCatalog;
 import java.io.IOException;
 import java.io.InputStream;
@@ -11,19 +12,31 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.client.gui.Font;
 
 /**
  * Every card of the catalogue has its text in both languages: the name and the short description of the HUD and the
  * draw overlay, and the console's full description in the enlarged card. A missing key shows as the raw key in game,
  * and the game's English fallback would hide a key missing only in Chinese, so the files are read directly.
+ *
+ * <p>The short description also has to show whole, in the reveal and on the current card, at their narrowest: the
+ * smallest GUI width the game picks by itself and the narrowest card. A cut one ends in an ellipsis.</p>
  */
 final class CardTextAssertions {
     private static final List<String> LANGUAGES = List.of("zh_cn", "en_us");
+    /** The game keeps the scaled GUI at least this wide when it picks the scale itself. */
+    private static final int MIN_GUI_WIDTH = 320;
 
     private CardTextAssertions() {
     }
 
-    static void run() {
+    static void run(ClientGameTestContext c) {
+        keys();
+        c.runOnClient(client -> whole(client.font));
+    }
+
+    private static void keys() {
         List<String> missing = new ArrayList<>();
         for (String language : LANGUAGES) {
             JsonObject strings = load(language);
@@ -41,6 +54,30 @@ final class CardTextAssertions {
         if (!missing.isEmpty()) {
             throw new AssertionError("Card text missing (" + missing.size() + "): " + String.join(", ", missing));
         }
+    }
+
+    private static void whole(Font font) {
+        List<String> cut = new ArrayList<>();
+        for (String language : LANGUAGES) {
+            JsonObject strings = load(language);
+            for (WildcardCatalog.Card card : WildcardCatalog.CARDS) {
+                String text = strings.get("hunterwildcard.wildcard." + card.id() + ".description").getAsString();
+                if (!shown(text, WildcardDrawOverlay.revealLines(font, MIN_GUI_WIDTH, text))) {
+                    cut.add(language + " reveal " + card.id());
+                }
+                if (!shown(text, WildcardDrawOverlay.cardLines(font, WildcardDrawOverlay.MIN_CARD_WIDTH, text))) {
+                    cut.add(language + " card " + card.id());
+                }
+            }
+        }
+        if (!cut.isEmpty()) {
+            throw new AssertionError("Card description cut (" + cut.size() + "): " + String.join(", ", cut));
+        }
+    }
+
+    /** True when the lines hold the whole text; wrapping only drops the spaces it breaks at. */
+    private static boolean shown(String text, List<String> lines) {
+        return String.join("", lines).replace(" ", "").equals(text.replace(" ", ""));
     }
 
     private static JsonObject load(String language) {

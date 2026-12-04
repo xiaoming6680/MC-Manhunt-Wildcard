@@ -22,11 +22,11 @@ import net.minecraft.client.resources.language.I18n;
  * stays behind it in magenta. A tick plays per digit, a different one on the last.</li>
  * <li>Reveal (centre slot, on the draw packet): the card drops in fast-then-slow with one lime band frame and a
  * four-frame magenta outline, flips in one-frame width steps from its striped back ("?") to the lime face (name,
- * lean, big-event mark) and shows the description below. The face holds until the server activates the card (the
- * intro packet), at least 1.75 s, then the card collapses upward in four one-frame steps.</li>
+ * lean, big-event mark) and shows the whole description below. The face holds until the server activates the card
+ * (the intro packet), at least 1.75 s, then the card collapses upward in four one-frame steps.</li>
  * <li>Current card (top left, from the intro packet until the card ends), the reveal's face docked as a card: a lime
  * head with the card's pixel icon, its name and the time left (the head turns magenta with one paper frame for the
- * last ten seconds), and under it a dark body with up to three description lines, the lean ribbon down the right edge
+ * last ten seconds), and under it a dark body with the whole description, the lean ribbon down the right edge
  * and a fuse of the time left along the bottom. The head slides in from the left fast-then-slow as the reveal leaves,
  * paper for its first frame, and the body unrolls under it in three one-frame steps; at the end the body rolls up
  * and the head leaves to the left in steps. It sits left of the rail and chips when there is room, otherwise below
@@ -44,6 +44,11 @@ public final class WildcardDrawOverlay {
     private static final int HEAD_H = 14;
     /** Narrowest the current card gets: it sits beside the rail only with at least this much room. */
     public static final int MIN_CARD_WIDTH = 108;
+    /**
+     * A description runs to as many lines as it needs: cut at two lines in the reveal and three on the card, the
+     * longer ones lost their ending. Past this many lines it is cut after all; none is (CardTextAssertions).
+     */
+    private static final int MAX_LINES = 12;
 
     private static String revealId = "";
     private static long revealAt = -100_000L;
@@ -169,7 +174,7 @@ public final class WildcardDrawOverlay {
         int inset = HudLayout.inset();
         int cw = cardWidth(f);
         int y = cardTop(f);
-        List<String> lines = Ui.wrap(font, HudLayout.spec(introDescription), cw - 14, 3);
+        List<String> lines = cardLines(font, cw, HudLayout.spec(introDescription));
         int bodyH = 4 + lines.size() * 10 + 7;
         int h = HEAD_H + bodyH;
         int x = inset - Math.round((cw + 10) * (1 - Ui.remain(dt, 0.7)));
@@ -383,9 +388,19 @@ public final class WildcardDrawOverlay {
         Ui.big(g, font, name, Math.round(cw / 2.0F - font.width(name)), 17, 2, Ui.INK, false);
     }
 
-    /** The description under the reveal, at most two lines. */
+    /** The whole description under the reveal. */
     private static List<String> descriptionLines(HudFrame f, String text) {
-        return Ui.wrap(f.font, text, Math.min(f.gw - 40, 220), 2);
+        return revealLines(f.font, f.gw, text);
+    }
+
+    /** The reveal's description lines at a GUI width of {@code gw}. */
+    public static List<String> revealLines(Font font, int gw, String text) {
+        return Ui.wrap(font, text, Math.min(gw - 40, 240), MAX_LINES);
+    }
+
+    /** The current card's description lines on a card {@code cw} wide. */
+    public static List<String> cardLines(Font font, int cw, String text) {
+        return Ui.wrap(font, text, cw - 14, MAX_LINES);
     }
 
     /** Width of the description's plate (0 without a description). */

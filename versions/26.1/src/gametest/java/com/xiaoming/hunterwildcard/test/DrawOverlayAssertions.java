@@ -38,19 +38,24 @@ final class DrawOverlayAssertions {
     /**
      * Window sizes and GUI scales from wide to portrait: the rail and chips, the wildcard card, the status card and the
      * kill feed never overlap. The chips are far wider than the rail, which the side panels used to ignore. The card
-     * has a count meter under it. Needs the lobby with a team member, so the status card is shown; leaves the window
-     * at 1920x1080.
+     * is the one with the longest description, which it shows whole, with a count meter under it.
+     * Needs the lobby with a team member, so the status card is shown; leaves the window at 1920x1080.
      */
     static void layoutSweep(ClientGameTestContext context) {
         int[][] sizes = {{1920, 1080, 3}, {1920, 1080, 4}, {1280, 1024, 3}, {1024, 768, 2}, {1920, 820, 3},
                 {854, 480, 2}, {800, 600, 3}, {900, 1000, 3}};
+        String longest = context.computeOnClient(client -> com.xiaoming.hunterwildcard.wildcard.WildcardCatalog.CARDS.stream()
+                .map(com.xiaoming.hunterwildcard.wildcard.WildcardCatalog.Card::id)
+                .max(java.util.Comparator.comparingInt(id -> client.font.width(
+                        net.minecraft.client.resources.language.I18n.get("hunterwildcard.wildcard." + id + ".description"))))
+                .orElseThrow());
         for (int[] size : sizes) {
             context.getInput().resizeWindow(size[0], size[1]);
             context.runOnClient(client -> {
                 client.options.guiScale().set(size[2]);
                 client.setScreen(null);
                 CombatFeed.clear();
-                WildcardDrawOverlay.setIntro(true, "world_tilt", "hunterwildcard.wildcard.world_tilt.description");
+                WildcardDrawOverlay.setIntro(true, longest, "hunterwildcard.wildcard." + longest + ".description");
                 GameStatusHud.setObjective(true, "Survive for 04:35", "runner", "Hunter kills: 4 / 10");
                 CombatFeed.kill("HunterLongName123", "RunnerLongName456", 4, 10, false);
                 CombatFeed.notice("Respawn", "Runner returned to the chase", "3 lives remaining", "respawn");
