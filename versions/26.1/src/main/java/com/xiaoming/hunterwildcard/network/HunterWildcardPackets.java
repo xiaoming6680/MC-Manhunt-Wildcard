@@ -1814,10 +1814,11 @@ public class HunterWildcardPackets {
         }
     }
 
-    /** One runner in the hunter's compass menu. distance is -1 when in another dimension. */
     /**
-     * A runner in the compass menu. {@code dx}/{@code dz} are the block offsets from the hunter (0 in another
-     * dimension) so the radar can place the runner; {@code dimension} is the runner's dimension id.
+     * A runner in the compass menu. The menu shows directions only, like the compass: {@code distance} is the runner's
+     * rank by distance among the runners in the hunter's dimension (1 = nearest; -1 in another dimension), and
+     * {@code dx}/{@code dz} are a direction scaled to a fixed length (0 in another dimension); {@code dimension} is the
+     * runner's dimension id.
      */
     public record CompassTargetEntry(UUID playerId, String nameSpec, int distance, boolean sameDimension, boolean selected,
                                      int dx, int dz, String dimension) {

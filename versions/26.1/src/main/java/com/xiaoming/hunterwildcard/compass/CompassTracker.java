@@ -30,7 +30,6 @@ import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.component.LodestoneTracker;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.Vec3;
 
 /**
  * The hunters' tracking compass. Each hunter either follows the nearest runner (default) or a runner
@@ -48,6 +47,8 @@ public class CompassTracker {
 
     /** How far a compass given back on the ground may be from its hunter before a new one replaces it. */
     private static final double DROPPED_NEAR_SQR = 16.0 * 16.0;
+    /** Length the menu's direction offsets are scaled to; it carries no distance. */
+    private static final double DIRECTION_SCALE = 100.0;
 
     /** How often the compasses refresh while the hunter radar card runs. */
     public static final int RADAR_UPDATE_TICKS = 20;
@@ -241,14 +242,26 @@ public class CompassTracker {
             return;
         }
         UUID selected = selectedTargets.get(hunter.getUUID());
+        List<ServerPlayer> runners = trackableRunners(context);
+        // Like the compass itself, the menu gives directions only: runners in the hunter's dimension are ranked by
+        // distance (1 = nearest, for the "nearest" lock) and their offset is cut to a unit direction.
+        List<ServerPlayer> sameDimension = new ArrayList<>();
+        for (ServerPlayer runner : runners) {
+            if (runner.level() == hunter.level()) {
+                sameDimension.add(runner);
+            }
+        }
+        sameDimension.sort(java.util.Comparator.comparingDouble(hunter::distanceToSqr));
         List<CompassTargetEntry> entries = new ArrayList<>();
-        for (ServerPlayer runner : trackableRunners(context)) {
-            boolean sameDimension = runner.level() == hunter.level();
-            int distance = sameDimension ? PlayerUtil.roundDistance(Math.sqrt(hunter.distanceToSqr(runner))) : -1;
-            int dx = sameDimension ? (int) Math.round(runner.getX() - hunter.getX()) : 0;
-            int dz = sameDimension ? (int) Math.round(runner.getZ() - hunter.getZ()) : 0;
-            entries.add(new CompassTargetEntry(runner.getUUID(), PlayerUtil.displayNameSpec(runner), distance, sameDimension,
-                    runner.getUUID().equals(selected), dx, dz, runner.level().dimension().identifier().toString()));
+        for (ServerPlayer runner : runners) {
+            int rank = sameDimension.indexOf(runner) + 1;
+            boolean here = rank > 0;
+            double dx = runner.getX() - hunter.getX();
+            double dz = runner.getZ() - hunter.getZ();
+            double length = Math.max(1.0E-6, Math.hypot(dx, dz));
+            entries.add(new CompassTargetEntry(runner.getUUID(), PlayerUtil.displayNameSpec(runner), here ? rank : -1, here,
+                    runner.getUUID().equals(selected), here ? (int) Math.round(dx / length * DIRECTION_SCALE) : 0,
+                    here ? (int) Math.round(dz / length * DIRECTION_SCALE) : 0, runner.level().dimension().identifier().toString()));
         }
         HunterWildcardPackets.sendCompassMenu(hunter, entries, selected == null);
     }
@@ -329,12 +342,11 @@ public class CompassTracker {
             Component name;
             if (sameDimension) {
                 globalPos = GlobalPos.of(runner.level().dimension(), runner.blockPosition());
-                name = HunterWildcardText.translatable("item.tracking_compass.targeting", PlayerUtil.displayNameText(runner),
-                        PlayerUtil.roundDistance(Math.sqrt(hunter.distanceToSqr(runner))));
+                name = HunterWildcardText.translatable("item.tracking_compass.targeting", PlayerUtil.displayNameText(runner));
             } else if (exit != null) {
                 globalPos = GlobalPos.of(hunter.level().dimension(), exit);
                 name = HunterWildcardText.translatable(riftTracker ? "item.tracking_compass.targeting_portal" : "item.tracking_compass.targeting_exit",
-                        PlayerUtil.displayNameText(runner), PlayerUtil.roundDistance(Math.sqrt(hunter.distanceToSqr(Vec3.atCenterOf(exit)))));
+                        PlayerUtil.displayNameText(runner));
             } else {
                 globalPos = GlobalPos.of(runner.level().dimension(), runner.blockPosition());
                 name = HunterWildcardText.translatable("item.tracking_compass.targeting_other_dimension", PlayerUtil.displayNameText(runner));

@@ -152,9 +152,10 @@ public final class ConsoleClientGameTest implements FabricClientGameTest {
         c.waitTicks(40);
         c.takeScreenshot(p + "shop");
         c.runOnClient(client -> {
+            // Rank instead of distance, direction scaled to a fixed length: the menu gives no distance away.
             List<HunterWildcardPackets.CompassTargetEntry> entries = List.of(
-                    new HunterWildcardPackets.CompassTargetEntry(UUID.randomUUID(), "Alex", 412, true, true, 240, -330, "minecraft:overworld"),
-                    new HunterWildcardPackets.CompassTargetEntry(UUID.randomUUID(), "Jeb_", 180, true, false, -150, 90, "minecraft:overworld"),
+                    new HunterWildcardPackets.CompassTargetEntry(UUID.randomUUID(), "Alex", 2, true, true, 59, -81, "minecraft:overworld"),
+                    new HunterWildcardPackets.CompassTargetEntry(UUID.randomUUID(), "Jeb_", 1, true, false, -86, 51, "minecraft:overworld"),
                     new HunterWildcardPackets.CompassTargetEntry(UUID.randomUUID(), "Notch", -1, false, false, 0, 0, "minecraft:the_nether"));
             CompassTargetScreen.open(new HunterWildcardPackets.CompassMenuPayload(entries, false));
         });

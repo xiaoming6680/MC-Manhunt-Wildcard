@@ -159,9 +159,13 @@ final class ConsoleAssertions {
         c.getInput().resizeWindow(854, 480);
         c.runOnClient(client -> {
             List<HunterWildcardPackets.CompassTargetEntry> entries = new ArrayList<>();
+            int rank = 0;
             for (int i = 0; i < 20; i++) {
-                entries.add(new HunterWildcardPackets.CompassTargetEntry(UUID.randomUUID(), "Runner_Long_Name_" + i, 100 + i * 25, i % 3 != 0,
-                        false, (i * 37) % 400 - 200, (i * 53) % 400 - 200, i % 3 != 0 ? "minecraft:overworld" : "minecraft:the_nether"));
+                boolean here = i % 3 != 0;
+                double angle = i * 0.9;
+                entries.add(new HunterWildcardPackets.CompassTargetEntry(UUID.randomUUID(), "Runner_Long_Name_" + i, here ? ++rank : -1, here,
+                        false, here ? (int) Math.round(Math.cos(angle) * 100) : 0, here ? (int) Math.round(Math.sin(angle) * 100) : 0,
+                        here ? "minecraft:overworld" : "minecraft:the_nether"));
             }
             CompassTargetScreen.open(new HunterWildcardPackets.CompassMenuPayload(entries, true));
         });
