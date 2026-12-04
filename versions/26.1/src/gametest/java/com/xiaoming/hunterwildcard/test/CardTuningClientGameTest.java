@@ -58,6 +58,7 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -392,6 +393,10 @@ public final class CardTuningClientGameTest implements FabricClientGameTest {
             check(rule.modifyDamage(context, target, hit, 1.0F) == 1.0F, "Above four hearts a hit keeps its damage");
             attacker.setHealth(8.0F);
             check(rule.modifyDamage(context, target, hit, 1.0F) >= 10_000.0F, "At four hearts a hit on an opponent is lethal");
+            ServerLevel level = (ServerLevel) attacker.level();
+            check(rule.modifyDamage(context, mob(level, "zombie"), hit, 1.0F) >= 10_000.0F, "At four hearts a hit on a mob is lethal");
+            check(rule.modifyDamage(context, mob(level, "ender_dragon"), hit, 1.0F) == 1.0F,
+                    "At four hearts a hit on the ender dragon keeps its damage");
             rule.onTick(context, 0);
             check(amplifier(attacker, MobEffects.GLOWING) >= 0, "A lethal player glows");
             rule.onStop(context);
@@ -426,14 +431,15 @@ public final class CardTuningClientGameTest implements FabricClientGameTest {
     }
 
     /**
-     * Real swings by the test client: on an iron golem the sword deals a plain golden sword's damage (with Sharpness 255
-     * it would take about 130 and kill it), on a player the Sharpness still counts. No card runs, so the periodic sweep
-     * deletes the sword as an expired card item; each swing is armed and made within one server tick.
+     * Real swings by the test client: the Sharpness counts on an iron golem (about 130 damage, it dies) and on a
+     * player, but the ender dragon takes a plain golden sword's damage. No card runs, so the periodic sweep deletes the
+     * sword as an expired card item; each swing is armed and made within one server tick.
      */
     private static void stayAwayOnMobs(ClientGameTestContext c, TestSingleplayerContext world) {
         StayAwayRule rule = new StayAwayRule();
         AtomicReference<GameContext> context = new AtomicReference<>();
         AtomicReference<LivingEntity> golem = new AtomicReference<>();
+        AtomicReference<EnderDragon> dragon = new AtomicReference<>();
         AtomicReference<ServerPlayer> target = new AtomicReference<>();
         try {
             world.getServer().runOnServer(server -> {
@@ -444,6 +450,11 @@ public final class CardTuningClientGameTest implements FabricClientGameTest {
                 mob.setPos(player.getX() + 2.0, player.getY(), player.getZ());
                 level.addFreshEntity(mob);
                 golem.set(mob);
+                EnderDragon boss = (EnderDragon) mob(level, "ender_dragon");
+                boss.setPos(player.getX(), player.getY() + 12.0, player.getZ() + 6.0);
+                boss.setNoAi(true);
+                level.addFreshEntity(boss);
+                dragon.set(boss);
                 ServerPlayer bot = TestBots.add(server, "SaTarget", PlayerRole.HUNTER, player.position().add(-2.0, 0.0, 0.0));
                 TestBots.loaded(bot);
                 bot.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000.0);
@@ -458,7 +469,18 @@ public final class CardTuningClientGameTest implements FabricClientGameTest {
                 float before = mob.getHealth();
                 player.attack(mob);
                 float lost = before - mob.getHealth();
-                check(mob.isAlive() && lost > 0.0F && lost <= 7.0F, "On a mob the sword hits like a plain golden sword: " + lost);
+                check(!mob.isAlive() || lost > 100.0F, "On a mob the Sharpness counts: " + lost);
+            });
+            c.waitTicks(20);
+            world.getServer().runOnServer(server -> {
+                ServerPlayer player = player(server);
+                armSword(rule, context.get(), player);
+                EnderDragon boss = dragon.get();
+                float before = boss.getHealth();
+                // Players hit the dragon's parts; the head passes the full damage on to the dragon.
+                player.attack(boss.getSubEntities()[0]);
+                float lost = before - boss.getHealth();
+                check(boss.isAlive() && lost > 0.0F && lost <= 7.0F, "On the ender dragon the sword hits like a plain golden sword: " + lost);
             });
             c.waitTicks(20);
             world.getServer().runOnServer(server -> {
@@ -477,6 +499,9 @@ public final class CardTuningClientGameTest implements FabricClientGameTest {
                 }
                 if (golem.get() != null) {
                     golem.get().discard();
+                }
+                if (dragon.get() != null) {
+                    dragon.get().discard();
                 }
                 if (target.get() != null) {
                     drop(server, target.get());

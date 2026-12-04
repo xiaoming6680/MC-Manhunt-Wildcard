@@ -17,12 +17,13 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 
 /**
- * At four hearts or less every hit you land is lethal, and you glow for everyone to see. Runners sit that low far
- * more often than hunters, so without the glow the card leaned their way; now a lethal player is also a marked one.
- * While lethal a player sees a band under the wildcard card (a card meter); a client without it is told in the
- * action bar.
+ * At four hearts or less every melee hit you land on an opponent or a mob is lethal (not on the ender dragon), and you
+ * glow for everyone to see. Runners sit that low far more often than hunters, so without the glow the card leaned
+ * their way; now a lethal player is also a marked one. While lethal a player sees a band under the wildcard card (a
+ * card meter); a client without it is told in the action bar.
  */
 public class BloodRageRule implements WildcardRule {
     /** Health (four hearts) at or below which hits on opponents are lethal; three hearts came too rarely to matter. */
@@ -75,10 +76,11 @@ public class BloodRageRule implements WildcardRule {
 
     @Override
     public float modifyDamage(GameContext context, LivingEntity victim, DamageSource source, float amount) {
-        // Melee hits on an opposing player only: arrows, other mobs and the ender dragon are out of scope.
-        if (source.getEntity() instanceof ServerPlayer attacker && source.getDirectEntity() == attacker
-                && victim instanceof ServerPlayer target && attacker != target && attacker.isAlive()
-                && attacker.getHealth() <= RAGE_HEALTH && isOpponent(context, attacker, target)) {
+        // Melee hits on an opposing player or on a mob. Arrows, teammates and the ender dragon are out of scope: one
+        // lethal hit would end the dragon fight.
+        if (source.getEntity() instanceof ServerPlayer attacker && source.getDirectEntity() == attacker && victim != attacker
+                && attacker.isAlive() && attacker.getHealth() <= RAGE_HEALTH && !(victim instanceof EnderDragon)
+                && (!(victim instanceof ServerPlayer target) || isOpponent(context, attacker, target))) {
             return Math.max(amount, LETHAL_DAMAGE);
         }
         return amount;

@@ -40,9 +40,9 @@ import net.minecraft.world.item.enchantment.Enchantments;
  * the whole card; now the runner has to choose when to strike. Each runner sees the strikes left under the wildcard
  * card (a card meter), sent when they change and once a second; a client without it is told in the action bar.
  *
- * <p>The Sharpness only counts against players (StayAwaySwordMobDamageMixin): on mobs the sword hits like a plain
- * golden sword. Sharpness 255 deals about 130 damage a swing, so a runner who drew the card in the End could kill the
- * ender dragon in two hits.</p>
+ * <p>The Sharpness counts against players and mobs but not against the ender dragon (StayAwaySwordDragonMixin): there
+ * the sword hits like a plain golden sword. Sharpness 255 deals about 130 damage a swing, so a runner who drew the card
+ * in the End could otherwise kill the dragon in two hits. Only hits on hunters use up strikes.</p>
  *
  * <ul>
  *   <li>It is a card item (see {@link CardItems}): it cannot go into containers or bundles, and any copy left

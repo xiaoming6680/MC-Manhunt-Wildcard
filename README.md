@@ -157,9 +157,9 @@ The Duel! wildcard picks a random hunter and a random runner and takes them to a
 
 | Category | Wildcard | Lean | Effect |
 | --- | --- | --- | --- |
-| Combat | Last Stand | Neutral | At 4 hearts or less from an enemy player, your melee hits kill players in one blow and you glow; a lethal mark shows under the wildcard card |
+| Combat | Last Stand | Neutral | At 4 hearts or less from an enemy player, your melee hits kill enemy players and mobs in one blow (not the Ender Dragon) and you glow; a lethal mark shows under the wildcard card |
 | Combat | Weapon Overheat | Neutral | Attacking players in a row builds heat; at full heat you must cool down. Heat shows under the wildcard card |
-| Combat | Stay Away! | Runner | Runners get a Sharpness 255 golden sword good for 5 one-blow kills on hunters, then a plain sword. The Sharpness only works on players; mobs take plain golden sword damage. Holding it makes you glow, and it cannot be dropped or picked up by hunters. The kills left show under the wildcard card |
+| Combat | Stay Away! | Runner | Runners get a Sharpness 255 golden sword good for 5 one-blow kills on hunters, then a plain sword. The Sharpness works on players and mobs; the Ender Dragon takes plain golden sword damage. Holding it makes you glow, and it cannot be dropped or picked up by hunters. The kills left show under the wildcard card |
 | Combat | Duel! | Neutral | A random hunter and runner fight one-on-one in the arena with the same kit (full iron armour, iron sword, shield, bow and 16 arrows, 8 steak); their own items return when they leave the arena. The loser loses a life, and a winning runner gains one (big event) |
 | Combat | Loaner Gear | Neutral | Armour below diamond is swapped for temporary diamond armour, and everyone gets a Sharpness III diamond sword; the original gear returns when the card ends or the player leaves |
 | Combat | Underdog | Neutral | On each side, the player with the most deaths gets double max health plus Resistance II, Strength II and Speed II until the card ends |
@@ -397,9 +397,9 @@ Minecraft `26.1–26.2`（2.0）· `1.21.1–1.21.11`（1.4.6）· Fabric · 30 
 
 | 分类 | 外卡 | 倾向 | 效果 |
 | --- | --- | --- | --- |
-| 战斗 | 背水一战 | 中立 | 被敌方玩家打到 4 颗心及以下后，近战攻击玩家一击必杀，同时持续发光；外卡卡片下方显示「一击必杀」标记 |
+| 战斗 | 背水一战 | 中立 | 被敌方玩家打到 4 颗心及以下后，近战攻击敌方玩家与其他生物一击必杀（末影龙除外），同时持续发光；外卡卡片下方显示「一击必杀」标记 |
 | 战斗 | 武器过热 | 中立 | 连续攻击玩家积累热量，满后须冷却；外卡卡片下方显示热度 |
-| 战斗 | 别过来！ | 利逃亡者 | 逃亡者获得锋利 255 的金剑，可一击必杀猎人 5 次，用尽后变为普通金剑；锋利只对玩家生效，打怪物按普通金剑计算；手持时发光，不可丢弃，猎人无法拾取；外卡卡片下方显示剩余次数 |
+| 战斗 | 别过来！ | 利逃亡者 | 逃亡者获得锋利 255 的金剑，可一击必杀猎人 5 次，用尽后变为普通金剑；锋利对玩家与怪物生效，打末影龙按普通金剑计算；手持时发光，不可丢弃，猎人无法拾取；外卡卡片下方显示剩余次数 |
 | 战斗 | 决斗！ | 中立 | 随机一名猎人与一名逃亡者换上同一套装备（全套铁甲、铁剑、盾、弓与 16 支箭、8 块牛排）进擂台单挑，原物品在离开擂台时归还；败方失去 1 条生命，逃亡者获胜时增加 1 条生命（大事件） |
 | 战斗 | 临时装备 | 中立 | 低于钻石的盔甲换为临时钻石盔甲，全员获得一把锋利 III 钻石剑；外卡结束或玩家退出时归还原装备 |
 | 战斗 | 不屈 | 中立 | 双方各自死亡次数最多的玩家生命上限翻倍，并获得抗性提升 II、力量 II 与速度 II，直至外卡结束 |
