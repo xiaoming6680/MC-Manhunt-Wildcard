@@ -280,11 +280,15 @@ public final class TitleSkin {
         }
     }
 
+    /**
+     * A button's plate, centred on the button as the eye sees it: a slab leans right by {@link #slant} pixels over its
+     * height, so it starts half of that left of the button and ends half of it past the button's right edge.
+     */
     private void plate(GuiGraphicsExtractor g, Font font, AbstractWidget wdg, int dx, boolean primary, boolean lit, boolean arrive) {
-        int x = wdg.getX() + dx;
         int y = wdg.getY();
         int w = wdg.getWidth();
         int h = wdg.getHeight();
+        int x = wdg.getX() + dx - slant(h) / 2;
         Ui.fade = wdg.active ? 1.0F : 0.4F;
         int fill = arrive ? Ui.PAPER : primary ? Ui.LIME : lit ? Ui.HOVER : Ui.alpha(Ui.PANEL2, 0.94F);
         Ui.slab(g, x, y, w, h, fill);
@@ -297,6 +301,11 @@ public final class TitleSkin {
         int ink = arrive || primary ? Ui.INK : wdg.active ? Ui.PAPER : Ui.MUTED;
         Ui.text(g, font, label, Ui.slabCenterX(font, label, x, y, w, h, ty, 1), ty, ink, false);
         Ui.fade = 1.0F;
+    }
+
+    /** How far right the top row of a slab of height {@code h} stands over its bottom row ({@link Ui#slab}). */
+    private static int slant(int h) {
+        return (h - 1) / 2;
     }
 
     /** The game's and the mod's versions, one per line, bottom left, on an ink plate over the floor. */
@@ -315,7 +324,8 @@ public final class TitleSkin {
         int[] r = musicSwitch;
         boolean on = DisplayPreferences.get.modMusic;
         boolean over = Ui.inside(mouseX, mouseY, r[0], r[1], r[2], r[3]);
-        Ui.slab(g, r[0], r[1], r[2], r[3], over ? Ui.HOVER : Ui.alpha(Ui.PANEL2, 0.94F));
+        // Narrower by its slant, so the slab fills exactly its box beside the icons.
+        Ui.slab(g, r[0], r[1], r[2] - slant(r[3]), r[3], over ? Ui.HOVER : Ui.alpha(Ui.PANEL2, 0.94F));
         Ui.fill(g, r[0] + r[3] / 2, r[1] + 3, r[0] + r[3] / 2 + 2, r[1] + r[3] - 3, on ? Ui.LIME : Ui.DIM);
         String label = tr(on ? "title.music.on" : "title.music.off");
         Ui.text(g, font, label, Ui.slabLeftX(r[0], r[1], r[3], r[1] + 3, 1, 8), r[1] + 3, on ? Ui.PAPER : Ui.MUTED, false);
