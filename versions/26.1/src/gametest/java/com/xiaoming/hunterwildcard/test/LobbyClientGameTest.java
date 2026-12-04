@@ -361,8 +361,11 @@ public final class LobbyClientGameTest implements FabricClientGameTest {
         cursorOn(c, "btn:start");
         c.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
         waitFor(c, "the start button to start the countdown at once", client -> LobbyClient.state().countdown() >= 0, 20);
+        waitFor(c, "the countdown's own screen to cover the lobby",
+                client -> client.screen instanceof LobbyScreen lobby && lobby.launching(), 5);
         server.runOnServer(s -> LobbyManager.getInstance().act(player(s), new LobbyActionPayload(Kind.STEP, -1)));
-        waitFor(c, "the countdown to stop", client -> LobbyClient.state().countdown() < 0, 20);
+        waitFor(c, "the countdown to stop and the lobby to come back", client -> LobbyClient.state().countdown() < 0
+                && client.screen instanceof LobbyScreen lobby && !lobby.launching(), 20);
         c.getInput().setCursorPos(0, 0);
 
         // The countdown: sides lock, the screen pops up again after it was closed.
@@ -375,11 +378,25 @@ public final class LobbyClientGameTest implements FabricClientGameTest {
         server.runOnServer(s -> LobbyManager.getInstance().act(bots.get(3), new LobbyActionPayload(Kind.SIDE, "runner", 0)));
         c.waitTicks(4);
         c.takeScreenshot("lobby-countdown-3");
+        smallWindow(c, "lobby-countdown-small");
         if (c.computeOnClient(client -> MusicDirector.available())) {
+            // What played drops back at once; the entrance comes in on a bar line and rises over its first bar.
             waitFor(c, "the countdown to bring back the entrance music", client -> playing(Track.LOBBY_IN), 60);
+            float gain = c.computeOnClient(client -> mainGain(Track.LOBBY_IN));
+            if (gain >= 0.9F) {
+                throw new AssertionError("Lobby: the entrance music came in at level " + gain + " instead of fading in");
+            }
         }
         waitFor(c, "the countdown to reach 1", client -> LobbyClient.state() != null && LobbyClient.state().countdown() == 1, 60);
         c.takeScreenshot("lobby-countdown-1");
+
+        // The start: the start word on the lobby screen, then the screen folds shut and closes itself.
+        waitFor(c, "the round to start with the start word on the lobby screen",
+                client -> client.screen instanceof LobbyScreen lobby && lobby.going(), 40);
+        c.takeScreenshot("lobby-launch-go");
+        if (c.computeOnClient(client -> MusicDirector.available())) {
+            waitFor(c, "the entrance music to reach its full level", client -> mainGain(Track.LOBBY_IN) >= 0.95F, 60);
+        }
 
         waitFor(c, "the round to start and the screen to close",
                 client -> !LobbyClient.isOpen() && !(client.screen instanceof LobbyScreen), 60);
@@ -455,6 +472,12 @@ public final class LobbyClientGameTest implements FabricClientGameTest {
 
     private static boolean playing(Track track) {
         return MusicDirector.voices().stream().anyMatch(v -> v.main() && v.track() == track && v.startedAt() != 0L);
+    }
+
+    /** The level of the track that carries the music, or 0 when another track carries it. */
+    private static float mainGain(Track track) {
+        return MusicDirector.voices().stream().filter(v -> v.main() && v.track() == track).map(v -> v.gain())
+                .findFirst().orElse(0.0F);
     }
 
     private static void waitFor(ClientGameTestContext c, String what, Predicate<Minecraft> condition, int maxTicks) {

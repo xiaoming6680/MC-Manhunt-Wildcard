@@ -57,6 +57,13 @@ public final class MusicDirector {
     private static final long PREVIEW_FADE = 300 * MILLI;
     private static final long SCENE_FADE = 1_500 * MILLI;
     private static final long COUNTDOWN_FADE = 2 * SECOND;
+    /** The countdown takes what plays down to this level, in this long, while the entrance waits for its bar line. */
+    private static final float COUNTDOWN_DUCK_GAIN = 0.25F;
+    private static final long COUNTDOWN_DUCK = 300 * MILLI;
+    /** From its bar line the entrance rises to full level over this many beats: one bar. */
+    private static final int COUNTDOWN_IN_BEATS = 4;
+    /** With nothing on a beat grid playing, the entrance fades in from silence over this long. */
+    private static final long COUNTDOWN_FADE_IN = 2 * SECOND;
     private static final long SILENCE_FADE = 500 * MILLI;
     private static final long HUNTER_WAIT_FADE_IN = 2 * SECOND;
     /** A looping track stopped from outside (all sounds stopped, the sound device reset) starts again after this. */
@@ -262,7 +269,8 @@ public final class MusicDirector {
             keep(mc, Track.LOBBY_LOOP, 1.0F, beats(Track.LOBBY_LOOP, 1), out, now);
         } else if (isMain(Track.LOBBY_IN)) {
             fadeAllBut(main, out, now);
-            main.rampTo(1.0F, 0L, now);
+            // Back from a countdown that took it down or was still bringing it in.
+            main.rampTo(1.0F, beats(Track.LOBBY_IN, 1), now);
             main.then(Track.LOBBY_LOOP, -1, 16, 1.0F, 0, 1);
         } else {
             Voice v = startFresh(mc, Track.LOBBY_IN, 1.0F, 0L, out, now);
@@ -272,18 +280,17 @@ public final class MusicDirector {
         }
     }
 
-    /** The entrance track again, from the next bar line of what plays. */
+    /**
+     * The entrance track again: what plays drops back at once, and the entrance comes in from its start on the next bar
+     * line and rises to full level over its first bar. With nothing on a beat grid playing, it fades in from silence.
+     */
     private static void enterCountdown(Minecraft mc, long out, long now) {
-        if (isMain(Track.LOBBY_IN)) {
+        if (main != null && !main.fadingOut && main.started() && main.map.hasGrid()) {
             fadeAllBut(main, out, now);
-            main.dropNext();
-            main.rampTo(1.0F, 0L, now);
-        } else if (main != null && !main.fadingOut && main.started() && main.map.hasGrid()) {
-            fadeAllBut(main, out, now);
-            main.rampTo(1.0F, 0L, now);
-            main.then(Track.LOBBY_IN, -1, 4, 1.0F, 0, 1);
+            main.rampTo(Math.min(COUNTDOWN_DUCK_GAIN, main.gain(now)), COUNTDOWN_DUCK, now);
+            main.then(Track.LOBBY_IN, -1, 4, 1.0F, COUNTDOWN_IN_BEATS, 1);
         } else {
-            startFresh(mc, Track.LOBBY_IN, 1.0F, 0L, out, now);
+            startFresh(mc, Track.LOBBY_IN, 1.0F, COUNTDOWN_FADE_IN, out, now);
         }
     }
 
