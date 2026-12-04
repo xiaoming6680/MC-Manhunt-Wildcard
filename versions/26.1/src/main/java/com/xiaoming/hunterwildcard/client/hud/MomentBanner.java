@@ -2,6 +2,7 @@ package com.xiaoming.hunterwildcard.client.hud;
 
 import com.xiaoming.hunterwildcard.client.console.Sfx;
 import com.xiaoming.hunterwildcard.client.console.Ui;
+import com.xiaoming.hunterwildcard.client.music.RoundMusic;
 import com.xiaoming.hunterwildcard.game.RoundMoments;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -54,6 +55,7 @@ public final class MomentBanner {
             QUEUE.pollFirst();
         }
         QUEUE.addLast(new Entry(kind, line == null ? "" : line));
+        RoundMusic.moment(kind);
     }
 
     /** Clears the band and everything waiting (leaving the round or the server). */

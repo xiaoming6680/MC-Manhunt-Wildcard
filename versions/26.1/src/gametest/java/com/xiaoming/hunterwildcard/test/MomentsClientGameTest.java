@@ -6,6 +6,8 @@ import com.xiaoming.hunterwildcard.client.console.Ui;
 import com.xiaoming.hunterwildcard.client.hud.MomentBanner;
 import com.xiaoming.hunterwildcard.client.hud.ScreenFx;
 import com.xiaoming.hunterwildcard.client.hud.WildcardDrawOverlay;
+import com.xiaoming.hunterwildcard.client.music.MusicDirector;
+import com.xiaoming.hunterwildcard.client.music.RoundMusic;
 import com.xiaoming.hunterwildcard.config.ModConfig;
 import com.xiaoming.hunterwildcard.game.GameManager;
 import com.xiaoming.hunterwildcard.game.GameState;
@@ -43,6 +45,8 @@ import net.minecraft.world.phys.Vec3;
  * warning, the first runner in the Nether, the end portal (the opener's side learns where it is), the End, a runner
  * out and the last runner left. Each band is screenshotted once its title has landed; the heavy ones punch the world
  * without a white flash, the light ones leave it alone.</li>
+ * <li>The round's music asks for the quieter lobby loop after the late game and for the finale once a runner is in the
+ * End, and for nothing once the round is over.</li>
  * </ul>
  *
  * <p>The riser checks need a sound device; without one they are left out and the log says so.</p>
@@ -105,7 +109,8 @@ public final class MomentsClientGameTest implements FabricClientGameTest {
                 }
                 GameManager.getInstance().leave(player(server));
             });
-            waitFor(c, "the band to close once the round is over", client -> MomentBanner.showing().isEmpty(), 100);
+            waitFor(c, "the round's music to stop asking once the round is over",
+                    client -> RoundMusic.wanted() == MusicDirector.Scene.NONE && MomentBanner.showing().isEmpty(), 100);
         }
         setLanguage(c, language);
     }
@@ -196,6 +201,7 @@ public final class MomentsClientGameTest implements FabricClientGameTest {
     private static void moments(ClientGameTestContext c, TestSingleplayerContext world) {
         world.getServer().runOnServer(server -> GameManager.getInstance().skipRunningTicks(60 * 20));
         band(c, RoundMoments.LATE_GAME, true);
+        require(c, "the late game asks for the quieter lobby loop", client -> RoundMusic.wanted() == MusicDirector.Scene.TENSION);
 
         world.getServer().runOnServer(server -> GameManager.getInstance().getConfig().stalemateDuelSeconds = 31);
         band(c, RoundMoments.STALEMATE, false);
@@ -210,11 +216,13 @@ public final class MomentsClientGameTest implements FabricClientGameTest {
 
         teleport(world, "Ace", Level.END);
         band(c, RoundMoments.END, true);
+        require(c, "a runner in the End asks for the finale", client -> RoundMusic.wanted() == MusicDirector.Scene.FINALE);
 
         kill(world, "Ace");
         band(c, RoundMoments.RUNNER_OUT, true);
         kill(world, "Pal");
         band(c, RoundMoments.LAST_RUNNER, true);
+        require(c, "the finale outlasts the last runner's quieter stretch", client -> RoundMusic.wanted() == MusicDirector.Scene.FINALE);
 
         List<String> expected = List.of(RoundMoments.END_PORTAL, RoundMoments.LATE_GAME, RoundMoments.STALEMATE, RoundMoments.NETHER,
                 RoundMoments.END_PORTAL, RoundMoments.END, RoundMoments.RUNNER_OUT, RoundMoments.LAST_RUNNER);
