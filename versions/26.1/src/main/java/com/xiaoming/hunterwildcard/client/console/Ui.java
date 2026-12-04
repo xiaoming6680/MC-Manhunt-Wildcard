@@ -383,8 +383,10 @@ public final class Ui {
     }
 
     /**
-     * Greedy line wrap: breaks at any character for text without spaces (Chinese) and at the last space that fits
-     * for text with spaces (English); the last of {@code maxLines} lines ends in an ellipsis when cut.
+     * Greedy line wrap. A line breaks at a space or next to a Chinese character or mark, never inside a run of letters
+     * or digits and never before a closing mark: English breaks at the last space that fits, and Chinese fills its
+     * line even when a space stands before a number, as in 「10 秒」. The last of {@code maxLines} lines ends in an
+     * ellipsis when cut.
      */
     public static List<String> wrap(Font font, String s, int max, int maxLines) {
         List<String> lines = new ArrayList<>();
@@ -394,15 +396,15 @@ public final class Ui {
             if (line.isEmpty()) {
                 break;
             }
-            if (line.length() < rest.length() && rest.charAt(line.length()) != ' ') {
-                int space = line.lastIndexOf(' ');
-                if (space > 0) {
-                    line = line.substring(0, space);
+            if (line.length() < rest.length()) {
+                int at = line.length();
+                while (at > 0 && !breakable(rest, at)) {
+                    at--;
                 }
-            }
-            // A closing mark may not start a line: the last character goes down with it.
-            if (line.length() > 1 && line.length() < rest.length() && NO_LINE_START.indexOf(rest.charAt(line.length())) >= 0) {
-                line = line.substring(0, line.length() - 1);
+                // With no place to break (one long word), the line is cut where it is full.
+                if (at > 0) {
+                    line = line.substring(0, at);
+                }
             }
             String after = rest.substring(line.length());
             rest = after.stripLeading();
@@ -411,9 +413,20 @@ public final class Ui {
                 line = fit(font, line + after, max);
                 rest = "";
             }
-            lines.add(line);
+            lines.add(line.stripTrailing());
         }
         return lines;
+    }
+
+    /** Whether a line may break before {@code s.charAt(i)}: at a space or next to a Chinese character, not before a closing mark. */
+    private static boolean breakable(String s, int i) {
+        char next = s.charAt(i);
+        return NO_LINE_START.indexOf(next) < 0 && (next == ' ' || wide(next) || wide(s.charAt(i - 1)));
+    }
+
+    /** Chinese and Japanese characters, their marks and full-width forms, between any two of which a line may break. */
+    private static boolean wide(char ch) {
+        return Character.isIdeographic(ch) || ch >= 0x3000 && ch <= 0x30FF || ch >= 0xFF00 && ch <= 0xFFEF;
     }
 
     public static void textFit(GuiGraphicsExtractor g, Font font, String s, int x, int y, int max, int color, boolean shadow) {

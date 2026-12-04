@@ -23,6 +23,7 @@ import com.xiaoming.hunterwildcard.team.PlayerRole;
 import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
 import java.io.IOException;
 import java.io.Reader;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -32,6 +33,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -73,6 +75,7 @@ public final class DebugPageClientGameTest implements FabricClientGameTest {
             setLanguage(c, "zh_cn");
             c.waitFor(client -> ClientGameStatus.latest() != null && ClientGameStatus.latest().debugPageEnabled(), 200);
 
+            wrapFillsChineseLines(c);
             pages(c);
             sounds(c);
             screenEffects(c);
@@ -118,6 +121,45 @@ public final class DebugPageClientGameTest implements FabricClientGameTest {
         require(c, "the last HUD preview is shown after scrolling", client -> hitRect(client, "debug:fx:death") != null);
         c.runOnClient(client -> client.setScreen(null));
         c.waitTicks(3);
+    }
+
+    /**
+     * Chinese lines are filled before they break: a space before a number (as in 「10 秒」) is no reason to end a line
+     * early, which left a line of the HUD list two thirds full. Each preview description and category hint, wrapped
+     * at a range of widths, has every line but its last short of the width by less than two characters and a digit.
+     */
+    private static void wrapFillsChineseLines(ClientGameTestContext c) {
+        c.runOnClient(client -> {
+            Font font = client.font;
+            int slack = font.width("格格0");
+            List<String> cut = new ArrayList<>();
+            for (Resource resource : client.getResourceManager().getResourceStack(
+                    Identifier.fromNamespaceAndPath(HunterWildcardMod.MOD_ID, "lang/zh_cn.json"))) {
+                JsonObject json;
+                try (Reader reader = resource.openAsReader()) {
+                    json = JsonParser.parseReader(reader).getAsJsonObject();
+                } catch (IOException e) {
+                    throw new AssertionError("zh_cn.json is readable", e);
+                }
+                for (String key : json.keySet()) {
+                    if (!key.matches("hunterwildcard\\.console\\.debug\\.(fx\\.\\w+\\.desc|hint\\.\\w+)")) {
+                        continue;
+                    }
+                    String text = json.get(key).getAsString();
+                    for (int max = 120; max <= 320; max += 10) {
+                        List<String> lines = Ui.wrap(font, text, max, 20);
+                        for (int i = 0; i < lines.size() - 1; i++) {
+                            if (font.width(lines.get(i)) <= max - slack) {
+                                cut.add(key + " at " + max + ": " + lines.get(i) + " / " + lines.get(i + 1));
+                            }
+                        }
+                    }
+                }
+            }
+            if (!cut.isEmpty()) {
+                throw new AssertionError(cut.size() + " Chinese lines end early, e.g. " + cut.subList(0, Math.min(5, cut.size())));
+            }
+        });
     }
 
     /** Every button of the list that is shown ends above the footer with the ESC and TAB hints, as on the other pages. */
