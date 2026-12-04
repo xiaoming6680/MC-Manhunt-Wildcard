@@ -199,11 +199,13 @@ public final class TitleSkin {
         }
         Font font = Minecraft.getInstance().font;
         if (MusicDirector.available()) {
-            int w = Math.max(font.width(tr("title.music.on")), font.width(tr("title.music.off"))) + 14;
+            // The label starts 11 pixels in (the slant at its middle, then the indicator), and the slab drawn
+            // narrower by its slant still has 6 pixels past the label's end on the label's lowest row.
+            int w = Math.max(font.width(tr("title.music.on")), font.width(tr("title.music.off"))) + 18 + slant(14);
             int logoRight = Math.round(layout.logoX() + IntroLogo.W * layout.k());
             // Beside the icons when the logo leaves room there, otherwise in the bottom right corner above the copyright.
             musicSwitch = right - w >= logoRight + 4 ? new int[]{right - w, iconY + 3, w, 14}
-                    : new int[]{width - 6 - w, layout.footerY() - 4, w, 14};
+                    : new int[]{width - 6 - w, layout.footerY() - 7, w, 14};
         } else {
             musicSwitch = null;
         }
