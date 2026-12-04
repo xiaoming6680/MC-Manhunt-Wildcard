@@ -110,13 +110,13 @@ public final class RulePresets {
         c.blazeRodChanceEnabled = on;
     }
 
-    /** Whether a side keeps its items on death ({@code "KEEP"}) or drops them. */
+    /** What a side's items do on death: {@code "DROP"}, {@code "PARTIAL"} or {@code "KEEP"} ({@link DeathDropMode}). */
     public static void setDrop(ModConfig c, String team, String v) {
-        boolean keep = "KEEP".equals(v);
+        String mode = DeathDropMode.fromConfig(v).name();
         if ("hunter".equals(team)) {
-            c.hunterDeathNoDrops = keep;
+            c.hunterDeathDrops = mode;
         } else {
-            c.runnerDeathNoDrops = keep;
+            c.runnerDeathDrops = mode;
         }
     }
 }

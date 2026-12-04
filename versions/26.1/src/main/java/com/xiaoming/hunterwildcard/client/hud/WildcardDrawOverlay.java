@@ -345,8 +345,8 @@ public final class WildcardDrawOverlay {
         int half = Math.max(cw, descriptionWidth(font, lines)) / 2 + 3;
         int bottom = baseY + CARD_H + (lines.isEmpty() ? 0 : 3 + descriptionHeight(lines));
         int center = Math.round(f.gw / 2.0F);
-        f.revealRight = center + half;
-        f.revealBottom = bottom;
+        f.revealRight = Math.max(f.revealRight, center + half);
+        f.revealBottom = Math.max(f.revealBottom, bottom);
         f.box("reveal", center - half, baseY, 2 * half, bottom - baseY);
         if (Ui.first(rt, 4)) {
             Ui.frame(g, Math.round(f.gw / 2.0F - cw / 2.0F) - 3, y - 4, cw, CARD_H, Ui.MAG);

@@ -18,6 +18,7 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,10 +27,12 @@ public class ModConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final String FILE_NAME = "hunterwildcard.json";
     /**
-     * Bumped whenever a default changes in a way saved files should follow; see {@link #followNewDefaults}. Files
-     * written before this field existed count as revision 1.
+     * Bumped whenever a default changes in a way saved files should follow; each file records the revision it was
+     * written at, so a later bump can move the values still at an old default. Files written before this field existed
+     * count as revision 1. Revisions 2 and 3 moved defaults of settings that no longer exist (the hunter radar, pearl
+     * frenzy and the melee range of the draw), so nothing needs to follow them now.
      */
-    public static final int CONFIG_REVISION = 2;
+    public static final int CONFIG_REVISION = 3;
 
     public int preparingSeconds = 60;
     public int endingSeconds = 10;
@@ -51,18 +54,30 @@ public class ModConfig {
      */
     public String wildcardPace = "STANDARD";
     public int actionBarIntervalSeconds = 1;
-    public int hunterRadarWarningDistance = 64;
     public int supplyDropIntervalSeconds = 60;
-    public int pearlFrenzyMaxPearls = 8;
-    public int pearlFrenzyIntervalSeconds = 20;
     public int windChargeBrawlIntervalSeconds = 5;
     public int windChargeExplosionMultiplierPercent = 150;
     public int backroomsDurationSeconds = 180;
     public boolean hunterPrepareBoundaryEnabled = true;
     public int hunterPrepareBoundaryRadius = 20;
     public int hunterPrepareBoundaryWarnDistance = 3;
-    public boolean runnerDeathNoDrops = false;
-    public boolean hunterDeathNoDrops = false;
+    /** DROP, PARTIAL or KEEP ({@link DeathDropMode}); files from before PARTIAL stored a keep switch, see {@link #migrateDeathDrops}. */
+    public String runnerDeathDrops = DeathDropMode.DROP.name();
+    public String hunterDeathDrops = DeathDropMode.DROP.name();
+    /** Share of the slots that hold an item that a PARTIAL death drops, in percent. */
+    public int deathDropPartialPercent = 50;
+    /**
+     * Item ids a PARTIAL death never draws: they stay with the player (a hunter's tracking compass never takes part
+     * either). Set in the config file only: the console does not edit or send them.
+     */
+    public List<String> runnerDeathKeepItems = new ArrayList<>(List.of("minecraft:blaze_rod", "minecraft:blaze_powder",
+            "minecraft:ender_pearl", "minecraft:ender_eye"));
+    public List<String> hunterDeathKeepItems = new ArrayList<>();
+    /**
+     * A player who loses the connection during a round keeps side, lives and items this long; a side counts as gone
+     * only once every member left and no seat is held any more. 0 gives the seat up at once.
+     */
+    public int reconnectGraceSeconds = 300;
     public boolean piglinPearlBoostEnabled = true;
     public int piglinPearlChancePercent = 20;
     public boolean blazeRodChanceEnabled = false;
@@ -195,6 +210,17 @@ public class ModConfig {
     public int drawBehindWeightPercent = 300;
     public int drawAheadWeightPercent = 25;
     /**
+     * Stalemate duel: once the nearest hunter and runner have stayed within {@link #stalemateDuelBlocks} of each other
+     * this many seconds without either hurting the other, the two go to a duel; 0 turns it off.
+     */
+    public int stalemateDuelSeconds = 180;
+    public int stalemateDuelBlocks = 200;
+    /**
+     * Late game: this many minutes into the running round, blazes and endermen killed by runners always drop their rod
+     * or pearl, the tracking compasses update every second and wildcards come twice as often; 0 turns it off.
+     */
+    public int lateGameMinutes = 45;
+    /**
      * Shop price per offer id (for example {@code "bread": 3}); offers not listed keep their default price. Set in
      * the config file only: the console does not edit or send it.
      */
@@ -231,12 +257,6 @@ public class ModConfig {
                 config.wildcardPace = inferWildcardPace(config);
             }
             ModConfig defaults = new ModConfig();
-            if (json == null || !json.has("pearlFrenzyMaxPearls")) {
-                config.pearlFrenzyMaxPearls = defaults.pearlFrenzyMaxPearls;
-            }
-            if (json == null || !json.has("pearlFrenzyIntervalSeconds")) {
-                config.pearlFrenzyIntervalSeconds = defaults.pearlFrenzyIntervalSeconds;
-            }
             if (json == null || !json.has("windChargeBrawlIntervalSeconds")) {
                 config.windChargeBrawlIntervalSeconds = defaults.windChargeBrawlIntervalSeconds;
             }
@@ -245,7 +265,7 @@ public class ModConfig {
             }
             if (json != null) {
                 migrateLegacyWildcardToggles(json, config);
-                followNewDefaults(json, config);
+                migrateDeathDrops(json, config);
             }
             if (json == null || !json.has("shopPrices") || !json.has("shopCategories")) {
                 config.fillShopDefaults();
@@ -263,29 +283,23 @@ public class ModConfig {
     }
 
     /**
-     * A file from an older revision keeps every value its owner changed, but a value still at the old default moves to
-     * the new default (a saved file otherwise pins the old balance forever).
+     * Files from before the PARTIAL mode stored a keep switch per side ({@code hunterDeathNoDrops}, {@code runnerDeathNoDrops}):
+     * on reads as KEEP, off as DROP. A file that already has the new field keeps it.
      */
-    public static void followNewDefaults(JsonObject json, ModConfig config) {
-        int revision = 1;
-        if (json.has("configRevision")) {
-            try {
-                revision = json.get("configRevision").getAsInt();
-            } catch (RuntimeException malformed) {
-                HunterWildcardMod.LOGGER.warn("Ignoring malformed configRevision in hunterwildcard config.", malformed);
-            }
+    public static void migrateDeathDrops(JsonObject json, ModConfig config) {
+        config.hunterDeathDrops = legacyDeathDrops(json, "hunterDeathDrops", "hunterDeathNoDrops", config.hunterDeathDrops);
+        config.runnerDeathDrops = legacyDeathDrops(json, "runnerDeathDrops", "runnerDeathNoDrops", config.runnerDeathDrops);
+    }
+
+    private static String legacyDeathDrops(JsonObject json, String field, String legacyField, String current) {
+        if (json.has(field) || !json.has(legacyField)) {
+            return current;
         }
-        if (revision < 2) {
-            // Revision 2: wildcard balance pass (radar warning range, pearl frenzy).
-            if (config.hunterRadarWarningDistance == 40) {
-                config.hunterRadarWarningDistance = 64;
-            }
-            if (config.pearlFrenzyMaxPearls == 4) {
-                config.pearlFrenzyMaxPearls = 8;
-            }
-            if (config.pearlFrenzyIntervalSeconds == 45) {
-                config.pearlFrenzyIntervalSeconds = 20;
-            }
+        try {
+            return (json.get(legacyField).getAsBoolean() ? DeathDropMode.KEEP : DeathDropMode.DROP).name();
+        } catch (RuntimeException malformed) {
+            HunterWildcardMod.LOGGER.warn("Ignoring malformed {} in hunterwildcard config.", legacyField, malformed);
+            return current;
         }
     }
 
@@ -338,6 +352,10 @@ public class ModConfig {
             shopCategories = new LinkedHashMap<>();
         }
         shopCategories.entrySet().removeIf(e -> e.getKey() == null || e.getValue() == null);
+        runnerDeathKeepItems = sanitizeItemIds(runnerDeathKeepItems);
+        hunterDeathKeepItems = sanitizeItemIds(hunterDeathKeepItems);
+        runnerDeathDrops = getRunnerDeathDrops().name();
+        hunterDeathDrops = getHunterDeathDrops().name();
         preparingSeconds = clampSeconds(preparingSeconds);
         endingSeconds = clampSeconds(endingSeconds);
         compassUpdateSeconds = clampSeconds(compassUpdateSeconds);
@@ -352,11 +370,8 @@ public class ModConfig {
         wildcardDurationMinSeconds = clampSeconds(wildcardDurationMinSeconds);
         wildcardDurationMaxSeconds = Math.max(wildcardDurationMinSeconds, clampSeconds(wildcardDurationMaxSeconds));
         actionBarIntervalSeconds = clampSeconds(actionBarIntervalSeconds);
-        hunterRadarWarningDistance = clampPositive(hunterRadarWarningDistance);
         supplyDropIntervalSeconds = clampSeconds(supplyDropIntervalSeconds);
         normalizeWildcardToggles();
-        pearlFrenzyMaxPearls = clampPositive(pearlFrenzyMaxPearls);
-        pearlFrenzyIntervalSeconds = clampSeconds(pearlFrenzyIntervalSeconds);
         windChargeBrawlIntervalSeconds = clampSeconds(windChargeBrawlIntervalSeconds);
         windChargeExplosionMultiplierPercent = clampPositive(windChargeExplosionMultiplierPercent);
         backroomsDurationSeconds = clampSeconds(backroomsDurationSeconds);
@@ -413,18 +428,15 @@ public class ModConfig {
         wildcardDurationMinSeconds = other.wildcardDurationMinSeconds;
         wildcardDurationMaxSeconds = other.wildcardDurationMaxSeconds;
         actionBarIntervalSeconds = other.actionBarIntervalSeconds;
-        hunterRadarWarningDistance = other.hunterRadarWarningDistance;
         supplyDropIntervalSeconds = other.supplyDropIntervalSeconds;
-        pearlFrenzyMaxPearls = other.pearlFrenzyMaxPearls;
-        pearlFrenzyIntervalSeconds = other.pearlFrenzyIntervalSeconds;
         windChargeBrawlIntervalSeconds = other.windChargeBrawlIntervalSeconds;
         windChargeExplosionMultiplierPercent = other.windChargeExplosionMultiplierPercent;
         backroomsDurationSeconds = other.backroomsDurationSeconds;
         hunterPrepareBoundaryEnabled = other.hunterPrepareBoundaryEnabled;
         hunterPrepareBoundaryRadius = other.hunterPrepareBoundaryRadius;
         hunterPrepareBoundaryWarnDistance = other.hunterPrepareBoundaryWarnDistance;
-        runnerDeathNoDrops = other.runnerDeathNoDrops;
-        hunterDeathNoDrops = other.hunterDeathNoDrops;
+        runnerDeathDrops = other.runnerDeathDrops;
+        hunterDeathDrops = other.hunterDeathDrops;
         piglinPearlBoostEnabled = other.piglinPearlBoostEnabled;
         piglinPearlChancePercent = other.piglinPearlChancePercent;
         blazeRodChanceEnabled = other.blazeRodChanceEnabled;
@@ -496,10 +508,15 @@ public class ModConfig {
         }
     }
 
-    /** The shop's prices and categories, which only the config file sets (reloading it applies them). */
-    public void copyShopFrom(ModConfig other) {
+    /**
+     * The settings only the config file sets (reloading it applies them): the shop's prices and categories and the
+     * items a partial death keeps.
+     */
+    public void copyFileOnlyFrom(ModConfig other) {
         shopPrices = new LinkedHashMap<>(other.shopPrices == null ? Map.of() : other.shopPrices);
         shopCategories = new LinkedHashMap<>(other.shopCategories == null ? Map.of() : other.shopCategories);
+        runnerDeathKeepItems = sanitizeItemIds(other.runnerDeathKeepItems);
+        hunterDeathKeepItems = sanitizeItemIds(other.hunterDeathKeepItems);
     }
 
     /** Copies only the settings that are safe to change while a round is running. */
@@ -516,15 +533,12 @@ public class ModConfig {
         wildcardDurationMode = other.wildcardDurationMode;
         wildcardDurationMinSeconds = other.wildcardDurationMinSeconds;
         wildcardDurationMaxSeconds = other.wildcardDurationMaxSeconds;
-        hunterRadarWarningDistance = other.hunterRadarWarningDistance;
         supplyDropIntervalSeconds = other.supplyDropIntervalSeconds;
-        pearlFrenzyMaxPearls = other.pearlFrenzyMaxPearls;
-        pearlFrenzyIntervalSeconds = other.pearlFrenzyIntervalSeconds;
         windChargeBrawlIntervalSeconds = other.windChargeBrawlIntervalSeconds;
         windChargeExplosionMultiplierPercent = other.windChargeExplosionMultiplierPercent;
         backroomsDurationSeconds = other.backroomsDurationSeconds;
-        runnerDeathNoDrops = other.runnerDeathNoDrops;
-        hunterDeathNoDrops = other.hunterDeathNoDrops;
+        runnerDeathDrops = other.runnerDeathDrops;
+        hunterDeathDrops = other.hunterDeathDrops;
         piglinPearlBoostEnabled = other.piglinPearlBoostEnabled;
         piglinPearlChancePercent = other.piglinPearlChancePercent;
         blazeRodChanceEnabled = other.blazeRodChanceEnabled;
@@ -663,10 +677,6 @@ public class ModConfig {
         return secondsToTicks(supplyDropIntervalSeconds);
     }
 
-    public int getPearlFrenzyIntervalTicks() {
-        return secondsToTicks(pearlFrenzyIntervalSeconds);
-    }
-
     public int getWindChargeBrawlIntervalTicks() {
         return secondsToTicks(windChargeBrawlIntervalSeconds);
     }
@@ -701,6 +711,14 @@ public class ModConfig {
 
     public RunnerVictoryType getRunnerVictoryType() {
         return RunnerVictoryType.fromConfig(runnerVictoryType, RunnerVictoryType.DRAGON);
+    }
+
+    public DeathDropMode getHunterDeathDrops() {
+        return DeathDropMode.fromConfig(hunterDeathDrops);
+    }
+
+    public DeathDropMode getRunnerDeathDrops() {
+        return DeathDropMode.fromConfig(runnerDeathDrops);
     }
 
     public RespawnMode getHunterRespawnMode() {
@@ -809,6 +827,20 @@ public class ModConfig {
 
     private void syncLegacyHunterWinFields() {
         hunterWinByRunnerKillsEnabled = getHunterVictoryType() == HunterVictoryType.RUNNER_KILL_COUNT;
+    }
+
+    /** Item ids as written, without blanks, malformed ids and repeats. */
+    private static List<String> sanitizeItemIds(List<String> ids) {
+        List<String> clean = new ArrayList<>();
+        if (ids == null) {
+            return clean;
+        }
+        for (String id : ids) {
+            if (id != null && !id.isBlank() && Identifier.tryParse(id.trim()) != null && !clean.contains(id.trim())) {
+                clean.add(id.trim());
+            }
+        }
+        return clean;
     }
 
     private static String sanitizeIdentifier(String value, String fallback) {

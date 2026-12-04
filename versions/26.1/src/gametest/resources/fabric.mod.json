@@ -26,7 +26,9 @@
       "com.xiaoming.hunterwildcard.test.IntroClientGameTest",
       "com.xiaoming.hunterwildcard.test.TrackRailClientGameTest",
       "com.xiaoming.hunterwildcard.test.StartOriginClientGameTest",
-      "com.xiaoming.hunterwildcard.test.TitleClientGameTest"
+      "com.xiaoming.hunterwildcard.test.TitleClientGameTest",
+      "com.xiaoming.hunterwildcard.test.PlaytestClientGameTest",
+      "com.xiaoming.hunterwildcard.test.SeatAndDropsClientGameTest"
     ]
   },
   "depends": {

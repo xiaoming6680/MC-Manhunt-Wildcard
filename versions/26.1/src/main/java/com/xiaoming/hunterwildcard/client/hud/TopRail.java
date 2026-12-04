@@ -8,11 +8,15 @@ import com.xiaoming.hunterwildcard.client.render.SupplyDropsClient;
 import com.xiaoming.hunterwildcard.game.GameState;
 import com.xiaoming.hunterwildcard.game.RunnerVictoryType;
 import com.xiaoming.hunterwildcard.network.CardHintsPayload;
+import com.xiaoming.hunterwildcard.network.TeamMarksPayload;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.ConfigSnapshot;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.SupplyDrop;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
@@ -38,12 +42,14 @@ import net.minecraft.world.phys.Vec3;
  * and the four cardinal points turning with the view. A hunter sees the runner the tracking compass follows as a face
  * in a blue frame, without name or distance, wherever the compass is kept in the inventory (same dimension only), and
  * where a runner left this dimension (Rift Tracker) as a hollow blue diamond; everyone sees supply drops as lime
- * diamonds, but a hunter sees a drop's distance only while it is near the centre so the numbers do not pile up. The
- * running card adds its own marks: where each runner stood at the last exposure scan (hollow blue, with the name; a
- * runner sees their own exposed spot in magenta, and a scan sweeps the rail once in four steps), the bounty runner's
- * face in a magenta frame with name and distance, the rally point as a lime square with the player gathered at. While
- * the tracking compass is blacked out (「静默」 or a Signal Jammer) static runs over a hunter's rail. Targets off the
- * rail become a chevron at its edge. Motion: the plate opens and closes in three width
+ * diamonds, but a hunter sees a drop's distance only while it is near the centre so the numbers do not pile up.
+ * Everyone sees the own side ({@link TeamMarks}): each teammate's face in a frame of the side's colour, the side's two
+ * nearest nether portals as purple diamonds and its end portals as teal squares, all with the distance. The running
+ * card adds its own marks: where each runner stood at the last exposure scan (hollow blue, with the name; a runner
+ * sees their own exposed spot in magenta, and a scan sweeps the rail once in four steps), the bounty runner's face in
+ * a magenta frame with name and distance, the rally point as a lime square with the player gathered at. While the
+ * tracking compass is blacked out (「静默」 or a Signal Jammer) static runs over a hunter's rail. Targets off the rail
+ * become a chevron at its edge. Motion: the plate opens and closes in three width
  * steps two frames apart; a marker appears with one inverted frame, and so does the tracking target when it changes; a
  * lime tick under the centre marks the heading once the rail is fully open.</li>
  * <li>Chips under the rail, one line each: waiting for the round, preparation clock, what the tracking compass cannot
@@ -61,6 +67,10 @@ final class TopRail {
     private static final long ALERT_OUT_MS = 2200L;
     private static final int ALERT_H = 34;
     private static final String COMPASS_TAG = "hunterwildcard_compass";
+    /** Nether portals of the own side shown at once: the nearest ones. */
+    private static final int NETHER_PORTALS_SHOWN = 2;
+    private static final int NETHER_PORTAL = 0xFFB25CFF;
+    private static final int END_PORTAL = 0xFF4FE0C0;
     private static final String COMPASS_KEY = HunterWildcardText.key("item.tracking_compass.");
     private static final String TARGET_KEY = HunterWildcardText.key("item.tracking_compass.targeting");
     private static final String ELSEWHERE_KEY = HunterWildcardText.key("item.tracking_compass.targeting_other_dimension");
@@ -202,6 +212,7 @@ final class TopRail {
         dropMarkers(f, track != null, rx, rw, cx, ppd);
         goalMarker(f, rx, rw, cx, ppd);
         cardMarkers(f, rx, rw, cx, ppd);
+        teamMarkers(f, rx, rw, cx, ppd);
         if (track != null && (track.mode() == Mode.TARGET || track.mode() == Mode.EXIT) && track.target() != null
                 && track.target().dimension().equals(f.dimension)) {
             trackMarker(f, track, rx, rw, cx, ppd);
@@ -292,6 +303,88 @@ final class TopRail {
         if (scan) {
             scanSweep(f, rx, rw, changed);
         }
+    }
+
+    /**
+     * The own side, in this dimension only: the side's end portals as teal squares, its two nearest nether portals as
+     * purple diamonds, and each teammate's face in a frame of the side's colour, all with the distance beside them. Off
+     * the rail they become chevrons at its ends, still with the distance. A teammate within 2 blocks of the camera is
+     * left out: that is the teammate a player waiting to respawn watches.
+     */
+    private static void teamMarkers(HudFrame f, int rx, int rw, int cx, float ppd) {
+        String here = f.dimension.identifier().toString();
+        List<TeamMarksPayload.Portal> nether = new ArrayList<>();
+        for (TeamMarksPayload.Portal portal : TeamMarks.portals()) {
+            if (!portal.dimension().equals(here)) {
+                continue;
+            }
+            if (portal.kind() == TeamMarksPayload.END) {
+                portalMarker(f, "end", portal, END_PORTAL, true, rx, rw, cx, ppd);
+            } else {
+                nether.add(portal);
+            }
+        }
+        nether.sort(Comparator.comparingDouble(p -> f.eye.distanceToSqr(p.x() + 0.5, f.eye.y, p.z() + 0.5)));
+        for (int i = 0; i < Math.min(NETHER_PORTALS_SHOWN, nether.size()); i++) {
+            portalMarker(f, "nether", nether.get(i), NETHER_PORTAL, false, rx, rw, cx, ppd);
+        }
+        int color = "hunter".equals(f.team) ? Ui.HUNT : Ui.RUN;
+        for (TeamMarksPayload.Mate mate : TeamMarks.mates()) {
+            if (!mate.dimension().equals(here)) {
+                continue;
+            }
+            int dist = distance(f, new BlockPos(mate.x(), mate.y(), mate.z()));
+            if (dist > 2) {
+                mateMarker(f, mate, Integer.toString(dist), color, rx, rw, cx, ppd);
+            }
+        }
+    }
+
+    private static void portalMarker(HudFrame f, String kind, TeamMarksPayload.Portal portal, int color, boolean square,
+                                     int rx, int rw, int cx, float ppd) {
+        BlockPos p = new BlockPos(portal.x(), portal.y(), portal.z());
+        double bearing = HudLayout.bearing(f.eye, p.getX() + 0.5, p.getZ() + 0.5);
+        String label = Integer.toString(distance(f, p));
+        marker(f, bearing, label, color, rx, rw, cx, ppd, -1L, square);
+        f.teamMarks.add(new GameHud.TeamMark(kind, railX(f, bearing, rx, rw, cx, ppd), offRail(f, bearing), "", label));
+    }
+
+    /** A teammate: the face in a frame of the side's colour with the distance beside it, or a chevron off the rail. */
+    private static void mateMarker(HudFrame f, TeamMarksPayload.Mate mate, String label, int color, int rx, int rw, int cx, float ppd) {
+        GuiGraphicsExtractor g = f.g;
+        int ry = HudLayout.RAIL_Y;
+        double bearing = HudLayout.bearing(f.eye, mate.x() + 0.5, mate.z() + 0.5);
+        boolean edge = offRail(f, bearing);
+        int x = railX(f, bearing, rx, rw, cx, ppd);
+        int lw = f.font.width(label);
+        int tx;
+        if (edge) {
+            boolean right = HudLayout.wrap180(bearing - f.yaw) > 0;
+            int ex = right ? rx + rw - 9 : rx + 4;
+            Ui.chevron(g, ex, ry + 4, right ? 1 : -1, color, 5);
+            tx = right ? ex - 4 - lw : ex + 7;
+        } else {
+            Ui.fill(g, x - 5, ry + 1, x + 5, ry + 11, color);
+            Ui.face(g, mate.name(), x - 4, ry + 2, 1);
+            tx = x + 7 + lw < rx + rw - 3 ? x + 7 : x - 7 - lw;
+        }
+        Ui.fill(g, tx - 1, ry + 1, tx + lw + 1, ry + 11, Ui.alpha(Ui.INK, 0.8F));
+        Ui.text(g, f.font, label, tx, ry + 2, Ui.PAPER, false);
+        f.teamMarks.add(new GameHud.TeamMark("mate", x, edge, mate.name(), label));
+    }
+
+    /** Whether a bearing is beyond the rail's ends (a chevron then stands for it). */
+    private static boolean offRail(HudFrame f, double bearing) {
+        return Math.abs(HudLayout.wrap180(bearing - f.yaw)) > 76;
+    }
+
+    /** The x of a bearing on the rail, or of the chevron at the end it falls off. */
+    private static int railX(HudFrame f, double bearing, int rx, int rw, int cx, float ppd) {
+        float rel = HudLayout.wrap180(bearing - f.yaw);
+        if (Math.abs(rel) <= 76) {
+            return Math.round(cx + rel * ppd);
+        }
+        return rel > 0 ? rx + rw - 7 : rx + 6;
     }
 
     private static void marker(HudFrame f, double bearing, String label, int color, int rx, int rw, int cx, float ppd, long markedAgo) {

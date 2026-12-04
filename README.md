@@ -55,7 +55,7 @@ A deck: click a card to flip it on or off. The lean bar above shows how the deck
 
 ### Display and result
 
-The Display page only affects your own client: HUD scale, background opacity, screen margin, kill feedback time, and switches for interface motion, flash effects, the status card and the mod's title screen, with a live preview. After a round the Result page plays back a timeline of wildcards, kills and eliminations, with the round's best player on the left.
+The Display page only affects your own client: HUD scale, background opacity, screen margin, kill feedback time, and switches for interface motion, flash effects, the status card, the teammate outline and the mod's title screen, with a live preview. After a round the Result page plays back a timeline of wildcards, kills and eliminations, with the round's best player on the left.
 
 | Display | Result |
 | --- | --- |
@@ -66,12 +66,12 @@ The Display page only affects your own client: HUD scale, background opacity, sc
 | | |
 | --- | --- |
 | ![Wildcard reveal](screenshot/2.0/en/reveal.webp) | **Wildcard reveal**: the card drops in and flips over to show its name, lean and effect, then shrinks to the top left with the time left. |
-| ![Rail and chips](screenshot/2.0/en/rail.webp) | **Compass rail**: marks supply drops, airdrop landing spots and the reach-location goal. Hunters also see the tracked runner's direction on it, marked by the runner's face; like the compass itself, it shows no name or distance. The tracking compass may be anywhere in the inventory; it need not be held or kept in the hotbar. While the compass is jammed, the runner is in another dimension or no runner can be tracked, the hint chip says so. During Deadline the hint chip shows the task; in the last 10 seconds before a wildcard, or while hunters are held during preparation, the hint chip turns into an alert. |
+| ![Rail and chips](screenshot/2.0/en/rail.webp) | **Compass rail**: marks supply drops, airdrop landing spots and the reach-location goal, as well as your teammates (face and distance) and the portals your side went through or opened (both ends of a nether portal and end portals, with their distance). Hunters also see the tracked runner's direction on it, marked by the runner's face; like the compass itself, it shows no name or distance. The tracking compass may be anywhere in the inventory; it need not be held or kept in the hotbar. While the compass is jammed, the runner is in another dimension or no runner can be tracked, the hint chip says so. During Deadline the hint chip shows the task; in the last 10 seconds before a wildcard, or while hunters are held during preparation, the hint chip turns into an alert. |
 | ![Space Shift](screenshot/2.0/en/swap.webp) | **Swap**: the moment Space Shift swaps everyone, a lightning-like white flash hides the cut; the new spot then shows through, pulled toward the centre with streaks and colour fringes, while two rings sweep out to the corners and the view shakes. It is over in about half a second, and the HUD stays sharp throughout. |
 | ![Spectating a teammate](screenshot/2.0/spectate.webp) | **Waiting to respawn**: the band opens from a magenta line, shows the countdown and lives left, and a fuse along its bottom burns in from both ends; the camera follows a living teammate, or flies free when nobody is left. |
-| ![Respawn](screenshot/2.0/en/revive.webp) | **Respawn**: a lime slab opens from the middle with "Respawned", chevrons rise at both sides, then the band folds away. When the last life is gone, "ELIMINATED" is stamped in. |
+| ![Respawn](screenshot/2.0/en/revive.webp) | **Respawn**: a lime slab opens from the middle with "Respawned", chevrons rise at both sides, then the band folds away. When the last life is gone, "ELIMINATED" is stamped in; after 4 seconds it moves up under the compass rail and stays there until the round ends. |
 
-The kill feed and point tickets appear at the top right (the attacker's name on a team-colored slab, the victim's struck through); the status card on the left states both sides' goals (**H** shows or hides it). Killing an opponent strikes the killer's view like lightning: it flashes white twice and leaves a lime afterglow, while the view pushes in, shakes and darkens at the edges; the HUD is not affected. With "Flash effects" turned off on the Display page, the white and the lime are left out.
+The kill feed and point tickets appear at the top right (the attacker's name on a team-colored slab, the victim's struck through); the status card on the left states both sides' goals (**H** shows or hides it). During a round, teammates show an outline in their side's colour, also through blocks; it is not shown while Who Are You? is active. Killing an opponent strikes the killer's view like lightning: it flashes white twice and leaves a lime afterglow, while the view pushes in, shakes and darkens at the edges; the HUD is not affected. With "Flash effects" turned off on the Display page, the white and the lime are left out.
 
 ## Points shop
 
@@ -140,11 +140,27 @@ The Duel! wildcard picks a random hunter and a random runner and takes them to a
 | --- | --- |
 | ![Duel countdown](screenshot/2.0/duel-countdown.webp) | ![Duel fight](screenshot/2.0/duel-fight.webp) |
 
+## Against stalling
+
+- **Stalemate duel**: when the nearest hunter and runner stay within 200 blocks of each other in the Overworld or the Nether for 180 seconds without hurting each other (a runner circling in a boat, for example), the two go to a duel under the rules above; both are warned 30 seconds before. The count starts again when they fight, when they are more than 200 blocks apart or when someone is in the End; while a wildcard is being revealed or runs, the duel waits until it ends.
+- **Late stage**: 45 minutes into a round, the round enters its late stage until it ends: blazes and endermen killed by runners always drop a blaze rod or an ender pearl, the hunters' tracking compasses update every second, and wildcards come twice as often.
+
+The seconds, blocks and minutes can be changed in `config/hunterwildcard.json` (`stalemateDuelSeconds`, `stalemateDuelBlocks`, `lateGameMinutes`); 0 seconds or 0 minutes switches that part off.
+
+## Death drops and disconnects
+
+- **Death drops**: the Rules page sets Drop, Partial or Keep for each side; both start at Drop. With Partial, half of the slots holding items (armour and offhand included) drop, picked at random, and the rest stays with the player after respawning. Runners always keep blaze rods, blaze powder, ender pearls and eyes of ender, and the hunters' tracking compass never drops.
+- **Held seats**: a participant who loses the connection keeps their seat for 5 minutes. Side, lives left, the respawn wait and the items kept from a death stay as they were, and reconnecting within that time puts them back on their side. While a seat is held, a side whose members are all offline does not lose; once the time runs out, the player leaves their side. A runner who disconnects within 15 seconds of a hunter's hit counts as dead, and the kill goes to that hunter. While the seat is held, the console's Match page lists the player with the time left and their teammates' status card counts it down; losing the connection, reconnecting and the release of the seat each show a card at the top right.
+
+The share that drops, the items always kept and the grace time can be changed in `config/hunterwildcard.json` (`deathDropPartialPercent`, `runnerDeathKeepItems`, `hunterDeathKeepItems`, `reconnectGraceSeconds`); a grace time of 0 holds no seats.
+
 ## Wildcards
 
 2.0 has 30 wildcards in four categories: combat, mobility, vision, and world & items. World Tilt, Backrooms! and Duel! are big events: they are drawn less often, at most once per round, and never while someone is in the End.
 
-**Adaptive draw** on the rules page is on by default. While the nearest hunter and runner are more than 300 blocks apart or in different dimensions, melee cards (Last Stand, Weapon Overheat, Stay Away!, Shadow Step, Sneak Freeze, Drop Bomb, Who Are You?) are not drawn. Runners count as behind when their lives are below half or a runner died in the last 3 minutes; hunters count as behind when no runner died for 5 minutes and the sides are more than 500 blocks apart, or when a runner is in the End. When exactly one side is behind, cards leaning towards it weigh 3 times as much and cards leaning towards the other side a quarter.
+Each wildcard is drawn at most once per cycle; once every drawable wildcard has come, a new cycle starts.
+
+**Adaptive draw** on the rules page is on by default. While the nearest hunter and runner are more than 64 blocks apart or in different dimensions, melee cards (Last Stand, Weapon Overheat, Stay Away!, Shadow Step, Sneak Freeze, Drop Bomb, Who Are You?, Wind Charge Brawl) are not drawn. Runners count as behind when their lives are below half or a runner died in the last 3 minutes; hunters count as behind when no runner died for 5 minutes and the sides are more than 500 blocks apart, or when a runner is in the End. When exactly one side is behind, cards leaning towards it weigh 3 times as much and cards leaning towards the other side a quarter. Once the wildcards drawn in the round lean towards one side 2 cards more than towards the other, that side's cards weigh a quarter until the count is level again.
 
 | World Tilt | Backrooms! |
 | --- | --- |
@@ -167,12 +183,12 @@ The Duel! wildcard picks a random hunter and a random runner and takes them to a
 | Combat | Underdog | Neutral | On each side, the player with the most deaths gets double max health plus Resistance II, Strength II and Speed II until the card ends |
 | Mobility | Flash | Runner | Everyone gets Speed X |
 | Mobility | Shadow Step | Runner | Dodges a hit and blinks to a safe spot 6–16 blocks away; 3 dodges each, one back every 20 seconds. Dodges left and the time to the next one show under the wildcard card |
-| Mobility | Space Shift | Neutral | At intervals, everyone in a dimension swaps to another player's position, always onto safe ground. The time to the next swap shows under the wildcard card |
+| Mobility | Space Shift | Hunter | At intervals, everyone in a dimension swaps to another player's position, always onto safe ground. The time to the next swap shows under the wildcard card |
 | Mobility | Portals | Hunter | Hunters and runners are paired first; a single-use rift gate near each leads to the other |
 | Mobility | Pearl Frenzy | Runner | A temporary Ender Pearl every 20 seconds, up to 8, with possible side effects; unused grants are taken back at the end, your own pearls stay |
 | Mobility | Wind Charge Brawl | Neutral | Wind Charges at intervals, with stronger blasts |
 | Mobility | Hunger Chase | Runner | Eating any food grants Speed X for 15 seconds |
-| Mobility | Rubber Band | Neutral | The farther hunters are from the nearest runner, the faster they run: Speed III, VI and X from 100, 300 and 800 blocks; runners get Speed V when a hunter comes within 32 blocks |
+| Mobility | Rubber Band | Hunter | The farther hunters are from the nearest runner, the faster they run: Speed III, VI and X from 100, 300 and 800 blocks; runners get Speed V when a hunter comes within 32 blocks |
 | Mobility | Airdrop | Hunter | While the nearest runner is more than 200 blocks away, hunters get an Airdrop Beacon every 45 seconds; 3 seconds after use it lands them 40–70 blocks from that runner. The landing spot shows on the compass rail in advance, and the runner is warned. The hunter and the warned runners see the time to landing under the wildcard card |
 | Vision | Still Glow | Hunter | Standing still for over 1 second makes you glow until 5 seconds after you move; every second a runner stands still gives all hunters 2 more seconds of Speed V, up to 30 seconds |
 | Vision | Sneak Freeze | Runner | Sneaking makes you invisible and invulnerable but unable to move; up to 5 seconds, then a 15-second cooldown. The freeze and the cooldown show under the wildcard card |
@@ -296,7 +312,7 @@ Minecraft `26.1–26.2`（2.0）· `1.21.1–1.21.11`（1.4.6）· Fabric · 30 
 
 ### 显示与结算
 
-「显示」页只影响本机：HUD 缩放、透明度、边距、反馈停留时间，以及动效、闪光、状态卡与模组主界面开关，右侧实时预览。对局结束后进入「结算」页：时间轴逐个弹出外卡、击杀与出局，左侧是本局最佳玩家。
+「显示」页只影响本机：HUD 缩放、透明度、边距、反馈停留时间，以及动效、闪光、状态卡、队友轮廓与模组主界面开关，右侧实时预览。对局结束后进入「结算」页：时间轴逐个弹出外卡、击杀与出局，左侧是本局最佳玩家。
 
 | 显示 | 结算 |
 | --- | --- |
@@ -307,12 +323,12 @@ Minecraft `26.1–26.2`（2.0）· `1.21.1–1.21.11`（1.4.6）· Fabric · 30 
 | | |
 | --- | --- |
 | ![外卡揭晓](screenshot/2.0/zh/reveal.webp) | **外卡揭晓**：卡牌落下、翻面，写明名称、倾向与效果；生效后缩到左上角，显示剩余时间。 |
-| ![罗盘条与提示条](screenshot/2.0/zh/rail.webp) | **罗盘条**：标出补给空投、空降落点与「到达指定地点」的目标点。猎人另可在罗盘条上看到追踪目标的方向，以其头像标出，与指南针一样不显示名字与距离；追踪指南针放在背包任意位置即可，无须拿在手上或放在快捷栏。信号受到干扰、目标位于其他维度或当前没有可追踪的逃亡者时，由提示条说明。限时任务期间，提示条显示任务内容；下一张外卡最后 10 秒、猎人准备阶段被限制时，提示条变为警示样式。 |
+| ![罗盘条与提示条](screenshot/2.0/zh/rail.webp) | **罗盘条**：标出补给空投、空降落点与「到达指定地点」的目标点，以及本方队友（头像与距离）和本方经过或激活的传送门（下界传送门的两端与末地传送门，附距离）。猎人另可在罗盘条上看到追踪目标的方向，以其头像标出，与指南针一样不显示名字与距离；追踪指南针放在背包任意位置即可，无须拿在手上或放在快捷栏。信号受到干扰、目标位于其他维度或当前没有可追踪的逃亡者时，由提示条说明。限时任务期间，提示条显示任务内容；下一张外卡最后 10 秒、猎人准备阶段被限制时，提示条变为警示样式。 |
 | ![空间波动](screenshot/2.0/zh/swap.webp) | **换位**：「空间波动」交换位置的瞬间，画面像被闪电劈中一样闪白，遮住传送的切换；随后新位置显现，画面向中心收拢并带着残影与色边，两圈波纹从中心扫向四角，同时震动，约半秒后恢复。HUD 始终保持清晰。 |
 | ![观察队友](screenshot/2.0/spectate.webp) | **复活等待**：横幅从一条品红线展开，中间显示倒计时与剩余生命，底边引线从两端烧向中间；镜头跟随存活队友，没有队友时自由观察。 |
-| ![复活](screenshot/2.0/zh/revive.webp) | **复活**：青柠色斜块从中间展开写出「已复活」，两侧箭头上升，随后横幅折起。生命用尽时「已出局」盖章落下。 |
+| ![复活](screenshot/2.0/zh/revive.webp) | **复活**：青柠色斜块从中间展开写出「已复活」，两侧箭头上升，随后横幅折起。生命用尽时「已出局」盖章落下，4 秒后收到罗盘条下方，保留至本局结束。 |
 
-右上角是击杀播报（攻击者名放在阵营色斜块上，被击败者名被划去）与积分票根；左侧状态卡写明双方目标（按 **H** 显示或隐藏）。击败对手时，击杀者的世界画面像闪电劈下一样连闪两次白光并留下青柠色余光，同时推近、震动、四周压暗，HUD 不受影响；在「显示」页关闭「闪光效果」后不再闪白与变色。
+右上角是击杀播报（攻击者名放在阵营色斜块上，被击败者名被划去）与积分票根；左侧状态卡写明双方目标（按 **H** 显示或隐藏）。对局中队友以本方颜色显示轮廓，隔着方块亦可看见；「你是谁？」生效期间不显示。击败对手时，击杀者的世界画面像闪电劈下一样连闪两次白光并留下青柠色余光，同时推近、震动、四周压暗，HUD 不受影响；在「显示」页关闭「闪光效果」后不再闪白与变色。
 
 ## 积分商城
 
@@ -381,11 +397,27 @@ Minecraft `26.1–26.2`（2.0）· `1.21.1–1.21.11`（1.4.6）· Fabric · 30 
 | --- | --- |
 | ![决斗倒计时](screenshot/2.0/duel-countdown.webp) | ![决斗交战](screenshot/2.0/duel-fight.webp) |
 
+## 防止拖延
+
+- **僵持决斗**：最近的猎人与逃亡者在主世界或下界相距 200 格以内、连续 180 秒互不造成伤害时（例如逃亡者乘船绕圈），二人进入决斗，规则同上；结束前 30 秒双方收到提醒。双方交手、相距超过 200 格或有人进入末地时重新计时；有外卡正在揭晓或生效时，决斗推迟到其结束后。
+- **收束阶段**：对局进行 45 分钟后进入收束阶段，持续至本局结束：逃亡者击杀的烈焰人必定掉落烈焰棒、末影人必定掉落末影珍珠，猎人的追踪指南针每秒刷新，外卡间隔减半。
+
+秒数、距离与分钟数可在 `config/hunterwildcard.json` 中调整（`stalemateDuelSeconds`、`stalemateDuelBlocks`、`lateGameMinutes`），秒数或分钟数设为 0 即关闭该项。
+
+## 死亡掉落与掉线
+
+- **死亡掉落**：规则页可为双方分别设置「掉落」「部分」「保留」，默认为「掉落」。选择「部分」时，从有物品的格子（含盔甲栏与副手）中随机选取一半掉落，其余物品复活后仍在身上；逃亡者的烈焰棒、烈焰粉、末影珍珠与末影之眼始终保留，猎人的追踪指南针不会掉落。
+- **掉线保留席位**：参战玩家断开连接后，席位保留 5 分钟，阵营、剩余生命、复活等待与死亡时保留的物品均不变，期间重新连接即回到原阵营继续对局。保留期间，一方成员全部离线不判负；超过保留时间仍未重新连接的，移出所在阵营。逃亡者在受到猎人攻击后 15 秒内断开连接的，按死亡处理，击杀记给该猎人。保留期间，控制台对局页列出该玩家及剩余保留时间，同阵营玩家的状态卡显示倒计时；断开连接、重新连接与席位释放时，右上角均有提示。
+
+掉落比例、始终保留的物品与保留时间可在 `config/hunterwildcard.json` 中调整（`deathDropPartialPercent`、`runnerDeathKeepItems`、`hunterDeathKeepItems`、`reconnectGraceSeconds`），保留时间设为 0 即不保留席位。
+
 ## 外卡
 
 2.0 共 30 张外卡，分战斗、机动、视野、环境与道具四类。「地动山摇」「后室！」「决斗！」为大事件：抽中概率较低，每局最多一次，有人在末地时不会抽出。
 
-规则页的「按局势抽卡」默认开启。最近的猎人与逃亡者相距 300 格以上或不在同一维度时，不抽近战类外卡（背水一战、武器过热、别过来！、移形换影、潜行冻结、掉落物炸弹、你是谁？）。逃亡者剩余生命不足一半或 3 分钟内有逃亡者阵亡时，视为逃亡者落后；5 分钟内无逃亡者阵亡且双方相距 500 格以上，或有逃亡者进入末地时，视为猎人落后。只有一方落后时，利于该方的外卡抽中权重乘 3，利于另一方的乘 0.25。
+每张外卡在一轮中只抽出一次，所有可抽的外卡都抽过后开始新一轮。
+
+规则页的「按局势抽卡」默认开启。最近的猎人与逃亡者相距 64 格以上或不在同一维度时，不抽近战类外卡（背水一战、武器过热、别过来！、移形换影、潜行冻结、掉落物炸弹、你是谁？、风弹乱斗）。逃亡者剩余生命不足一半或 3 分钟内有逃亡者阵亡时，视为逃亡者落后；5 分钟内无逃亡者阵亡且双方相距 500 格以上，或有逃亡者进入末地时，视为猎人落后。只有一方落后时，利于该方的外卡抽中权重乘 3，利于另一方的乘 0.25。本局已抽出的外卡中，利于某一方的比利于另一方的多 2 张时，该方外卡的权重乘 0.25，直至双方张数持平。
 
 | 地动山摇 | 后室！ |
 | --- | --- |
@@ -408,12 +440,12 @@ Minecraft `26.1–26.2`（2.0）· `1.21.1–1.21.11`（1.4.6）· Fabric · 30 
 | 战斗 | 不屈 | 中立 | 双方各自死亡次数最多的玩家生命上限翻倍，并获得抗性提升 II、力量 II 与速度 II，直至外卡结束 |
 | 机动 | 闪电侠 | 利逃亡者 | 全体玩家速度 X |
 | 机动 | 移形换影 | 利逃亡者 | 受到伤害时闪避该次伤害，并传送到 6～16 格外的安全位置；每人 3 次，每 20 秒恢复 1 次；外卡卡片下方显示剩余次数与恢复倒计时 |
-| 机动 | 空间波动 | 中立 | 定期随机交换同一维度内所有玩家的位置，只落在安全地点；外卡卡片下方显示下次交换的倒计时 |
+| 机动 | 空间波动 | 利猎人 | 定期随机交换同一维度内所有玩家的位置，只落在安全地点；外卡卡片下方显示下次交换的倒计时 |
 | 机动 | 传送门 | 利猎人 | 猎人与逃亡者优先两两配对，各自附近出现一次性裂隙门，通往同组另一人 |
 | 机动 | 珍珠狂潮 | 利逃亡者 | 每 20 秒发放一颗临时末影珍珠，最多 8 颗，投掷可能有副作用；结束时收回未用的赠送珍珠，自有珍珠保留 |
 | 机动 | 风弹乱斗 | 中立 | 定期发放风弹，爆炸更强 |
 | 机动 | 饥饿追逐 | 利逃亡者 | 吃任意食物获得 15 秒速度 X |
-| 机动 | 橡皮筋 | 中立 | 猎人离最近的逃亡者越远速度越高：100、300、800 格以上分别为速度 III、VI、X；有猎人进入 32 格内时，逃亡者获得速度 V |
+| 机动 | 橡皮筋 | 利猎人 | 猎人离最近的逃亡者越远速度越高：100、300、800 格以上分别为速度 III、VI、X；有猎人进入 32 格内时，逃亡者获得速度 V |
 | 机动 | 空降 | 利猎人 | 最近的逃亡者在 200 格外时，猎人每 45 秒获得一枚空降信标，使用后 3 秒落在该逃亡者 40～70 格处；落点提前标在罗盘条上，该逃亡者收到预警；猎人与收到预警的逃亡者在外卡卡片下方看到降落倒计时 |
 | 视野 | 静止发光 | 利猎人 | 原地不动超过 1 秒就发光，重新移动后仍持续 5 秒；逃亡者每静止 1 秒，所有猎人获得 2 秒速度 V，最多累积 30 秒 |
 | 视野 | 潜行冻结 | 利逃亡者 | 潜行时隐身且无敌但不能移动，每次最多 5 秒，之后冷却 15 秒；外卡卡片下方显示冻结与冷却时间 |

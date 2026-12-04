@@ -6,6 +6,7 @@ import static com.xiaoming.hunterwildcard.client.console.RuleWidgets.locked;
 import static com.xiaoming.hunterwildcard.client.console.RuleWidgets.tr;
 
 import com.xiaoming.hunterwildcard.config.ModConfig;
+import com.xiaoming.hunterwildcard.wildcard.DrawWeighting;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -521,17 +522,19 @@ final class RulesPage {
         String key = "runner".equals(team) ? "runnerDrop" : "hunterDrop";
         Ui.text(g, font, tr("console.rules.label.items"), x + 6, dy + 2, Ui.MUTED, false);
         widgets.changeDot(g, key, x + 2, dy + 5);
-        String[][] opts = {{"DROP", tr("console.rules.drop.DROP")}, {"KEEP", tr("console.rules.drop.KEEP")}};
+        String[][] opts = {{"DROP", tr("console.rules.drop.DROP")}, {"PARTIAL", tr("console.rules.drop.PARTIAL")},
+                {"KEEP", tr("console.rules.drop.KEEP")}};
         int sx = x + 6 + labelCol;
         int segW = widgets.segWidth(opts, 52, x + w - 4 - sx);
         widgets.segmented(g, key, sx, dy, segW, 12, opts, v -> RulesDraft.setDrop(team, v));
-        String note = tr("console.rules.drop_note." + RulesDraft.value(key));
+        int percent = RulesDraft.d().deathDropPartialPercent;
+        String note = tr("console.rules.drop_note." + RulesDraft.value(key), percent);
         int after = sx + segW + 4;
         if (after + font.width(note) <= x + w - 4) {
             Ui.text(g, font, note, after, dy + 2, Ui.DIM, false);
         }
         if (c.mouseIn(x + 6, dy - 2, sx + segW, dy + 14)) {
-            widgets.tip(180, tr("console.rules.drop_desc." + team));
+            widgets.tip(180, tr("console.rules.drop_desc." + team, percent));
         }
     }
 
@@ -558,7 +561,8 @@ final class RulesPage {
         x += w[1] + 4;
         ruleChip(g, "adaptiveDraw", x, y, w[2], 22, "dice", titles[2], states[2], draw,
                 () -> RulesDraft.d().adaptiveWildcardDraw = !draw,
-                tr("console.rules.chip.adaptive_draw_tip", times(d.drawBehindWeightPercent), times(d.drawAheadWeightPercent)));
+                tr("console.rules.chip.adaptive_draw_tip", times(d.drawBehindWeightPercent), times(d.drawAheadWeightPercent),
+                        DrawWeighting.TILT_AT));
         x += w[2] + 4;
         ruleChip(g, "encounterCards", x, y, w[3], 22, "xsword", titles[3], states[3], encounter,
                 () -> RulesDraft.d().encounterCards = !encounter,

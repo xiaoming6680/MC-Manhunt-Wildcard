@@ -291,7 +291,11 @@ public class EncounterManager {
         return candidates;
     }
 
-    /** Cards drawn earlier this round weigh less, and the weighted draw's lean applies as for the situation deck. */
+    /**
+     * Cards drawn earlier this round weigh less, and the weighted draw's lean by the situation applies as for the
+     * situation deck. The round's tally of leaning cards ({@link DrawWeighting.Tally}) counts the situation deck only:
+     * a fight's card helps the fighters for a few seconds, and counting it would hold back the other deck's cards.
+     */
     private WildcardRule pick(GameContext context, List<WildcardRule> candidates) {
         ModConfig config = context.getConfig();
         DrawWeighting.Situation situation = config.adaptiveWildcardDraw ? situationSource.apply(context) : DrawWeighting.Situation.EVEN;
@@ -300,7 +304,7 @@ public class EncounterManager {
         for (int i = 0; i < candidates.size(); i++) {
             WildcardRule rule = candidates.get(i);
             WildcardCatalog.Card card = WildcardCatalog.get(rule.getName());
-            weights[i] = DrawWeighting.leanFactor(card.lean(), situation, config) / (1 + drawCounts.getOrDefault(rule.getName(), 0));
+            weights[i] = DrawWeighting.leanFactor(card.lean(), situation, null, config) / (1 + drawCounts.getOrDefault(rule.getName(), 0));
             total += weights[i];
         }
         Random random = context.getRandom();

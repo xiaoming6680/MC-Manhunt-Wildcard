@@ -18,9 +18,9 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  * slab slides in from the left fast-then-slow with the card's icon and name, under an ink tag naming the deck. It holds
  * for a second and a half and folds in three steps.</li>
  * <li>Strip, while the fight runs: centred under the compass rail and its chips, within their width, so it never runs
- * under the situation card beside them; whatever hangs below the rail moves down for it. A magenta head with the icon
- * and the name; the fighters' faces, hunters in red frames and runners in blue ones, this player's frame in paper; the
- * time until the fight calms down. Under it the calm fuse, which shrinks between hits, turns magenta in its last five
+ * under the situation card beside them; whatever hangs below the rail (the boss bars, the countdown and reveal of a
+ * situation card) moves down for it. A magenta head with the icon and the name; the fighters' faces, hunters in red
+ * frames and runners in blue ones, this player's frame in paper; the time until the fight calms down. Under it the calm fuse, which shrinks between hits, turns magenta in its last five
  * seconds and fills paper for one frame when a hit refills it. While 「不屈」 boosts this player's side a lime line
  * says so.</li>
  * <li>End: a grey plate with the reason the fight ended stays for a moment in the strip's place, then folds.</li>
@@ -58,7 +58,10 @@ public final class EncounterHud {
         underdog = boosted;
     }
 
-    /** The strip (or the end plate) under the compass rail; moves {@link HudFrame#topBottom} below it. */
+    /**
+     * The strip (or the end plate) under the compass rail; moves {@link HudFrame#topBottom} (the vanilla boss bars) and
+     * {@link HudFrame#slotY} (a situation card's countdown and reveal, the drop alert) below it.
+     */
     static void renderStrip(HudFrame f) {
         String card = EncounterClient.memberCard();
         long sinceEnd = f.now - EncounterClient.endedAt();
@@ -75,6 +78,7 @@ public final class EncounterHud {
         int bottom = ending ? endPlate(f, left, right, top, sinceEnd) : strip(f, card, left, right, top);
         if (bottom > top) {
             f.topBottom = bottom;
+            f.slotY = Math.max(f.slotY, bottom + 6);
         }
         if (ending && endedFor != EncounterClient.endedAt()) {
             endedFor = EncounterClient.endedAt();

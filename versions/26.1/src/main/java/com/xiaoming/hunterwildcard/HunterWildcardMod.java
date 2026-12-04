@@ -28,6 +28,7 @@ public class HunterWildcardMod implements ModInitializer {
         HunterWildcardPackets.registerPayloadTypes();
         com.xiaoming.hunterwildcard.network.CardHintsPayload.registerType();
         com.xiaoming.hunterwildcard.network.EncounterPayload.registerType();
+        com.xiaoming.hunterwildcard.network.TeamMarksPayload.registerType();
         com.xiaoming.hunterwildcard.network.FxBurstPayload.registerType();
         com.xiaoming.hunterwildcard.network.FxMarksPayload.registerType();
         com.xiaoming.hunterwildcard.network.LobbyStatePayload.registerType();

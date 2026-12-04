@@ -1,6 +1,5 @@
 package com.xiaoming.hunterwildcard.test;
 
-import com.google.gson.JsonObject;
 import com.xiaoming.hunterwildcard.compass.CompassTracker;
 import com.xiaoming.hunterwildcard.config.ModConfig;
 import com.xiaoming.hunterwildcard.duel.Arena;
@@ -12,7 +11,6 @@ import com.xiaoming.hunterwildcard.game.GameState;
 import com.xiaoming.hunterwildcard.team.PlayerRole;
 import com.xiaoming.hunterwildcard.team.TeamManager;
 import com.xiaoming.hunterwildcard.wildcard.CardItems;
-import com.xiaoming.hunterwildcard.wildcard.DrawWeighting;
 import com.xiaoming.hunterwildcard.wildcard.WildcardCatalog;
 import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
 import com.xiaoming.hunterwildcard.wildcard.rules.BloodRageRule;
@@ -96,7 +94,6 @@ public final class CardTuningClientGameTest implements FabricClientGameTest {
             world.getServer().runOnServer(server -> {
                 clientId = server.getPlayerList().getPlayers().getFirst().getUUID();
                 defaults();
-                migration();
                 decks();
                 overheat(server);
                 silenceCompass(server);
@@ -115,35 +112,8 @@ public final class CardTuningClientGameTest implements FabricClientGameTest {
 
     private static void defaults() {
         ModConfig config = new ModConfig();
-        check(config.hunterRadarWarningDistance == 64, "Hunter radar warns from 64 blocks: " + config.hunterRadarWarningDistance);
-        check(config.pearlFrenzyMaxPearls == 8 && config.pearlFrenzyIntervalSeconds == 20,
-                "Pearl frenzy hands a pearl every 20 s up to 8: " + config.pearlFrenzyIntervalSeconds + " / " + config.pearlFrenzyMaxPearls);
         check(DropBombRule.EXPLOSION_POWER == 3.0F, "Drop bombs blast like a creeper: " + DropBombRule.EXPLOSION_POWER);
         check(DuelKit.ARROWS == 16 && DuelKit.STEAK == 8 && DuelRule.RUNNER_WIN_LIVES == 1, "Duel kit and reward");
-    }
-
-    private static void migration() {
-        ModConfig old = new ModConfig();
-        old.hunterRadarWarningDistance = 40;
-        old.pearlFrenzyMaxPearls = 4;
-        old.pearlFrenzyIntervalSeconds = 45;
-        ModConfig.followNewDefaults(new JsonObject(), old);
-        check(old.hunterRadarWarningDistance == 64 && old.pearlFrenzyMaxPearls == 8
-                && old.pearlFrenzyIntervalSeconds == 20, "A file without a revision still at the old defaults takes the new ones");
-
-        ModConfig custom = new ModConfig();
-        custom.hunterRadarWarningDistance = 50;
-        custom.pearlFrenzyMaxPearls = 6;
-        ModConfig.followNewDefaults(new JsonObject(), custom);
-        check(custom.hunterRadarWarningDistance == 50 && custom.pearlFrenzyMaxPearls == 6,
-                "Values the owner changed are kept");
-
-        ModConfig current = new ModConfig();
-        current.hunterRadarWarningDistance = 40;
-        JsonObject revised = new JsonObject();
-        revised.addProperty("configRevision", ModConfig.CONFIG_REVISION);
-        ModConfig.followNewDefaults(revised, current);
-        check(current.hunterRadarWarningDistance == 40, "A file already at the current revision is left as it is");
     }
 
     private static void decks() {

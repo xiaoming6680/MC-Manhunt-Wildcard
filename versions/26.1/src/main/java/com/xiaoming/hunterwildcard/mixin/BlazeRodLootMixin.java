@@ -3,6 +3,7 @@ package com.xiaoming.hunterwildcard.mixin;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.xiaoming.hunterwildcard.game.GameManager;
+import com.xiaoming.hunterwildcard.game.LateGame;
 import com.xiaoming.hunterwildcard.wildcard.rules.HarvestRule;
 import org.spongepowered.asm.mixin.Mixin;
 
@@ -14,13 +15,15 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Blaze;
+import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.storage.loot.LootTable;
 
 /**
  * Override rod success chance while retaining player-kill eligibility and other loot. While the harvest card runs,
- * its fixed blaze rod and ender pearl drops take precedence (see {@link HarvestRule#rewriteMobLoot}).
+ * its fixed blaze rod and ender pearl drops take precedence (see {@link HarvestRule#rewriteMobLoot}). In the late game
+ * a blaze or an enderman killed by a runner drops at least one rod or pearl ({@link LateGame#guaranteeDrops}).
  */
 @Mixin(LivingEntity.class)
 public class BlazeRodLootMixin {
@@ -35,16 +38,23 @@ public class BlazeRodLootMixin {
             return;
         }
         var config = GameManager.getInstance().getConfig();
-        if (!((Object) this instanceof Blaze blaze) || !causedByPlayer || !config.blazeRodChanceEnabled
-                || !key.identifier().equals(Identifier.withDefaultNamespace("entities/blaze"))) {
+        boolean rodChance = (Object) this instanceof Blaze && causedByPlayer && config.blazeRodChanceEnabled
+                && key.identifier().equals(Identifier.withDefaultNamespace("entities/blaze"));
+        boolean late = GameManager.getInstance().isLateGame() && ((Object) this instanceof Blaze || (Object) this instanceof EnderMan);
+        if (!rodChance && !late) {
             original.call(world, source, causedByPlayer, key, consumer);
             return;
         }
         var drops = new ArrayList<ItemStack>();
         original.call(world, source, causedByPlayer, key, (Consumer<ItemStack>) drops::add);
-        boolean success = blaze.getRandom().nextInt(100) < Math.clamp(config.blazeRodChancePercent, 0, 100);
-        if (!success) drops.removeIf(stack -> stack.is(Items.BLAZE_ROD));
-        else if (drops.stream().noneMatch(stack -> stack.is(Items.BLAZE_ROD) && !stack.isEmpty())) drops.add(new ItemStack(Items.BLAZE_ROD));
+        if (rodChance) {
+            boolean success = ((LivingEntity) (Object) this).getRandom().nextInt(100) < Math.clamp(config.blazeRodChancePercent, 0, 100);
+            if (!success) drops.removeIf(stack -> stack.is(Items.BLAZE_ROD));
+            else if (drops.stream().noneMatch(stack -> stack.is(Items.BLAZE_ROD) && !stack.isEmpty())) drops.add(new ItemStack(Items.BLAZE_ROD));
+        }
+        if (late) {
+            LateGame.guaranteeDrops((LivingEntity) (Object) this, source, drops);
+        }
         drops.forEach(consumer);
     }
 }

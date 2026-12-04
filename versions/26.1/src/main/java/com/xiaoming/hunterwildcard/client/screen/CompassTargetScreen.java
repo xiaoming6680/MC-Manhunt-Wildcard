@@ -24,15 +24,15 @@ import org.lwjgl.glfw.GLFW;
 
 /**
  * Tracking target picker, drawn as a radar: the hunter in the centre, runners as blips placed by their direction
- * relative to the view and their distance (600 blocks to the edge; runners in another dimension sit on the rim),
- * and a list on the right with "nearest runner" first.
+ * relative to the view on the middle ring (runners in another dimension sit on the rim behind), and a list on the right
+ * with "nearest runner" first. Like the compass, it gives no distance: the server sends directions and a nearness rank
+ * only.
  *
  * <p>Motion: the range rings appear one after another with a one-frame white flash; a three-line sweep turns once
  * every 2.4 s and pings each blip it passes; choosing a target closes a lock frame on it in three steps and draws a
  * dotted line to it, and the current target's name pops in the header.</p>
  */
 public class CompassTargetScreen extends Screen {
-    private static final int RADAR_MAX = 600;
     private static final UUID NEAREST = new UUID(0L, 0L);
 
     private record Hit(int x1, int y1, int x2, int y2, UUID target) {
@@ -90,7 +90,7 @@ public class CompassTargetScreen extends Screen {
         return net.minecraft.locale.Language.getInstance().has(key) ? net.minecraft.client.resources.language.I18n.get(key) : path;
     }
 
-    /** The entry the lock frame sits on: the chosen runner, or for "nearest" the closest one in this dimension. */
+    /** The entry the lock frame sits on: the chosen runner, or for "nearest" the closest one in this dimension (rank 1). */
     private CompassTargetEntry lockedEntry() {
         CompassTargetEntry best = null;
         for (CompassTargetEntry entry : payload.entries()) {
@@ -186,14 +186,10 @@ public class CompassTargetScreen extends Screen {
                 int y = (int) Math.round(cy - Math.cos(rad) * rr);
                 Ui.fill(g, x, y, x + 1, y + 1, color);
             }
-            if (i < 2) {
-                Ui.text(g, font, String.valueOf(Math.round(RADAR_MAX * rings[i])), cx + 2, cy - rr + 1, Ui.DIM, false);
-            }
         }
         Ui.fill(g, cx - r, cy, cx + r + 1, cy + 1, Ui.alpha(Ui.PAPER, 0.06F));
         Ui.fill(g, cx, cy - r, cx + 1, cy + r + 1, Ui.alpha(Ui.PAPER, 0.06F));
         Ui.textCentered(g, font, tr("console.target.ahead"), cx, cy - r - 10, Ui.MUTED, false);
-        Ui.text(g, font, tr("console.target.blocks"), cx + 4 + font.width(String.valueOf(RADAR_MAX / 3)), cy - Math.round(r / 3F) + 1, Ui.DIM, false);
         double sweep = Ui.reduce() ? 0 : (Ui.now() / 2400.0 * 360) % 360;
         for (int k = 0; k < 3; k++) {
             double a = Math.toRadians(sweep - k * 5);
@@ -212,7 +208,7 @@ public class CompassTargetScreen extends Screen {
             boolean far = !entry.sameDimension();
             double bearing = Math.toDegrees(Math.atan2(-entry.dx(), entry.dz()));
             double rel = Math.toRadians(far ? 180 : bearing - yaw);
-            double dist = far ? r - 2 : Math.min(r - 6, entry.distance() / (double) RADAR_MAX * r);
+            double dist = far ? r - 2 : r * 2 / 3.0;
             Blip b = new Blip((int) Math.round(cx + Math.sin(rel) * dist), (int) Math.round(cy - Math.cos(rel) * dist), rel, far);
             blips.put(entry.playerId(), b);
             double deg = (Math.toDegrees(rel) % 360 + 360) % 360;
@@ -262,8 +258,8 @@ public class CompassTargetScreen extends Screen {
         if (hovered != null) {
             for (CompassTargetEntry entry : payload.entries()) {
                 if (entry.playerId().equals(hovered)) {
-                    tooltip(g, List.of(name(entry), entry.sameDimension() ? tr("console.target.distance", entry.distance())
-                            : tr("console.target.elsewhere", dimensionName(entry.dimension()))), mouseX + 8, mouseY + 10);
+                    tooltip(g, List.of(name(entry), tr(entry.sameDimension() ? "console.target.row" : "console.target.elsewhere",
+                            dimensionName(entry.dimension()))), mouseX + 8, mouseY + 10);
                 }
             }
         }
@@ -276,9 +272,7 @@ public class CompassTargetScreen extends Screen {
         List<Object[]> rows = new ArrayList<>();
         rows.add(new Object[]{NEAREST, tr("console.target.nearest"), tr("console.target.nearest_note"), null});
         for (CompassTargetEntry entry : payload.entries()) {
-            String sub = entry.sameDimension()
-                    ? tr("console.target.row", entry.distance(), dimensionName(entry.dimension()))
-                    : tr("console.target.elsewhere", dimensionName(entry.dimension()));
+            String sub = tr(entry.sameDimension() ? "console.target.row" : "console.target.elsewhere", dimensionName(entry.dimension()));
             rows.add(new Object[]{entry.playerId(), name(entry), sub, entry});
         }
         int maxRows = Math.max(1, (height - 20 - top) / 30);

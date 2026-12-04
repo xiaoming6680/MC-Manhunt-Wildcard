@@ -30,7 +30,7 @@ import java.util.UUID;
 
 public class HunterWildcardPackets {
     // Bump this whenever a payload layout changes incompatibly, even within a mod release.
-    public static final int PROTOCOL_VERSION = 6;
+    public static final int PROTOCOL_VERSION = 8;
 
     private static Identifier protocolId(String name) {
         return Identifier.fromNamespaceAndPath(HunterWildcardMod.MOD_ID, "v" + PROTOCOL_VERSION + "/" + name);
@@ -773,18 +773,15 @@ public class HunterWildcardPackets {
             int wildcardDurationMinSeconds,
             int wildcardDurationMaxSeconds,
             int actionBarIntervalSeconds,
-            int hunterRadarWarningDistance,
             int supplyDropIntervalSeconds,
-            int pearlFrenzyMaxPearls,
-            int pearlFrenzyIntervalSeconds,
             int windChargeBrawlIntervalSeconds,
             int windChargeExplosionMultiplierPercent,
             int backroomsDurationSeconds,
             boolean hunterPrepareBoundaryEnabled,
             int hunterPrepareBoundaryRadius,
             int hunterPrepareBoundaryWarnDistance,
-            boolean runnerDeathNoDrops,
-            boolean hunterDeathNoDrops,
+            String runnerDeathDrops,
+            String hunterDeathDrops,
             boolean piglinPearlBoostEnabled,
             int piglinPearlChancePercent,
             int hunterDamageMultiplierPercent,
@@ -854,14 +851,11 @@ public class HunterWildcardPackets {
                     buf.readInt(),
                     buf.readInt(),
                     buf.readInt(),
-                    buf.readInt(),
-                    buf.readInt(),
-                    buf.readInt(),
                     buf.readBoolean(),
                     buf.readInt(),
                     buf.readInt(),
-                    buf.readBoolean(),
-                    buf.readBoolean(),
+                    buf.readUtf(),
+                    buf.readUtf(),
                     buf.readBoolean(),
                     buf.readInt(),
                     buf.readInt(),
@@ -928,18 +922,15 @@ public class HunterWildcardPackets {
             buf.writeInt(wildcardDurationMinSeconds);
             buf.writeInt(wildcardDurationMaxSeconds);
             buf.writeInt(actionBarIntervalSeconds);
-            buf.writeInt(hunterRadarWarningDistance);
             buf.writeInt(supplyDropIntervalSeconds);
-            buf.writeInt(pearlFrenzyMaxPearls);
-            buf.writeInt(pearlFrenzyIntervalSeconds);
             buf.writeInt(windChargeBrawlIntervalSeconds);
             buf.writeInt(windChargeExplosionMultiplierPercent);
             buf.writeInt(backroomsDurationSeconds);
             buf.writeBoolean(hunterPrepareBoundaryEnabled);
             buf.writeInt(hunterPrepareBoundaryRadius);
             buf.writeInt(hunterPrepareBoundaryWarnDistance);
-            buf.writeBoolean(runnerDeathNoDrops);
-            buf.writeBoolean(hunterDeathNoDrops);
+            buf.writeUtf(runnerDeathDrops);
+            buf.writeUtf(hunterDeathDrops);
             buf.writeBoolean(piglinPearlBoostEnabled);
             buf.writeInt(piglinPearlChancePercent);
             buf.writeInt(hunterDamageMultiplierPercent);
@@ -1006,18 +997,15 @@ public class HunterWildcardPackets {
                     config.wildcardDurationMinSeconds,
                     config.wildcardDurationMaxSeconds,
                     config.actionBarIntervalSeconds,
-                    config.hunterRadarWarningDistance,
                     config.supplyDropIntervalSeconds,
-                    config.pearlFrenzyMaxPearls,
-                    config.pearlFrenzyIntervalSeconds,
                     config.windChargeBrawlIntervalSeconds,
                     config.windChargeExplosionMultiplierPercent,
                     config.backroomsDurationSeconds,
                     config.hunterPrepareBoundaryEnabled,
                     config.hunterPrepareBoundaryRadius,
                     config.hunterPrepareBoundaryWarnDistance,
-                    config.runnerDeathNoDrops,
-                    config.hunterDeathNoDrops,
+                    config.runnerDeathDrops,
+                    config.hunterDeathDrops,
                     config.piglinPearlBoostEnabled,
                     config.piglinPearlChancePercent,
                     config.hunterDamageMultiplierPercent,
@@ -1085,18 +1073,15 @@ public class HunterWildcardPackets {
             config.wildcardDurationMinSeconds = wildcardDurationMinSeconds;
             config.wildcardDurationMaxSeconds = wildcardDurationMaxSeconds;
             config.actionBarIntervalSeconds = actionBarIntervalSeconds;
-            config.hunterRadarWarningDistance = hunterRadarWarningDistance;
             config.supplyDropIntervalSeconds = supplyDropIntervalSeconds;
-            config.pearlFrenzyMaxPearls = pearlFrenzyMaxPearls;
-            config.pearlFrenzyIntervalSeconds = pearlFrenzyIntervalSeconds;
             config.windChargeBrawlIntervalSeconds = windChargeBrawlIntervalSeconds;
             config.windChargeExplosionMultiplierPercent = windChargeExplosionMultiplierPercent;
             config.backroomsDurationSeconds = backroomsDurationSeconds;
             config.hunterPrepareBoundaryEnabled = hunterPrepareBoundaryEnabled;
             config.hunterPrepareBoundaryRadius = hunterPrepareBoundaryRadius;
             config.hunterPrepareBoundaryWarnDistance = hunterPrepareBoundaryWarnDistance;
-            config.runnerDeathNoDrops = runnerDeathNoDrops;
-            config.hunterDeathNoDrops = hunterDeathNoDrops;
+            config.runnerDeathDrops = runnerDeathDrops;
+            config.hunterDeathDrops = hunterDeathDrops;
             config.piglinPearlBoostEnabled = piglinPearlBoostEnabled;
             config.piglinPearlChancePercent = piglinPearlChancePercent;
             config.hunterDamageMultiplierPercent = hunterDamageMultiplierPercent;
@@ -1807,10 +1792,11 @@ public class HunterWildcardPackets {
         }
     }
 
-    /** One runner in the hunter's compass menu. distance is -1 when in another dimension. */
     /**
-     * A runner in the compass menu. {@code dx}/{@code dz} are the block offsets from the hunter (0 in another
-     * dimension) so the radar can place the runner; {@code dimension} is the runner's dimension id.
+     * A runner in the compass menu. The menu shows directions only, like the compass: {@code distance} is the runner's
+     * rank by distance among the runners in the hunter's dimension (1 = nearest; -1 in another dimension), and
+     * {@code dx}/{@code dz} are a direction scaled to a fixed length (0 in another dimension); {@code dimension} is the
+     * runner's dimension id.
      */
     public record CompassTargetEntry(UUID playerId, String nameSpec, int distance, boolean sameDimension, boolean selected,
                                      int dx, int dz, String dimension) {

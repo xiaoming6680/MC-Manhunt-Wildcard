@@ -31,11 +31,14 @@
     "CardItemBundleMixin",
     "CardItemMenuMixin",
     "CardItemAdvancementMixin",
+    "CardItemRecipeMixin",
+    "EndPortalOpenedMixin",
     "DisplayInvoker",
     "BlockDisplayInvoker"
   ],
   "client": [
     "client.PlayerListEntrySkinMixin",
+    "client.TeammateGlowMixin",
     "client.CameraSinkMixin",
     "client.CameraRollMixin",
     "client.TiltLookMixin",

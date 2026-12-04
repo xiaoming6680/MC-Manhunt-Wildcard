@@ -43,8 +43,8 @@ public final class RulesDraft {
         FIELDS.put("hunterLives", RulesDraft::hunterLives);
         FIELDS.put("preparing", c -> c.preparingSeconds);
         FIELDS.put("wildPace", c -> c.wildcardPace);
-        FIELDS.put("hunterDrop", c -> c.hunterDeathNoDrops ? "KEEP" : "DROP");
-        FIELDS.put("runnerDrop", c -> c.runnerDeathNoDrops ? "KEEP" : "DROP");
+        FIELDS.put("hunterDrop", c -> c.getHunterDeathDrops().name());
+        FIELDS.put("runnerDrop", c -> c.getRunnerDeathDrops().name());
         FIELDS.put("speedrunBoost", RulesDraft::speedrunBoost);
         FIELDS.put("shopOn", c -> c.shopEnabled);
         FIELDS.put("adaptiveDraw", c -> c.adaptiveWildcardDraw);
@@ -118,8 +118,8 @@ public final class RulesDraft {
             }
             case "preparing" -> to.preparingSeconds = from.preparingSeconds;
             case "wildPace" -> to.wildcardPace = from.wildcardPace;
-            case "hunterDrop" -> to.hunterDeathNoDrops = from.hunterDeathNoDrops;
-            case "runnerDrop" -> to.runnerDeathNoDrops = from.runnerDeathNoDrops;
+            case "hunterDrop" -> to.hunterDeathDrops = from.hunterDeathDrops;
+            case "runnerDrop" -> to.runnerDeathDrops = from.runnerDeathDrops;
             case "speedrunBoost" -> {
                 to.piglinPearlBoostEnabled = from.piglinPearlBoostEnabled;
                 to.blazeRodChanceEnabled = from.blazeRodChanceEnabled;

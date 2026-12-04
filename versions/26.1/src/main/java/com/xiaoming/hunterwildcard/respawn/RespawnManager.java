@@ -74,15 +74,17 @@ public class RespawnManager {
 
     public void start(GameContext context) {
         clear();
-        for (ServerPlayer hunter : context.getHunters()) {
-            remainingLives.put(hunter.getUUID(), initialLives(PlayerRole.HUNTER, context.getConfig()));
+        // Every member, also one whose seat is held while they are away.
+        for (UUID hunter : context.getTeamManager().memberIds(PlayerRole.HUNTER)) {
+            remainingLives.put(hunter, initialLives(PlayerRole.HUNTER, context.getConfig()));
         }
         int runnerLives = initialLives(PlayerRole.RUNNER, context.getConfig());
-        for (ServerPlayer runner : context.getRunners()) {
-            remainingLives.put(runner.getUUID(), runnerLives);
+        Set<UUID> runners = context.getTeamManager().memberIds(PlayerRole.RUNNER);
+        for (UUID runner : runners) {
+            remainingLives.put(runner, runnerLives);
         }
         roundStartTick = tickCounter;
-        runnerLivesAtStart = runnerLives == Integer.MAX_VALUE ? 0L : (long) runnerLives * context.getRunners().size();
+        runnerLivesAtStart = runnerLives == Integer.MAX_VALUE ? 0L : (long) runnerLives * runners.size();
         refreshHunterProgress(context);
     }
 
@@ -332,18 +334,23 @@ public class RespawnManager {
                 Set.<Relative>of(), spawn.yaw(), spawn.pitch(), true);
     }
 
-    /** Save the respawn destination independently of the teammate camera. */
+    /**
+     * Save the respawn destination independently of the teammate camera, once: a player who comes back to a held seat
+     * spectates from the same anchor.
+     */
     private void beginHolding(GameContext context, ServerPlayer player, WaitingPlayer wait) {
-        boolean relocate = context.getConfig().randomRespawnEnabled;
-        ServerLevel deathWorld = context.getServer().getLevel(wait.deathWorld);
-        if (relocate && !returnsToOverworld(wait) && deathWorld != null && !BackroomsDimension.isBackrooms(deathWorld)) {
-            wait.holdWorld = deathWorld.dimension();
-            wait.holdPos = wait.deathPos;
-        } else {
-            wait.holdWorld = player.level().dimension();
-            wait.holdPos = player.position();
+        if (!wait.holding) {
+            boolean relocate = context.getConfig().randomRespawnEnabled;
+            ServerLevel deathWorld = context.getServer().getLevel(wait.deathWorld);
+            if (relocate && !returnsToOverworld(wait) && deathWorld != null && !BackroomsDimension.isBackrooms(deathWorld)) {
+                wait.holdWorld = deathWorld.dimension();
+                wait.holdPos = wait.deathPos;
+            } else {
+                wait.holdWorld = player.level().dimension();
+                wait.holdPos = player.position();
+            }
+            wait.holding = true;
         }
-        wait.holding = true;
         beginSpectating(context, player, wait.holdWorld, wait.holdPos);
         sendDeathWait(player, wait);
     }
@@ -526,8 +533,15 @@ public class RespawnManager {
             Map.Entry<UUID, WaitingPlayer> entry = iterator.next();
             WaitingPlayer wait = entry.getValue();
             ServerPlayer player = context.getServer().getPlayerList().getPlayer(entry.getKey());
-            if (player == null || outPlayers.contains(entry.getKey())) {
+            if (outPlayers.contains(entry.getKey())) {
                 iterator.remove();
+                continue;
+            }
+            if (player == null) {
+                // Away on a held seat: the wait goes on, and a player back after it ran out returns to the field at once.
+                if (wait.remainingTicks > 0) {
+                    wait.remainingTicks--;
+                }
                 continue;
             }
 
@@ -596,7 +610,11 @@ public class RespawnManager {
     }
 
     public void remove(ServerPlayer player) {
-        UUID uuid = player.getUUID();
+        forget(player.getUUID());
+    }
+
+    /** Everything about the player with this id, online or not (a seat that was given up). */
+    public void forget(UUID uuid) {
         spectators.remove(uuid);
         pendingDeathRespawns.remove(uuid);
         pendingRespawnSetup.remove(uuid);
@@ -605,6 +623,30 @@ public class RespawnManager {
         outPlayers.remove(uuid);
         lastHunterHits.remove(uuid);
         lastKillers.remove(uuid);
+    }
+
+    /**
+     * The player left on a held seat: the death camera and any pending respawn step end with the connection; lives, the
+     * respawn wait, the elimination and the last killer stay.
+     */
+    public void disconnected(ServerPlayer player) {
+        UUID uuid = player.getUUID();
+        spectators.remove(uuid);
+        pendingDeathRespawns.remove(uuid);
+        pendingRespawnSetup.remove(uuid);
+        lastHunterHits.remove(uuid);
+    }
+
+    /**
+     * The player is back on a held seat. One who left dead respawns as after any death; one who was waiting for the
+     * respawn or out spectates again; one whose wait ran out while away returns to the field at once.
+     */
+    public void rejoin(GameContext context, ServerPlayer player, CompassTracker compassTracker) {
+        if (player.isDeadOrDying()) {
+            pendingDeathRespawns.add(player.getUUID());
+            return;
+        }
+        finishVanillaRespawn(context, player, compassTracker);
     }
 
     public boolean isOut(ServerPlayer player) {
@@ -616,7 +658,11 @@ public class RespawnManager {
         return wait != null && wait.remainingTicks > 0 && !outPlayers.contains(player.getUUID());
     }
 
-    public int livesFor(ServerPlayer player) { int n = remainingLives.getOrDefault(player.getUUID(), -1); return n == Integer.MAX_VALUE ? -1 : n; }
+    public int livesFor(ServerPlayer player) { return livesFor(player.getUUID()); }
+    /** Lives left of the player with this id, online or not; -1 when unlimited or unknown. */
+    public int livesFor(UUID playerId) { int n = remainingLives.getOrDefault(playerId, -1); return n == Integer.MAX_VALUE ? -1 : n; }
+    /** The hunter credited with the player's last death, until the player respawns; null if none. */
+    public UUID lastKillerOf(UUID playerId) { return lastKillers.get(playerId); }
     public int waitSeconds(ServerPlayer player) { WaitingPlayer w = waiting.get(player.getUUID()); return w == null ? 0 : Math.max(0, (w.remainingTicks + 19) / 20); }
 
     public int getRunnerKillCount() {
@@ -669,13 +715,14 @@ public class RespawnManager {
                     ? HunterWildcardText.spec("hud.objective.hunter_kills_env", runnerKillCount, config.hunterRunnerKillTarget, environmentDeaths, config.environmentDeathsPerKill)
                     : HunterWildcardText.spec("hud.objective.hunter_kills", runnerKillCount, config.hunterRunnerKillTarget);
         } else {
-            List<ServerPlayer> runners = context.getRunners();
+            // Every runner on the side, also one away on a held seat.
+            Set<UUID> runners = context.getTeamManager().memberIds(PlayerRole.RUNNER);
             int alive = 0;
             int livesLeft = 0;
-            for (ServerPlayer runner : runners) {
-                if (!outPlayers.contains(runner.getUUID())) {
+            for (UUID runner : runners) {
+                if (!outPlayers.contains(runner)) {
                     alive++;
-                    livesLeft += remainingLives.getOrDefault(runner.getUUID(), initialLives(PlayerRole.RUNNER, config));
+                    livesLeft += remainingLives.getOrDefault(runner, initialLives(PlayerRole.RUNNER, config));
                 }
             }
             spec = config.getRunnerRespawnMode() == RespawnMode.LIMITED_LIVES
@@ -747,12 +794,18 @@ public class RespawnManager {
             return HunterWildcardText.spec("msg.win.hunter.runner_out", PlayerUtil.displayNameSpec(outRunner));
         }
 
-        for (ServerPlayer runner : context.getRunners()) {
-            if (!outPlayers.contains(runner.getUUID())) {
-                return null;
-            }
-        }
+        return allRunnersOut(context);
+    }
 
+    /**
+     * The hunters' win once every runner still on the side is out, a runner away on a held seat included; null while one
+     * is not.
+     */
+    public String allRunnersOut(GameContext context) {
+        Set<UUID> runners = context.getTeamManager().memberIds(PlayerRole.RUNNER);
+        if (runners.isEmpty() || !outPlayers.containsAll(runners)) {
+            return null;
+        }
         return HunterWildcardText.spec("msg.win.hunter.all_runners_out");
     }
 

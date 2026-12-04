@@ -63,8 +63,9 @@ final class HudFrame {
     int cardX;
     int cardW;
     /**
-     * Right edge and bottom of the wildcard reveal in the centre, with its description (0 while it is not shown); the
-     * kill feed and the points toasts keep clear of it.
+     * Right edge and bottom of what is shown at the top of the centre column: the wildcard reveal with its description
+     * and the out plate of an eliminated player (0 while neither is shown); the kill feed and the points toasts keep
+     * clear of them.
      */
     int revealRight;
     int revealBottom;
@@ -73,6 +74,8 @@ final class HudFrame {
     /** The tracking target {@link TopRail} drew this frame (null for none) and its chips' keys, for the client tests. */
     GameHud.TrackMark track;
     final Set<String> chips = new HashSet<>();
+    /** The own side's marks {@link TopRail} drew this frame (teammates and portals), for the client tests. */
+    final java.util.List<GameHud.TeamMark> teamMarks = new java.util.ArrayList<>();
 
     private HudFrame(GuiGraphicsExtractor g, Minecraft mc, float scale) {
         this.g = g;

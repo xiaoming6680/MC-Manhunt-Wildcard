@@ -29,7 +29,6 @@ import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.component.LodestoneTracker;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.Vec3;
 
 /**
  * The hunters' tracking compass. Each hunter either follows the nearest runner (default) or a runner
@@ -48,6 +47,8 @@ public class CompassTracker {
 
     /** How far a compass given back on the ground may be from its hunter before a new one replaces it. */
     private static final double DROPPED_NEAR_SQR = 16.0 * 16.0;
+    /** Length the menu's direction offsets are scaled to; it carries no distance. */
+    private static final double DIRECTION_SCALE = 100.0;
 
     /** hunter -> chosen runner; absent means "nearest runner". */
     private final Map<UUID, UUID> selectedTargets = new HashMap<>();
@@ -55,6 +56,8 @@ public class CompassTracker {
     private final Map<UUID, GlobalPos> lastSeen = new HashMap<>();
     /** runner -> dimension -> last position there before the runner left it. */
     private final Map<UUID, Map<ResourceKey<Level>, BlockPos>> exits = new HashMap<>();
+    /** Set in the late game. */
+    private boolean everySecond;
     /** hunter -> the compass given back at their feet while their backpack was full; at most one each. */
     private final Map<UUID, ItemEntity> droppedCompasses = new HashMap<>();
     private ShopEffects shopEffects = new ShopEffects();
@@ -73,6 +76,7 @@ public class CompassTracker {
         selectedTargets.clear();
         lastSeen.clear();
         exits.clear();
+        everySecond = false;
     }
 
     /** Updates the compasses on the next tick, e.g. after a jammer started or a tracker was bought. */
@@ -125,7 +129,21 @@ public class CompassTracker {
         }
 
         updateTicks = context.getConfig().getCompassUpdateTicks();
+        if (everySecond) {
+            updateTicks = Math.min(updateTicks, 20);
+        }
         updateHunterCompasses(context);
+    }
+
+    /** The late game began: every hunter's compass updates every second from now on. */
+    public void updateEverySecond() {
+        everySecond = true;
+        refreshSoon();
+    }
+
+    /** True from the late game on; for tests. */
+    public boolean updatesEverySecond() {
+        return everySecond;
     }
 
     public void onConfigChanged(ModConfig config) {
@@ -270,14 +288,26 @@ public class CompassTracker {
             return;
         }
         UUID selected = selectedTargets.get(hunter.getUUID());
+        List<ServerPlayer> runners = trackableRunners(context);
+        // Like the compass itself, the menu gives directions only: runners in the hunter's dimension are ranked by
+        // distance (1 = nearest, for the "nearest" lock) and their offset is cut to a unit direction.
+        List<ServerPlayer> sameDimension = new ArrayList<>();
+        for (ServerPlayer runner : runners) {
+            if (runner.level() == hunter.level()) {
+                sameDimension.add(runner);
+            }
+        }
+        sameDimension.sort(java.util.Comparator.comparingDouble(hunter::distanceToSqr));
         List<CompassTargetEntry> entries = new ArrayList<>();
-        for (ServerPlayer runner : trackableRunners(context)) {
-            boolean sameDimension = runner.level() == hunter.level();
-            int distance = sameDimension ? PlayerUtil.roundDistance(Math.sqrt(hunter.distanceToSqr(runner))) : -1;
-            int dx = sameDimension ? (int) Math.round(runner.getX() - hunter.getX()) : 0;
-            int dz = sameDimension ? (int) Math.round(runner.getZ() - hunter.getZ()) : 0;
-            entries.add(new CompassTargetEntry(runner.getUUID(), PlayerUtil.displayNameSpec(runner), distance, sameDimension,
-                    runner.getUUID().equals(selected), dx, dz, runner.level().dimension().identifier().toString()));
+        for (ServerPlayer runner : runners) {
+            int rank = sameDimension.indexOf(runner) + 1;
+            boolean here = rank > 0;
+            double dx = runner.getX() - hunter.getX();
+            double dz = runner.getZ() - hunter.getZ();
+            double length = Math.max(1.0E-6, Math.hypot(dx, dz));
+            entries.add(new CompassTargetEntry(runner.getUUID(), PlayerUtil.displayNameSpec(runner), here ? rank : -1, here,
+                    runner.getUUID().equals(selected), here ? (int) Math.round(dx / length * DIRECTION_SCALE) : 0,
+                    here ? (int) Math.round(dz / length * DIRECTION_SCALE) : 0, runner.level().dimension().identifier().toString()));
         }
         HunterWildcardPackets.sendCompassMenu(hunter, entries, selected == null);
     }
@@ -359,12 +389,11 @@ public class CompassTracker {
             Component name;
             if (sameDimension) {
                 globalPos = GlobalPos.of(runner.level().dimension(), runner.blockPosition());
-                name = HunterWildcardText.translatable("item.tracking_compass.targeting", PlayerUtil.displayNameText(runner),
-                        PlayerUtil.roundDistance(Math.sqrt(hunter.distanceToSqr(runner))));
+                name = HunterWildcardText.translatable("item.tracking_compass.targeting", PlayerUtil.displayNameText(runner));
             } else if (exit != null) {
                 globalPos = GlobalPos.of(hunter.level().dimension(), exit);
                 name = HunterWildcardText.translatable(riftTracker ? "item.tracking_compass.targeting_portal" : "item.tracking_compass.targeting_exit",
-                        PlayerUtil.displayNameText(runner), PlayerUtil.roundDistance(Math.sqrt(hunter.distanceToSqr(Vec3.atCenterOf(exit)))));
+                        PlayerUtil.displayNameText(runner));
             } else {
                 globalPos = GlobalPos.of(runner.level().dimension(), runner.blockPosition());
                 name = HunterWildcardText.translatable("item.tracking_compass.targeting_other_dimension", PlayerUtil.displayNameText(runner));
