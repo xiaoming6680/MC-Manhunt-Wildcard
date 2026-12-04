@@ -1,15 +1,20 @@
 package com.xiaoming.hunterwildcard.test;
 
+import com.mojang.authlib.GameProfile;
 import com.xiaoming.hunterwildcard.block.RiftGate;
 import com.xiaoming.hunterwildcard.client.WorldTiltClient;
+import com.xiaoming.hunterwildcard.client.render.BoundaryFenceClient;
 import com.xiaoming.hunterwildcard.config.ModConfig;
 import com.xiaoming.hunterwildcard.game.GameContext;
 import com.xiaoming.hunterwildcard.game.GameManager;
+import com.xiaoming.hunterwildcard.game.GameState;
+import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.team.PlayerRole;
 import com.xiaoming.hunterwildcard.wildcard.rules.PortalRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.SupplyDropRule;
 import java.util.List;
 import java.util.Random;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -17,14 +22,16 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 
 /**
- * Screenshots and checks for the new visuals: the rift gate of the Portals wildcard, the glowing supply chest with
- * its HUD card, and the World Tilt camera at the pitch limit.
+ * Screenshots and checks for the new visuals: the hunters' preparation fence, the rift gate of the Portals wildcard,
+ * the glowing supply chest with its HUD card, and the World Tilt camera at the pitch limit.
  */
 public final class VisualEffectsClientGameTest implements FabricClientGameTest {
     @Override
@@ -46,10 +53,112 @@ public final class VisualEffectsClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("gamerule advance_time false");
             c.waitTicks(10);
 
+            boundaryFence(c, world);
             riftGate(c, world);
             supplyDrop(c, world);
             tiltPitchLimit(c, world);
         }
+    }
+
+    /**
+     * The preparation boundary of a hunter drawn as a fence: it rises when the countdown starts, stands on the ground,
+     * reacts when the hunter comes close, sends a pulse round the ring when they touch the edge (the server still pulls
+     * them back) and sinks when the countdown ends. A second roster entry meets the normal start requirement.
+     */
+    private static void boundaryFence(ClientGameTestContext c, TestSingleplayerContext world) {
+        int radius = 20;
+        AtomicReference<double[]> center = new AtomicReference<>();
+        world.getServer().runOnServer(server -> {
+            GameManager manager = GameManager.getInstance();
+            ModConfig config = new ModConfig();
+            config.preparingSeconds = 300;
+            config.hunterPrepareBoundaryEnabled = true;
+            config.hunterPrepareBoundaryRadius = radius;
+            manager.applyConfig(config);
+            ServerPlayer player = player(server);
+            manager.join(player, PlayerRole.HUNTER);
+            ServerPlayer opponent = new ServerPlayer(server, server.overworld(),
+                    new GameProfile(UUID.randomUUID(), "FenceTest"), ClientInformation.createDefault());
+            manager.getTeamManager().join(opponent, PlayerRole.RUNNER);
+            // Uneven ground on the ring ahead: a mound three blocks high on the left and a pool on the right, so the
+            // posts must follow it; the line straight ahead stays clear for the near-edge and touch screenshots.
+            BlockPos feet = player.blockPosition();
+            for (BlockPos pos : BlockPos.betweenClosed(feet.offset(radius - 2, 0, -11), feet.offset(radius + 2, 2, -6))) {
+                player.level().setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState());
+            }
+            for (BlockPos pos : BlockPos.betweenClosed(feet.offset(radius - 3, -1, 4), feet.offset(radius + 3, -1, 9))) {
+                player.level().setBlockAndUpdate(pos, Blocks.WATER.defaultBlockState());
+            }
+            face(player, player.getX(), player.getY(), player.getZ(), -90, 8);
+            manager.start(server.createCommandSourceStack());
+            check(manager.getState() == GameState.PREPARING, "The round waits in preparation");
+            center.set(new double[]{player.getX(), player.getY(), player.getZ()});
+        });
+        c.waitTicks(2);
+        c.takeScreenshot("fence-rising");
+        c.waitTicks(20);
+        c.runOnClient(client -> {
+            List<HunterWildcardPackets.PrepareBoundary> fences = BoundaryFenceClient.standing();
+            check(fences.size() == 1, "The client draws one fence: " + fences.size());
+            HunterWildcardPackets.PrepareBoundary fence = fences.getFirst();
+            check(fence.owner().equals(client.player.getUUID()), "The fence belongs to the hunter");
+            check(fence.radius() == radius, "The fence has the boundary radius: " + fence.radius());
+            check(Math.abs(fence.x() - center.get()[0]) < 0.01 && Math.abs(fence.z() - center.get()[2]) < 0.01,
+                    "The fence is centred where the hunter began");
+        });
+        c.takeScreenshot("fence-center");
+        world.getServer().runOnServer(server -> {
+            ServerPlayer player = player(server);
+            // Hover over the centre (still inside the boundary) instead of falling during the shot.
+            player.getAbilities().mayfly = true;
+            player.getAbilities().flying = true;
+            player.onUpdateAbilities();
+            double[] at = center.get();
+            face(player, at[0], at[1] + 18, at[2], -90, 50);
+        });
+        c.waitTicks(20);
+        c.takeScreenshot("fence-overview");
+        AtomicReference<double[]> edge = new AtomicReference<>();
+        world.getServer().runOnServer(server -> {
+            ServerPlayer player = player(server);
+            double[] at = center.get();
+            double x = at[0] + radius - 3;
+            int y = player.level().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (int) Math.floor(x), (int) Math.floor(at[2]));
+            edge.set(new double[]{x, y, at[2]});
+            player.getAbilities().flying = false;
+            player.getAbilities().mayfly = false;
+            player.onUpdateAbilities();
+            face(player, x, y, at[2], -90, 8);
+        });
+        c.waitTicks(20);
+        c.takeScreenshot("fence-near-edge");
+        long[] before = new long[1];
+        c.runOnClient(client -> before[0] = BoundaryFenceClient.lastTouch());
+        // Step over the line on the client, as walking does; the server then pulls the hunter back.
+        c.runOnClient(client -> client.player.setPos(center.get()[0] + radius + 0.8, edge.get()[1], edge.get()[2]));
+        c.waitTicks(3);
+        c.takeScreenshot("fence-touch");
+        c.runOnClient(client -> check(BoundaryFenceClient.lastTouch() != before[0], "Touching the edge starts the pulse"));
+        world.getServer().runOnServer(server -> {
+            ServerPlayer player = player(server);
+            double dx = player.getX() - center.get()[0];
+            double dz = player.getZ() - center.get()[2];
+            check(dx * dx + dz * dz <= radius * radius, "The server still pulls the hunter back inside");
+        });
+        world.getServer().runCommand("time set 18000");
+        c.waitTicks(20);
+        c.takeScreenshot("fence-night");
+        world.getServer().runCommand("time set 6000");
+        world.getServer().runOnServer(server -> GameManager.getInstance().stop(server.createCommandSourceStack()));
+        c.waitTicks(3);
+        c.takeScreenshot("fence-sinking");
+        c.runOnClient(client -> check(BoundaryFenceClient.standing().isEmpty(), "The fence comes down when the round stops"));
+        c.waitTicks(30);
+        world.getServer().runOnServer(server -> {
+            double[] at = center.get();
+            face(player(server), at[0], at[1], at[2], 0, 0);
+        });
+        c.waitTicks(5);
     }
 
     /** A claimed gate in front of the player, seen head on and from the side (it always turns to the viewer). */
