@@ -4,6 +4,7 @@ import com.xiaoming.hunterwildcard.HunterWildcardMod;
 import com.xiaoming.hunterwildcard.client.BackroomsClient;
 import com.xiaoming.hunterwildcard.client.ClientGameStatus;
 import com.xiaoming.hunterwildcard.client.console.ConsoleScreen;
+import com.xiaoming.hunterwildcard.client.console.Ui;
 import com.xiaoming.hunterwildcard.game.GameState;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.SyncConfigPayload;
 import java.util.Map;
@@ -112,6 +113,30 @@ public final class GameHud {
         lastBoxes = Map.copyOf(f.boxes);
     }
 
+    // ---------------------------------------------------------------- debug page previews
+
+    /** Debug page: the round-start band with the current team sizes, on this client only. */
+    public static void previewVersus() {
+        Banners.intro(ClientGameStatus.latest(), Ui.now());
+    }
+
+    /** Debug page: the slam that starts a round, on this client only. */
+    public static void previewSlam() {
+        Banners.slam(Ui.now());
+    }
+
+    /** Debug page: the result banner of a win for {@code runnersWin}'s side with the reason {@code reasonSpec}. */
+    public static void previewVictory(boolean runnersWin, String reasonSpec) {
+        Banners.victory(runnersWin, reasonSpec);
+    }
+
+    /** Ends a previewed result banner; a real one stays while the round is ending. */
+    public static void endPreviewVictory() {
+        if (lastState != GameState.ENDING) {
+            Banners.clearResult();
+        }
+    }
+
     /** The main panels of the last drawn frame as {x, y, w, h} in HUD pixels, for the layout checks of the tests. */
     public static Map<String, int[]> layoutBoxes() {
         return lastBoxes;
@@ -149,9 +174,9 @@ public final class GameHud {
             Banners.clearVersus();
         }
         if (to == GameState.PREPARING) {
-            Banners.intro(f);
+            Banners.intro(f.sync, f.now);
         } else if (to == GameState.RUNNING && from == GameState.PREPARING) {
-            Banners.slam(f);
+            Banners.slam(f.now);
         }
         if (to != GameState.RUNNING) {
             TopRail.roundLeft();

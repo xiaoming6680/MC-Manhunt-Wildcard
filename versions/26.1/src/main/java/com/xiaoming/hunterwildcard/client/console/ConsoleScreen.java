@@ -52,6 +52,7 @@ public final class ConsoleScreen extends Screen {
     private static final Tab RULES = new Tab("rules", "02", "console.tab.rules", "RULES");
     private static final Tab WILD = new Tab("wild", "03", "console.tab.wild", "WILDCARDS");
     private static final Tab DISPLAY = new Tab("display", "04", "console.tab.display", "DISPLAY");
+    private static final Tab DEBUG = new Tab("debug", "05", "console.tab.debug", "DEBUG");
 
     private record Hit(int x1, int y1, int x2, int y2, Runnable click, Runnable down, String id) {
     }
@@ -88,9 +89,13 @@ public final class ConsoleScreen extends Screen {
     private final WildPage wildPage = new WildPage(this);
     private final DisplayPage displayPage = new DisplayPage(this);
     private final ResultPage resultPage = new ResultPage(this);
+    private final DebugPage debugPage = new DebugPage(this);
 
     private GuiGraphicsExtractor current;
     private long openedAt;
+    /** The last console closed on the debug page: the next one opens there again (see {@link DebugPage}). */
+    private static boolean reopenDebug;
+
     private String tab = MATCH.id();
     private String prevTab = MATCH.id();
     private long tabAt = -100_000L;
@@ -110,10 +115,16 @@ public final class ConsoleScreen extends Screen {
         super(Component.translatable("hunterwildcard.console.title"));
     }
 
-    /** Opens on the result page right after a round, otherwise on the match page. */
+    /**
+     * Opens on the debug page when the last console was closed there (a preview closes it), on the result page right
+     * after a round, otherwise on the match page.
+     */
     public static ConsoleScreen open() {
         ConsoleScreen screen = new ConsoleScreen();
-        if (hasResult()) {
+        if (reopenDebug && DebugPage.available()) {
+            screen.tab = DEBUG.id();
+            screen.prevTab = DEBUG.id();
+        } else if (hasResult()) {
             screen.tab = RESULT.id();
             screen.prevTab = RESULT.id();
         }
@@ -440,10 +451,13 @@ public final class ConsoleScreen extends Screen {
         list.add(RULES);
         list.add(WILD);
         list.add(DISPLAY);
+        if (DebugPage.available()) {
+            list.add(DEBUG);
+        }
         return list;
     }
 
-    /** Switches to page {@code id} ("match", "rules", "wild", "display", "result") with the usual entrance. */
+    /** Switches to page {@code id} ("match", "rules", "wild", "display", "result", "debug") with the usual entrance. */
     public void showTab(String id) {
         switchTab(id);
     }
@@ -494,6 +508,7 @@ public final class ConsoleScreen extends Screen {
             case "rules" -> rulesPage.render(g);
             case "wild" -> wildPage.render(g);
             case "display" -> displayPage.render(g);
+            case "debug" -> debugPage.render(g);
             default -> matchPage.render(g);
         }
         clip = null;
@@ -903,6 +918,7 @@ public final class ConsoleScreen extends Screen {
 
     @Override
     public void removed() {
+        reopenDebug = DEBUG.id().equals(tab);
         commitFocus(false);
         super.removed();
     }

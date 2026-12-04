@@ -84,6 +84,16 @@ public final class WorldFxClient {
         LevelRenderEvents.COLLECT_SUBMITS.register(WorldFxClient::submit);
     }
 
+    /** Debug page: plays {@code fx} on this client only, as if the server had sent it. */
+    public static void preview(FxBurstPayload fx) {
+        onBurst(fx);
+    }
+
+    /** Debug page: replaces the marks on this client only; the server's next set replaces them again. */
+    public static void preview(FxMarksPayload set) {
+        onMarks(set);
+    }
+
     /** Teleport bursts still being drawn (for tests). */
     public static int burstCount() {
         return BURSTS.size();

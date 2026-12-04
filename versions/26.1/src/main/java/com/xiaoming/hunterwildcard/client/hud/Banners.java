@@ -6,6 +6,7 @@ import com.xiaoming.hunterwildcard.client.console.Ui;
 import com.xiaoming.hunterwildcard.client.key.HunterWildcardKeyBindings;
 import com.xiaoming.hunterwildcard.game.GameState;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.RoundDetailsPayload;
+import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.SyncConfigPayload;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
@@ -59,19 +60,19 @@ final class Banners {
         return mode != Mode.NONE;
     }
 
-    /** The round entered preparation: the band comes in. */
-    static void intro(HudFrame f) {
-        teams(f);
+    /** The round entered preparation (or the debug page previews it): the band comes in. */
+    static void intro(SyncConfigPayload sync, long now) {
+        teams(sync);
         mode = Mode.INTRO;
-        bandAt = f.now;
+        bandAt = now;
         lastDigit = -1;
         Sfx.play(Sfx.VS, 0.8F);
     }
 
-    /** The round started running: the slam. */
-    static void slam(HudFrame f) {
+    /** The round started running (or the debug page previews it): the slam. */
+    static void slam(long now) {
         mode = Mode.NONE;
-        slamAt = f.now;
+        slamAt = now;
         lastDigit = -1;
         Sfx.play(Sfx.FIGHT, 0.7F);
     }
@@ -105,9 +106,9 @@ final class Banners {
         Sfx.play(Sfx.END, 0.7F);
     }
 
-    private static void teams(HudFrame f) {
-        hunters = HudLayout.tr("hud2.vs.hunters", f.sync.hunterCount());
-        runners = HudLayout.tr("hud2.vs.runners", f.sync.runnerCount());
+    private static void teams(SyncConfigPayload sync) {
+        hunters = HudLayout.tr("hud2.vs.hunters", sync == null ? 0 : sync.hunterCount());
+        runners = HudLayout.tr("hud2.vs.runners", sync == null ? 0 : sync.runnerCount());
     }
 
     /** Countdown in the last seconds of preparation; the result once the round details name a winner. */
@@ -116,7 +117,7 @@ final class Banners {
             long left = GameHud.PHASE.left(f.now);
             if (left >= 0 && left <= COUNT_MS) {
                 if (mode == Mode.NONE || f.now - bandAt > INTRO_HOLD_MS) {
-                    teams(f);
+                    teams(f.sync);
                     bandAt = f.now;
                 }
                 mode = Mode.COUNT;

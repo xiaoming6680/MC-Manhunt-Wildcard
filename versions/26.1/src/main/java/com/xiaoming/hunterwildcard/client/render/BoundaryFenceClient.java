@@ -115,6 +115,14 @@ public final class BoundaryFenceClient {
         return list;
     }
 
+    /**
+     * Debug page: raises the given fences on this client only, or lowers every fence for an empty list. The server's
+     * next boundary update replaces them.
+     */
+    public static void preview(List<HunterWildcardPackets.PrepareBoundary> boundaries) {
+        receive(boundaries);
+    }
+
     /** Client clock when the local hunter last touched the edge of their own fence, for the client tests. */
     public static long lastTouch() {
         return hitAt;

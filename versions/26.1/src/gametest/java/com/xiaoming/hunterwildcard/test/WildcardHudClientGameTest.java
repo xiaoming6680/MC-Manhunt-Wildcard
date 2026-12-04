@@ -40,6 +40,7 @@ public final class WildcardHudClientGameTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext c) {
         if ("1".equals(System.getenv("HW_SHOP_TEST_ONLY")) || "1".equals(System.getenv("HW_VISUAL_TEST_ONLY")) || "1".equals(System.getenv("HW_CONSOLE_TEST_ONLY")) || "1".equals(System.getenv("HW_DUEL_TEST_ONLY")) || "1".equals(System.getenv("HW_RULES_TEST_ONLY")) || "1".equals(System.getenv("HW_CARDS_TEST_ONLY"))) return;
+        if ("1".equals(System.getenv("HW_DEBUG_TEST_ONLY"))) return;
         if ("1".equals(System.getenv("HW_NETWORK_TEST_ONLY")) || "1".equals(System.getenv("HW_INVENTORY_TEST_ONLY")) || "1".equals(System.getenv("HW_SPECTATE_TEST_ONLY"))) return;
         c.getInput().resizeWindow(1920, 1080);
         try (TestSingleplayerContext world = c.worldBuilder()

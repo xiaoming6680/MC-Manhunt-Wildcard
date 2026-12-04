@@ -16,7 +16,8 @@
       "com.xiaoming.hunterwildcard.test.RuleDetailsClientGameTest",
       "com.xiaoming.hunterwildcard.test.NewWildcardsClientGameTest",
       "com.xiaoming.hunterwildcard.test.CardTuningClientGameTest",
-      "com.xiaoming.hunterwildcard.test.ShopClientGameTest"
+      "com.xiaoming.hunterwildcard.test.ShopClientGameTest",
+      "com.xiaoming.hunterwildcard.test.DebugPageClientGameTest"
     ]
   },
   "depends": {

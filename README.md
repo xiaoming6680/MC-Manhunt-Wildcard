@@ -226,7 +226,7 @@ All keys can be changed in Controls. Server rules live in `config/hunterwildcard
 | `/hw wildcard roll` / `/hw wildcard stop` | Draw a wildcard now / stop the current one (operators) |
 | `/hw wildcard test <id>` | Test a wildcard (operators) |
 | `/hw config reload` / `/hw config save` | Reload / save the configuration (operators) |
-| `/hw debug true` / `/hw debug false` | Show / hide the debug page (operators) |
+| `/hw debug true` / `/hw debug false` | Show / hide the debug page (operators): test wildcards, and preview screen effects, HUD, world effects and sounds on your own client |
 
 </details>
 
@@ -466,7 +466,7 @@ Minecraft `26.1–26.2`（2.0）· `1.21.1–1.21.11`（1.4.6）· Fabric · 30 
 | `/hw wildcard roll` / `/hw wildcard stop` | 立即抽卡 / 停止当前外卡（管理员） |
 | `/hw wildcard test <id>` | 测试指定外卡（管理员） |
 | `/hw config reload` / `/hw config save` | 重新加载 / 保存配置（管理员） |
-| `/hw debug true` / `/hw debug false` | 开启 / 关闭调试页（管理员） |
+| `/hw debug true` / `/hw debug false` | 开启 / 关闭调试页（管理员）：测试外卡，并在本机预览画面效果、界面提示、世界特效与音效 |
 
 </details>
 

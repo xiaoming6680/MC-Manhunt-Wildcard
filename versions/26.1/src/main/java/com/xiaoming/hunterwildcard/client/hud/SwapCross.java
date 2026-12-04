@@ -31,6 +31,11 @@ public final class SwapCross {
         startedAt = Ui.now() - elapsedMs;
     }
 
+    /** When the last swap started ({@link Ui#now()} time), for the tests. */
+    public static long startedAt() {
+        return startedAt;
+    }
+
     static void reset() {
         startedAt = -100_000L;
     }

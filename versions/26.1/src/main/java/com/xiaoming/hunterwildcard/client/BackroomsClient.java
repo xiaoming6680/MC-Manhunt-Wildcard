@@ -68,6 +68,12 @@ public final class BackroomsClient {
         }
     }
 
+    /** Debug page: the camera drops in from the ceiling, as on arriving in the Backrooms. */
+    public static void previewArrival() {
+        sinkAge = -1;
+        arrivalAge = 0;
+    }
+
     public static boolean isCovered() {
         return holdTicks > 0;
     }

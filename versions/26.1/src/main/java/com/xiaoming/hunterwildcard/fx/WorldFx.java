@@ -27,7 +27,7 @@ public final class WorldFx {
     private static final double PARTICLE_RANGE = 32.0;
     public static final int HUNTER_COLOR = 0xFF4057;
     public static final int RUNNER_COLOR = 0x3BB8FF;
-    private static final int NEUTRAL_COLOR = 0xEDEBE4;
+    public static final int NEUTRAL_COLOR = 0xEDEBE4;
 
     private WorldFx() {
     }

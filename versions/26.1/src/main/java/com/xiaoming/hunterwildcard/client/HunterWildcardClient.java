@@ -31,6 +31,7 @@ public class HunterWildcardClient implements ClientModInitializer {
         com.xiaoming.hunterwildcard.client.render.BoundaryFenceClient.register();
         com.xiaoming.hunterwildcard.client.hud.CardHints.register();
         com.xiaoming.hunterwildcard.client.console.ShopScreen.register();
+        com.xiaoming.hunterwildcard.client.console.DebugPreviews.register();
         net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(com.xiaoming.hunterwildcard.block.RiftGate.ENTITY, com.xiaoming.hunterwildcard.client.render.RiftGateRenderer::new);
         ClientPlayNetworking.registerGlobalReceiver(HunterWildcardPackets.S2C_ROUND_DETAILS, (payload, context) ->
                 context.client().execute(() -> ClientGameStatus.details = payload));
