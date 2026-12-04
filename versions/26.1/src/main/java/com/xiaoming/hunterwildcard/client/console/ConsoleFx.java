@@ -8,9 +8,10 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  * The console's one-shot effects: impact rings, falling shards, cause-to-effect drop lines, tokens jumping along an
  * arc and the scan line of applying rules. Each effect is queued with its start time, drawn frame by frame by
  * {@link #draw} and dropped once it has run its course (at once with reduced motion). Pages reach these through the
- * {@code fx*}, {@code heartBurst}, {@code clearFx} and {@code drawFx} methods of {@link ConsoleScreen}.
+ * {@code fx*}, {@code heartBurst}, {@code clearFx} and {@code drawFx} methods of {@link ConsoleScreen}; the new-player
+ * tutorial ({@code client.intro}) keeps its own instance.
  */
-final class ConsoleFx {
+public final class ConsoleFx {
     /** One queued effect; which fields are used depends on {@link #type}. */
     private static final class Fx {
         String type;
@@ -39,7 +40,7 @@ final class ConsoleFx {
         return e;
     }
 
-    void ring(int x, int y, int w, int h, int color, long delayMs) {
+    public void ring(int x, int y, int w, int h, int color, long delayMs) {
         Fx e = add("ring", delayMs);
         e.x = x;
         e.y = y;
@@ -48,7 +49,7 @@ final class ConsoleFx {
         e.color = color;
     }
 
-    void shard(int x, int y, float vx, float vy, int size, int color, long delayMs) {
+    public void shard(int x, int y, float vx, float vy, int size, int color, long delayMs) {
         Fx e = add("shard", delayMs);
         e.x = x;
         e.y = y;
@@ -58,7 +59,7 @@ final class ConsoleFx {
         e.color = color;
     }
 
-    void drop(int x, int y0, int y1, int color, long delayMs) {
+    public void drop(int x, int y0, int y1, int color, long delayMs) {
         Fx e = add("drop", delayMs);
         e.x = x;
         e.y = y0;
@@ -66,7 +67,7 @@ final class ConsoleFx {
         e.color = color;
     }
 
-    void token(int x0, int y0, int x1, int y1, int arc, int color, Runnable onLand) {
+    public void token(int x0, int y0, int x1, int y1, int arc, int color, Runnable onLand) {
         Fx e = add("token", 0);
         e.x = x0;
         e.y = y0;
@@ -77,7 +78,7 @@ final class ConsoleFx {
         e.onLand = onLand;
     }
 
-    void scan(int x0, int x1, int y0, int y1) {
+    public void scan(int x0, int x1, int y0, int y1) {
         Fx e = add("scan", 0);
         e.x = x0;
         e.w = x1;
@@ -86,14 +87,14 @@ final class ConsoleFx {
     }
 
     /** A heart breaking into six shards. */
-    void heartBurst(int cx, int cy, long delayMs) {
+    public void heartBurst(int cx, int cy, long delayMs) {
         float[][] v = {{-1.2F, -2.2F}, {1.1F, -2.4F}, {-2F, -0.8F}, {2.1F, -1F}, {-0.6F, -1.4F}, {0.7F, -1.6F}};
         for (int j = 0; j < v.length; j++) {
             shard(cx - 1 + (j % 3) * 2, cy - 1 + (j > 2 ? 2 : 0), v[j][0], v[j][1], j < 2 ? 3 : 2, Ui.HEART, delayMs);
         }
     }
 
-    void clear() {
+    public void clear() {
         fx.clear();
     }
 
@@ -101,7 +102,7 @@ final class ConsoleFx {
      * Draws every effect that has started, newest first, and drops the finished ones. Tokens that have landed run
      * their callback after the whole list is drawn, so a callback may queue new effects.
      */
-    void draw(GuiGraphicsExtractor g) {
+    public void draw(GuiGraphicsExtractor g) {
         List<Runnable> landed = new ArrayList<>();
         for (int i = fx.size() - 1; i >= 0; i--) {
             Fx e = fx.get(i);

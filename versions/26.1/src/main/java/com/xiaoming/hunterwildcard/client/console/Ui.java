@@ -54,6 +54,8 @@ public final class Ui {
     public static float fade = 1.0F;
     /** Punctuation that may not begin a wrapped line. */
     private static final String NO_LINE_START = "。，、；：！？）」』》〉】”’…,.;:!?)";
+    /** Brackets and quotes that open: they stay with the text they open, so they may not end a wrapped line. */
+    private static final String NO_LINE_END = "（「『《〈【“‘(";
 
     private Ui() {
     }
@@ -423,10 +425,14 @@ public final class Ui {
         return lines;
     }
 
-    /** Whether a line may break before {@code s.charAt(i)}: at a space or next to a Chinese character, not before a closing mark. */
+    /**
+     * Whether a line may break before {@code s.charAt(i)}: at a space or next to a Chinese character, not before a
+     * closing mark and not after an opening one.
+     */
     private static boolean breakable(String s, int i) {
         char next = s.charAt(i);
-        return NO_LINE_START.indexOf(next) < 0 && (next == ' ' || wide(next) || wide(s.charAt(i - 1)));
+        char last = s.charAt(i - 1);
+        return NO_LINE_START.indexOf(next) < 0 && NO_LINE_END.indexOf(last) < 0 && (next == ' ' || wide(next) || wide(last));
     }
 
     /** Chinese and Japanese characters, their marks and full-width forms, between any two of which a line may break. */

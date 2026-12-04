@@ -28,6 +28,11 @@ public final class DisplayPreferences {
     public boolean compact = true, reducedMotion = false, killFlash = true, statusHud = true;
     public float scale = 1.0F;
     public int opacity = 85, inset = 6, feedbackHoldSeconds = 4;
+    /**
+     * The new-player tutorial has been shown on this device (finished or skipped). Files saved before it existed lack
+     * the field and read as false, so every player sees the tutorial once; "restore defaults" leaves it alone.
+     */
+    public boolean introSeen = false;
 
     public boolean save() {
         try {
