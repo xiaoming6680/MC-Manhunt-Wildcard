@@ -2,6 +2,24 @@
 
 English first · [English history](CHANGELOG.en.md) · [中文历史记录](CHANGELOG.zh-CN.md)
 
+## 2.0 (unreleased)
+
+## English
+
+For Minecraft **26.1–26.2** only; 1.21.x stays on 1.4.6.
+
+- **Match lobby.** An operator clicks **Open lobby** on the console's Match page, or runs `/hw lobby open`, and the lobby opens for everyone in the world, including players who join while it is open. It runs in five steps: sides, format, wildcard bans, key settings (preparation time, runner lives and wildcard pace) and a ready check. Members vote; the host, the operator who opened the lobby, decides each step and can take the option with the most votes. If the host leaves, another online operator takes over; with no operator online, the lobby closes.
+- Wildcards banned in the lobby stay out of that round only and return in the next one. `/hw start` still starts a round without the lobby.
+- **Title screen.** Minecraft's title screen takes the mod's look. When the game starts, the Mojang logo of the loading screen breaks apart and gathers into the mod logo, then the buttons slide in one per beat; a click or key press skips to the end. Later visits go straight to the buttons. The game's own buttons and keyboard navigation work as before. Turn off **Mod title screen** on the Display page to use the game's own title screen; with Interface motion off, the title screen appears complete at once.
+
+## 简体中文
+
+仅适用于 Minecraft **26.1–26.2**；1.21.x 保持 1.4.6。
+
+- **开局大厅**：管理员在控制台「对局」页单击「发起开局」，或执行 `/hw lobby open` 后，世界中所有玩家同时进入开局大厅，大厅开启期间加入的玩家同样进入。大厅分五步：选阵营、赛制、禁用外卡、关键参数（准备时间、逃亡者生命与外卡节奏）与就绪确认。成员投票仅供参考，由发起开局的管理员（房主）逐步决定，房主也可直接采用票数最多的选项。房主离线时由另一位在线管理员接管；没有在线管理员时，大厅关闭。
+- 大厅中禁用的外卡只在本局不出现，下一局恢复。`/hw start` 仍可跳过大厅直接开局。
+- **主界面**：Minecraft 主界面改用模组样式。游戏启动时，加载画面的 Mojang 标志碎开并聚成模组标志，随后按钮逐拍滑入，单击或按任意键可直接跳到最终画面；之后再回到主界面时直接从按钮入场开始。原版按钮与键盘操作保持不变。在「显示」页关闭「模组主界面」可恢复原版主界面；关闭「界面动效」时，主界面直接显示最终画面。
+
 ## 1.4.6
 
 ## English

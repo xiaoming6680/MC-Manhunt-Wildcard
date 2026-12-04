@@ -2,6 +2,14 @@
 
 English | [Simplified Chinese](CHANGELOG.zh-CN.md)
 
+## 2.0 (unreleased)
+
+For Minecraft **26.1–26.2** only; 1.21.x stays on 1.4.6.
+
+- **Match lobby.** An operator clicks **Open lobby** on the console's Match page, or runs `/hw lobby open`, and the lobby opens for everyone in the world, including players who join while it is open. It runs in five steps: sides, format, wildcard bans, key settings (preparation time, runner lives and wildcard pace) and a ready check. Members vote; the host, the operator who opened the lobby, decides each step and can take the option with the most votes. If the host leaves, another online operator takes over; with no operator online, the lobby closes.
+- Wildcards banned in the lobby stay out of that round only and return in the next one. `/hw start` still starts a round without the lobby.
+- **Title screen.** Minecraft's title screen takes the mod's look. When the game starts, the Mojang logo of the loading screen breaks apart and gathers into the mod logo, then the buttons slide in one per beat; a click or key press skips to the end. Later visits go straight to the buttons. The game's own buttons and keyboard navigation work as before. Turn off **Mod title screen** on the Display page to use the game's own title screen; with Interface motion off, the title screen appears complete at once.
+
 ## 1.4.6
 
 Manhunt Wildcard now supports every stable Minecraft release from **1.21.1 through 26.2** on **Fabric**: 1.21.1–1.21.11, 26.1, 26.1.1, 26.1.2 and 26.2. Each Minecraft version has its own download.

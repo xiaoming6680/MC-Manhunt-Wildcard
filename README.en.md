@@ -55,7 +55,7 @@ A deck: click a card to flip it on or off. The lean bar above shows how the deck
 
 ### Display and result
 
-The Display page only affects your own client: HUD scale, background opacity, screen margin, kill feedback time, and switches for interface motion, flash effects and the status card, with a live preview. After a round the Result page plays back a timeline of wildcards, kills and eliminations, with the round's best player on the left.
+The Display page only affects your own client: HUD scale, background opacity, screen margin, kill feedback time, and switches for interface motion, flash effects, the status card and the mod's title screen, with a live preview. After a round the Result page plays back a timeline of wildcards, kills and eliminations, with the round's best player on the left.
 
 | Display | Result |
 | --- | --- |

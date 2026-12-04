@@ -55,7 +55,7 @@ A deck: click a card to flip it on or off. The lean bar above shows how the deck
 
 ### Display and result
 
-The Display page only affects your own client: HUD scale, background opacity, screen margin, kill feedback time, and switches for interface motion, flash effects and the status card, with a live preview. After a round the Result page plays back a timeline of wildcards, kills and eliminations, with the round's best player on the left.
+The Display page only affects your own client: HUD scale, background opacity, screen margin, kill feedback time, and switches for interface motion, flash effects, the status card and the mod's title screen, with a live preview. After a round the Result page plays back a timeline of wildcards, kills and eliminations, with the round's best player on the left.
 
 | Display | Result |
 | --- | --- |
@@ -296,7 +296,7 @@ Minecraft `26.1–26.2`（2.0）· `1.21.1–1.21.11`（1.4.6）· Fabric · 30 
 
 ### 显示与结算
 
-「显示」页只影响本机：HUD 缩放、透明度、边距、反馈停留时间，以及动效、闪光与状态卡开关，右侧实时预览。对局结束后进入「结算」页：时间轴逐个弹出外卡、击杀与出局，左侧是本局最佳玩家。
+「显示」页只影响本机：HUD 缩放、透明度、边距、反馈停留时间，以及动效、闪光、状态卡与模组主界面开关，右侧实时预览。对局结束后进入「结算」页：时间轴逐个弹出外卡、击杀与出局，左侧是本局最佳玩家。
 
 | 显示 | 结算 |
 | --- | --- |
