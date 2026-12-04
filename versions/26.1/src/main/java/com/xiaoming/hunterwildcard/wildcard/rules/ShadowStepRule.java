@@ -24,8 +24,9 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Land a hit on another player and they blink to a safe spot 2 to 8 blocks away; you hit an afterimage. In 2.0 this
- * card also replaces the former hurt-teleport card.
+ * Land a hit on another player and they blink to a safe spot 6 to 16 blocks away; you hit an afterimage. In 2.0 this
+ * card also replaces the former hurt-teleport card. At 2 to 8 blocks the attacker was still within reach after a
+ * step or two, so a blink bought almost no distance.
  *
  * <p>Each player holds {@link #MAX_CHARGES} blinks and gets one back every {@link #RECHARGE_TICKS}. With only a short
  * cooldown a player could not be hit at all for the whole card; now steady pressure gets through.</p>
@@ -39,8 +40,9 @@ public class ShadowStepRule implements WildcardRule {
     private static final int RECHARGE_TICKS = 20 * 20;
     /** Blocks searched up and down the target column for a safe spot. */
     private static final int VERTICAL_SEARCH = 8;
-    private static final double MIN_DISTANCE = 2.0;
-    private static final double MAX_DISTANCE = 8.0;
+    /** Horizontal range of a blink, in blocks from where the player stood. */
+    public static final double MIN_DISTANCE = 6.0;
+    public static final double MAX_DISTANCE = 16.0;
     private static final int SYNC_INTERVAL_TICKS = 20;
 
     private final Map<UUID, Integer> lastStepTick = new HashMap<>();

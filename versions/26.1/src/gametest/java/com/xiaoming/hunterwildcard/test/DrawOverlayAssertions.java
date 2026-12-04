@@ -169,10 +169,10 @@ final class DrawOverlayAssertions {
             running.run();
             com.xiaoming.hunterwildcard.client.hud.EffectPanels.setWeaponOverheat(0, 4, false);
             CardMeters.set(WildcardIds.BLOOD_RAGE, 1, 1, 0, 1, true);
-            CardMeters.set(WildcardIds.STAY_AWAY, 3, 3, 0, 1, true);
+            CardMeters.set(WildcardIds.STAY_AWAY, com.xiaoming.hunterwildcard.wildcard.rules.StayAwayRule.STRIKES, com.xiaoming.hunterwildcard.wildcard.rules.StayAwayRule.STRIKES, 0, 1, true);
             CardMeters.set(WildcardIds.SHADOW_STEP, 3, 3, 0, 400, true);
             CardMeters.set(WildcardIds.SNEAK_FREEZE, HunterWildcardPackets.FREEZE_COOLING, 1, 180, 300, true);
-            CardMeters.set(WildcardIds.STAY_AWAY, 1, 3, 0, 1, true);
+            CardMeters.set(WildcardIds.STAY_AWAY, com.xiaoming.hunterwildcard.wildcard.rules.StayAwayRule.STRIKES - 2, com.xiaoming.hunterwildcard.wildcard.rules.StayAwayRule.STRIKES, 0, 1, true);
             CardMeters.set(WildcardIds.SHADOW_STEP, 2, 3, 240, 400, true);
             for (String card : cards) {
                 CardMeters.seek(card, 10_000L, 10_000L);
@@ -181,7 +181,7 @@ final class DrawOverlayAssertions {
         context.waitTicks(2);
         context.takeScreenshot("hud-meters");
         context.runOnClient(client -> {
-            check(CardMeters.shown(WildcardIds.SHADOW_STEP) == 2 && CardMeters.shown(WildcardIds.STAY_AWAY) == 1,
+            check(CardMeters.shown(WildcardIds.SHADOW_STEP) == 2 && CardMeters.shown(WildcardIds.STAY_AWAY) == com.xiaoming.hunterwildcard.wildcard.rules.StayAwayRule.STRIKES - 2,
                     "The meters show the counts they were sent");
             CardMeters.seek(WildcardIds.STAY_AWAY, 10_000L, 50L);
             CardMeters.seek(WildcardIds.SHADOW_STEP, 10_000L, 50L);
@@ -189,7 +189,7 @@ final class DrawOverlayAssertions {
         context.takeScreenshot("hud-meters-loss");
         context.runOnClient(client -> {
             CardMeters.set(WildcardIds.SNEAK_FREEZE, HunterWildcardPackets.FREEZE_FROZEN, 1, 16, 100, true);
-            CardMeters.set(WildcardIds.STAY_AWAY, 0, 3, 0, 1, true);
+            CardMeters.set(WildcardIds.STAY_AWAY, 0, com.xiaoming.hunterwildcard.wildcard.rules.StayAwayRule.STRIKES, 0, 1, true);
             for (String card : cards) {
                 CardMeters.seek(card, 10_000L, 300L);
             }

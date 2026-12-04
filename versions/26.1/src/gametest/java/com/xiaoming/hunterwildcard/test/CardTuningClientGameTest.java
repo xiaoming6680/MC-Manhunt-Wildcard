@@ -15,11 +15,15 @@ import com.xiaoming.hunterwildcard.wildcard.CardItems;
 import com.xiaoming.hunterwildcard.wildcard.DrawWeighting;
 import com.xiaoming.hunterwildcard.wildcard.WildcardCatalog;
 import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
+import com.xiaoming.hunterwildcard.wildcard.rules.BloodRageRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.ChainMiningRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.DropBombRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.HungerChaseRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.HunterRadarRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.PortalRule;
+import com.xiaoming.hunterwildcard.wildcard.rules.ShadowStepRule;
+import com.xiaoming.hunterwildcard.wildcard.rules.StayAwayRule;
+import com.xiaoming.hunterwildcard.wildcard.rules.StillGlowRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.SupplyDropRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.SupplyLoot;
 import com.xiaoming.hunterwildcard.wildcard.rules.SupplyParachute;
@@ -39,11 +43,13 @@ import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -51,11 +57,14 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.LodestoneTracker;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -67,7 +76,9 @@ import net.minecraft.world.phys.Vec3;
 /**
  * The balance pass on existing cards: weapon overheat, drop bomb, the melee list, supply drop (parachute and loot),
  * hunter radar, portals, duel, pearl frenzy, hunger chase, chain mining and block decay, and the config migration that
- * moves saved files still holding the old defaults. Runs with the new-card tests ({@code HW_CARDS_TEST_ONLY=1}).
+ * moves saved files still holding the old defaults. The second pass: Last Stand from four hearts, Stay Away! with five
+ * strikes and plain damage on mobs, Shadow Step blinking 6 to 16 blocks, and Still Glow banking Speed V for the hunters.
+ * Runs with the new-card tests ({@code HW_CARDS_TEST_ONLY=1}).
  */
 public final class CardTuningClientGameTest implements FabricClientGameTest {
     /** The test client's player; looked up by id because a respawn moves the player to the end of the list. */
@@ -106,7 +117,13 @@ public final class CardTuningClientGameTest implements FabricClientGameTest {
                 radar(server);
                 chainMining(server);
                 supplyLoot(server);
+                secondPassValues();
+                bloodRage(server);
+                stayAwayStrikes(server);
+                shadowStep(server);
+                stillGlow(server);
             });
+            stayAwayOnMobs(c, world);
             parachute(c, world);
             duel(c, world);
         }
@@ -350,6 +367,199 @@ public final class CardTuningClientGameTest implements FabricClientGameTest {
                     "Under an overhang it starts below it: " + SupplyParachute.startAbove(level, landing));
         } finally {
             level.setBlockAndUpdate(landing.above(10), Blocks.AIR.defaultBlockState());
+        }
+    }
+
+    // ---------------------------------------------------------------- second pass
+
+    private static void secondPassValues() {
+        check(BloodRageRule.RAGE_HEALTH == 8.0F, "Last Stand starts at four hearts: " + BloodRageRule.RAGE_HEALTH);
+        check(StayAwayRule.STRIKES == 5, "Stay Away! kills five times: " + StayAwayRule.STRIKES);
+        check(ShadowStepRule.MIN_DISTANCE == 6.0 && ShadowStepRule.MAX_DISTANCE == 16.0, "Shadow Step blinks 6 to 16 blocks");
+        check(StillGlowRule.SPEED_AMPLIFIER == 4 && StillGlowRule.SPEED_PER_STILL_SECOND_TICKS == 40
+                && StillGlowRule.MAX_SPEED_TICKS == 600, "Still Glow banks 2 s of Speed V per still second, up to 30 s");
+    }
+
+    private static void bloodRage(MinecraftServer server) {
+        ServerPlayer attacker = TestBots.add(server, "BrHunter", PlayerRole.HUNTER, home(server));
+        ServerPlayer target = TestBots.add(server, "BrRunner", PlayerRole.RUNNER, home(server).add(2, 0, 0));
+        GameContext context = context(server, new ModConfig(), teams(attacker, target));
+        BloodRageRule rule = new BloodRageRule();
+        try {
+            rule.onStart(context);
+            DamageSource hit = attacker.damageSources().playerAttack(attacker);
+            attacker.setHealth(8.5F);
+            check(rule.modifyDamage(context, target, hit, 1.0F) == 1.0F, "Above four hearts a hit keeps its damage");
+            attacker.setHealth(8.0F);
+            check(rule.modifyDamage(context, target, hit, 1.0F) >= 10_000.0F, "At four hearts a hit on an opponent is lethal");
+            rule.onTick(context, 0);
+            check(amplifier(attacker, MobEffects.GLOWING) >= 0, "A lethal player glows");
+            rule.onStop(context);
+        } finally {
+            drop(server, attacker, target);
+        }
+    }
+
+    private static void stayAwayStrikes(MinecraftServer server) {
+        ServerPlayer runner = TestBots.add(server, "SaRunner", PlayerRole.RUNNER, home(server));
+        ServerPlayer hunter = TestBots.add(server, "SaHunter", PlayerRole.HUNTER, home(server).add(2, 0, 0));
+        GameContext context = context(server, new ModConfig(), teams(runner, hunter));
+        StayAwayRule rule = new StayAwayRule();
+        var sharpness = server.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.SHARPNESS);
+        try {
+            rule.onStart(context);
+            check(StayAwayRule.isStayAwaySword(runner.getMainHandItem()), "The runner holds the sword");
+            DamageSource strike = runner.damageSources().playerAttack(runner);
+            for (int i = 1; i < StayAwayRule.STRIKES; i++) {
+                rule.modifyDamage(context, hunter, strike, 1.0F);
+                check(EnchantmentHelper.getItemEnchantmentLevel(sharpness, runner.getMainHandItem()) == 255,
+                        "The sword is still sharp after " + i + " strikes");
+            }
+            rule.modifyDamage(context, hunter, strike, 1.0F);
+            ItemStack spent = runner.getMainHandItem();
+            check(StayAwayRule.isStayAwaySword(spent) && EnchantmentHelper.getItemEnchantmentLevel(sharpness, spent) == 0,
+                    "After five strikes the sword is plain");
+            rule.onStop(context);
+        } finally {
+            drop(server, runner, hunter);
+        }
+    }
+
+    /**
+     * Real swings by the test client: on an iron golem the sword deals a plain golden sword's damage (with Sharpness 255
+     * it would take about 130 and kill it), on a player the Sharpness still counts. No card runs, so the periodic sweep
+     * deletes the sword as an expired card item; each swing is armed and made within one server tick.
+     */
+    private static void stayAwayOnMobs(ClientGameTestContext c, TestSingleplayerContext world) {
+        StayAwayRule rule = new StayAwayRule();
+        AtomicReference<GameContext> context = new AtomicReference<>();
+        AtomicReference<LivingEntity> golem = new AtomicReference<>();
+        AtomicReference<ServerPlayer> target = new AtomicReference<>();
+        try {
+            world.getServer().runOnServer(server -> {
+                ServerPlayer player = player(server);
+                context.set(context(server, new ModConfig(), runnerTeam(player)));
+                ServerLevel level = (ServerLevel) player.level();
+                LivingEntity mob = mob(level, "iron_golem");
+                mob.setPos(player.getX() + 2.0, player.getY(), player.getZ());
+                level.addFreshEntity(mob);
+                golem.set(mob);
+                ServerPlayer bot = TestBots.add(server, "SaTarget", PlayerRole.HUNTER, player.position().add(-2.0, 0.0, 0.0));
+                TestBots.loaded(bot);
+                bot.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000.0);
+                bot.setHealth(1000.0F);
+                target.set(bot);
+            });
+            c.waitTicks(20); // a fully charged swing
+            world.getServer().runOnServer(server -> {
+                ServerPlayer player = player(server);
+                armSword(rule, context.get(), player);
+                LivingEntity mob = golem.get();
+                float before = mob.getHealth();
+                player.attack(mob);
+                float lost = before - mob.getHealth();
+                check(mob.isAlive() && lost > 0.0F && lost <= 7.0F, "On a mob the sword hits like a plain golden sword: " + lost);
+            });
+            c.waitTicks(20);
+            world.getServer().runOnServer(server -> {
+                ServerPlayer bot = target.get();
+                ServerPlayer player = player(server);
+                armSword(rule, context.get(), player);
+                float before = bot.getHealth();
+                player.attack(bot);
+                float lost = before - bot.getHealth();
+                check(lost > 100.0F, "On a player the Sharpness still counts: " + lost);
+            });
+        } finally {
+            world.getServer().runOnServer(server -> {
+                if (context.get() != null) {
+                    rule.onStop(context.get());
+                }
+                if (golem.get() != null) {
+                    golem.get().discard();
+                }
+                if (target.get() != null) {
+                    drop(server, target.get());
+                }
+            });
+        }
+    }
+
+    /** Hands the client a sharp sword (a new one when the sweep took the last) and puts it in the main hand. */
+    private static void armSword(StayAwayRule rule, GameContext context, ServerPlayer player) {
+        rule.onStart(context);
+        for (int i = 0; i < 9; i++) {
+            if (StayAwayRule.isStayAwaySword(player.getInventory().getItem(i))) {
+                player.getInventory().setSelectedSlot(i);
+            }
+        }
+        check(StayAwayRule.isStayAwaySword(player.getWeaponItem()), "The client swings the sword");
+    }
+
+    private static void shadowStep(MinecraftServer server) {
+        ServerPlayer target = TestBots.add(server, "SsRunner", PlayerRole.RUNNER, home(server));
+        ServerPlayer attacker = TestBots.add(server, "SsHunter", PlayerRole.HUNTER, home(server).add(2, 0, 0));
+        GameContext context = context(server, new ModConfig(), teams(target, attacker));
+        ShadowStepRule rule = new ShadowStepRule();
+        DamageSource hit = attacker.damageSources().playerAttack(attacker);
+        int blinks = 0;
+        try {
+            rule.onStart(context);
+            // A blink needs a safe spot in a random direction; a hit that finds none lands and the next one tries again.
+            for (int attempt = 0; attempt < 12 && blinks < 3; attempt++) {
+                Vec3 before = target.position();
+                if (rule.modifyDamage(context, target, hit, 1.0F) == 0.0F) {
+                    blinks++;
+                    double moved = Math.hypot(target.getX() - before.x, target.getZ() - before.z);
+                    // The blink lands in the block column at that distance, so the feet are within 0.75 of the range.
+                    check(moved >= ShadowStepRule.MIN_DISTANCE - 0.75 && moved <= ShadowStepRule.MAX_DISTANCE + 0.75,
+                            "A blink lands 6 to 16 blocks away: " + moved);
+                }
+                for (int t = 0; t < 10; t++) { // past the half-second between two blinks
+                    rule.onTick(context, 1000);
+                }
+            }
+            check(blinks >= 2, "Shadow Step blinked at least twice: " + blinks);
+            rule.onStop(context);
+        } finally {
+            drop(server, target, attacker);
+        }
+    }
+
+    /**
+     * Bots do not tick their effects, so the speed is read right after it was added: one still second gives at most
+     * 2 s, a long wait reaches the 30 s cap either way. The hunter standing still as well adds nothing.
+     */
+    private static void stillGlow(MinecraftServer server) {
+        ServerPlayer runner = TestBots.add(server, "SgRunner", PlayerRole.RUNNER, home(server));
+        ServerPlayer hunter = TestBots.add(server, "SgHunter", PlayerRole.HUNTER, home(server).add(4, 0, 0));
+        GameContext context = context(server, new ModConfig(), teams(runner, hunter));
+        StillGlowRule rule = new StillGlowRule();
+        try {
+            rule.onStart(context);
+            for (int t = 0; t <= 20; t++) { // the first tick only records where everyone stands
+                rule.onTick(context, 1000);
+            }
+            MobEffectInstance speed = hunter.getEffect(MobEffects.SPEED);
+            check(speed != null && speed.getAmplifier() == StillGlowRule.SPEED_AMPLIFIER && speed.getDuration() > 0
+                    && speed.getDuration() <= StillGlowRule.SPEED_PER_STILL_SECOND_TICKS, "One still second gives 2 s of Speed V: " + speed);
+            check(runner.getEffect(MobEffects.SPEED) == null, "The runner gets no speed");
+            check(amplifier(runner, MobEffects.GLOWING) >= 0, "The still runner glows");
+            for (int t = 0; t < 40 * 20; t++) {
+                rule.onTick(context, 1000);
+            }
+            speed = hunter.getEffect(MobEffects.SPEED);
+            check(speed != null && speed.getDuration() > StillGlowRule.MAX_SPEED_TICKS - 20
+                    && speed.getDuration() <= StillGlowRule.MAX_SPEED_TICKS, "The speed stops at 30 s: " + speed);
+            hunter.removeEffect(MobEffects.SPEED);
+            for (int t = 0; t < 60; t++) {
+                runner.setPos(runner.position().add(t % 2 == 0 ? 0.5 : -0.5, 0.0, 0.0));
+                rule.onTick(context, 1000);
+            }
+            check(hunter.getEffect(MobEffects.SPEED) == null, "A runner on the move gives the hunters nothing");
+            rule.onStop(context);
+        } finally {
+            drop(server, runner, hunter);
         }
     }
 

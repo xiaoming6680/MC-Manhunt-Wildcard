@@ -40,6 +40,10 @@ import net.minecraft.world.item.enchantment.Enchantments;
  * the whole card; now the runner has to choose when to strike. Each runner sees the strikes left under the crosshair
  * (a card meter), sent when they change and once a second; a client without it is told in the action bar.
  *
+ * <p>The Sharpness only counts against players (StayAwaySwordMobDamageMixin): on mobs the sword hits like a plain
+ * golden sword. Sharpness 255 deals about 130 damage a swing, so a runner who drew the card in the End could kill the
+ * ender dragon in two hits.</p>
+ *
  * <ul>
  *   <li>It is a card item (see {@link CardItems}): it cannot go into containers or bundles, and any copy left
  *       anywhere is deleted once the card is over. Earlier only the 41 inventory slots were checked, so a sword
@@ -53,7 +57,8 @@ public class StayAwayRule implements WildcardRule {
     private static final String CARD_ID = "stay_away";
     private static final int SHARPNESS_LEVEL = 255;
     private static final int REFRESH_INTERVAL_TICKS = 20;
-    private static final int STRIKES = 3;
+    /** One-blow kills per runner; the meter under the crosshair shows this many cells. */
+    public static final int STRIKES = 5;
     /** Refreshed every second while the sharp sword is in the main hand. */
     private static final int GLOW_TICKS = 30;
 

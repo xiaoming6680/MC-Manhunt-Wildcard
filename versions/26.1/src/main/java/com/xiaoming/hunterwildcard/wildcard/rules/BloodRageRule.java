@@ -19,12 +19,13 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 
 /**
- * At three hearts or less every hit you land is lethal, and you glow for everyone to see. Runners sit that low far
+ * At four hearts or less every hit you land is lethal, and you glow for everyone to see. Runners sit that low far
  * more often than hunters, so without the glow the card leaned their way; now a lethal player is also a marked one.
  * While lethal a player sees a band under the crosshair (a card meter); a client without it is told in the action bar.
  */
 public class BloodRageRule implements WildcardRule {
-    private static final float RAGE_HEALTH = 6.0F;
+    /** Health (four hearts) at or below which hits on opponents are lethal; three hearts came too rarely to matter. */
+    public static final float RAGE_HEALTH = 8.0F;
     private static final float LETHAL_DAMAGE = 10_000.0F;
     private static final int CHECK_INTERVAL_TICKS = 5;
     /** Refreshed every check, so the glow ends within half a second of healing above the threshold. */

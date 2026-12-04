@@ -149,7 +149,7 @@ public final class WildcardHudClientGameTest implements FabricClientGameTest {
             });
             c.waitTicks(5);
             // The strikes left show under the crosshair; a strike on a hunter takes one off.
-            c.waitFor(client -> CardMeters.shown(WildcardIds.STAY_AWAY) == 3, 40);
+            c.waitFor(client -> CardMeters.shown(WildcardIds.STAY_AWAY) == StayAwayRule.STRIKES, 40);
             AtomicReference<ServerPlayer> target = new AtomicReference<>();
             world.getServer().runOnServer(server -> {
                 ServerPlayer player = player(server);
@@ -161,7 +161,7 @@ public final class WildcardHudClientGameTest implements FabricClientGameTest {
                 target.set(hunter);
                 hunter.hurtServer((ServerLevel) hunter.level(), hunter.damageSources().playerAttack(player), 1.0F);
             });
-            c.waitFor(client -> CardMeters.shown(WildcardIds.STAY_AWAY) == 2, 40);
+            c.waitFor(client -> CardMeters.shown(WildcardIds.STAY_AWAY) == StayAwayRule.STRIKES - 1, 40);
             clearChat(c);
             c.takeScreenshot("wildcard-stay-away");
             world.getServer().runOnServer(server -> TestBots.remove(server, target.get()));

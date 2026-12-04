@@ -4,6 +4,7 @@ import com.xiaoming.hunterwildcard.client.hud.CardMeters;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.team.PlayerRole;
 import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
+import com.xiaoming.hunterwildcard.wildcard.rules.ShadowStepRule;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -16,7 +17,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * The wildcard meters under the crosshair as the server drives them, with the test player as a runner and a bot
  * hunter landing the hits: Shadow Step's dodges (a hit costs one and the runner blinks away), Sneak Freeze's freeze and
- * cooldown (holding and letting go of sneak), and Last Stand's band (at three hearts, gone after healing). Each meter
+ * cooldown (holding and letting go of sneak), and Last Stand's band (at four hearts, gone after healing). Each meter
  * folds when its wildcard ends. Stay Away! is covered with the sword in {@link WildcardHudClientGameTest}.
  */
 final class CardMeterAssertions {
@@ -48,8 +49,13 @@ final class CardMeterAssertions {
             c.waitTicks(12);
         }
         c.runOnClient(client -> check(CardMeters.shown(WildcardIds.SHADOW_STEP) == 2, "A dodge was spent: " + CardMeters.shown(WildcardIds.SHADOW_STEP)));
-        world.getServer().runOnServer(server -> check(player(server, playerId).position().distanceTo(before.get()) >= 1.5,
-                "The runner blinked away from " + before.get()));
+        // A blink lands in the block column 6 to 16 blocks out, so the feet end up within 0.75 of that range.
+        world.getServer().runOnServer(server -> {
+            Vec3 now = player(server, playerId).position();
+            double moved = Math.hypot(now.x - before.get().x, now.z - before.get().z);
+            check(moved >= ShadowStepRule.MIN_DISTANCE - 0.75 && moved <= ShadowStepRule.MAX_DISTANCE + 0.75,
+                    "The runner blinked 6 to 16 blocks away from " + before.get() + ": " + moved);
+        });
         WildcardHudClientGameTest.clearChat(c);
         c.takeScreenshot("wildcard-shadow-step");
         WildcardHudClientGameTest.stopWildcard(world);
@@ -70,11 +76,12 @@ final class CardMeterAssertions {
         WildcardHudClientGameTest.stopWildcard(world);
         c.waitFor(client -> CardMeters.shown(WildcardIds.SNEAK_FREEZE) == -1, 40);
 
-        // Last Stand: the band shows at three hearts or less and folds after healing.
+        // Last Stand: the band shows at four hearts or less (here three and a half, above the former three) and folds
+        // after healing.
         WildcardHudClientGameTest.testWildcard(world, WildcardIds.BLOOD_RAGE);
         c.waitTicks(5);
         c.runOnClient(client -> check(CardMeters.shown(WildcardIds.BLOOD_RAGE) == -1, "No Last Stand band at full health"));
-        world.getServer().runOnServer(server -> player(server, playerId).setHealth(5.0F));
+        world.getServer().runOnServer(server -> player(server, playerId).setHealth(7.0F));
         c.waitFor(client -> CardMeters.shown(WildcardIds.BLOOD_RAGE) == 1, 60);
         // Past the band's inverted first frame and its opening steps.
         c.waitTicks(4);
