@@ -16,6 +16,7 @@ import com.xiaoming.hunterwildcard.wildcard.Landings;
 import com.xiaoming.hunterwildcard.wildcard.SafeSpots;
 import com.xiaoming.hunterwildcard.wildcard.Reach;
 import com.xiaoming.hunterwildcard.wildcard.RunProgress;
+import com.xiaoming.hunterwildcard.wildcard.WildcardCatalog;
 import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
 import com.xiaoming.hunterwildcard.wildcard.WildcardManager;
 import com.xiaoming.hunterwildcard.wildcard.rules.AirdropRule;
@@ -123,27 +124,64 @@ public final class NewWildcardsClientGameTest implements FabricClientGameTest {
 
     private static void drawWeighting(MinecraftServer server) {
         ModConfig config = new ModConfig();
+        check(config.drawMeleeMaxBlocks == 64, "Melee cards need the sides within 64 blocks by default: " + config.drawMeleeMaxBlocks);
         var far = new DrawWeighting.Situation(config.drawMeleeMaxBlocks + 100, false, false);
-        var near = new DrawWeighting.Situation(config.drawMeleeMaxBlocks - 100, false, false);
+        var near = new DrawWeighting.Situation(config.drawMeleeMaxBlocks / 2.0, false, false);
         var otherDimension = new DrawWeighting.Situation(Reach.FAR, false, false);
-        List<String> pool = List.of(WildcardIds.BLOOD_RAGE, WildcardIds.SNEAK_FREEZE, WildcardIds.DUEL, WildcardIds.HARVEST);
+        List<String> pool = List.of(WildcardIds.BLOOD_RAGE, WildcardIds.SNEAK_FREEZE, WildcardIds.WIND_CHARGE_BRAWL, WildcardIds.DUEL,
+                WildcardIds.HARVEST);
         check(DrawWeighting.withoutMelee(pool, id -> id, far, config).equals(List.of(WildcardIds.DUEL, WildcardIds.HARVEST)),
-                "Melee cards leave the pool when the sides are far apart; Duel stays");
+                "Melee cards (Wind Charge Brawl among them) leave the pool when the sides are far apart; Duel stays");
         check(DrawWeighting.withoutMelee(pool, id -> id, otherDimension, config).size() == 2, "Another dimension counts as far");
         check(DrawWeighting.withoutMelee(pool, id -> id, near, config).equals(pool), "Melee cards stay when the sides are close");
         List<String> melee = List.of(WildcardIds.BLOOD_RAGE, WildcardIds.STAY_AWAY);
-        check(DrawWeighting.withoutMelee(melee, id -> id, far, config).equals(melee), "A pool emptied by the filter is kept as it was");
+        check(DrawWeighting.withoutMelee(melee, id -> id, far, config).isEmpty(), "An all-melee pool is empty when far apart");
+
+        com.google.gson.JsonObject oldFile = new com.google.gson.JsonObject();
+        oldFile.addProperty("configRevision", 2);
+        ModConfig migrated = new ModConfig();
+        migrated.drawMeleeMaxBlocks = 300;
+        ModConfig.followNewDefaults(oldFile, migrated);
+        check(migrated.drawMeleeMaxBlocks == 64, "A revision 2 file at the old 300 blocks moves to 64");
+        ModConfig kept = new ModConfig();
+        kept.drawMeleeMaxBlocks = 150;
+        ModConfig.followNewDefaults(oldFile, kept);
+        check(kept.drawMeleeMaxBlocks == 150, "A changed melee range is kept");
 
         WildcardManager manager = GameManager.getInstance().getWildcardManager();
+        manager.reset();
         var runnersBehind = new DrawWeighting.Situation(0, true, false);
         var huntersBehind = new DrawWeighting.Situation(0, false, true);
         var bothBehind = new DrawWeighting.Situation(0, true, true);
         checkRatio(manager, WildcardIds.SAFETY_NET, runnersBehind, 3.0, config);
         checkRatio(manager, WildcardIds.AIRDROP, runnersBehind, 0.25, config);
-        checkRatio(manager, WildcardIds.RUBBER_BAND, runnersBehind, 1.0, config);
+        checkRatio(manager, WildcardIds.RUBBER_BAND, runnersBehind, 0.25, config);
+        checkRatio(manager, WildcardIds.SPACE_SHIFT, huntersBehind, 3.0, config);
         checkRatio(manager, WildcardIds.AIRDROP, huntersBehind, 3.0, config);
         checkRatio(manager, WildcardIds.HARVEST, huntersBehind, 0.25, config);
         checkRatio(manager, WildcardIds.HARVEST, bothBehind, 1.0, config);
+        checkRatio(manager, WildcardIds.FLASH, runnersBehind, 3.0, config);
+
+        // The round keeps itself even: two more hunter cards than runner cards hold hunter cards back until level.
+        DrawWeighting.Tally tally = new DrawWeighting.Tally();
+        tally.count(WildcardCatalog.Lean.HUNTER, 1);
+        check(tally.tilted() == null, "One hunter card does not tilt the round");
+        tally.count(WildcardCatalog.Lean.NEUTRAL, 1);
+        tally.count(WildcardCatalog.Lean.HUNTER, 1);
+        check(tally.tilted() == WildcardCatalog.Lean.HUNTER, "Two more hunter cards tilt the round");
+        check(Math.abs(DrawWeighting.leanFactor(WildcardCatalog.Lean.HUNTER, huntersBehind, tally.tilted(), config) - 0.25) < 1e-9,
+                "Hunter cards weigh x0.25 while the round leans to hunters, even with hunters behind");
+        check(Math.abs(DrawWeighting.leanFactor(WildcardCatalog.Lean.RUNNER, huntersBehind, tally.tilted(), config) - 0.25) < 1e-9,
+                "Runner cards still follow the situation");
+        tally.count(WildcardCatalog.Lean.RUNNER, 1);
+        check(tally.tilted() == WildcardCatalog.Lean.HUNTER, "Hunter cards stay held back until the count is level");
+        tally.count(WildcardCatalog.Lean.RUNNER, 1);
+        check(tally.tilted() == null, "A level count ends the hold");
+        tally.count(WildcardCatalog.Lean.RUNNER, 1);
+        tally.count(WildcardCatalog.Lean.RUNNER, 1);
+        check(tally.tilted() == WildcardCatalog.Lean.RUNNER, "Two more runner cards hold runner cards back");
+
+        drawCycle(server, manager);
 
         ServerPlayer runner = TestBots.add(server, "WRunner", PlayerRole.RUNNER, home(server));
         ServerPlayer hunter = TestBots.add(server, "WHunter", PlayerRole.HUNTER, home(server).add(600, 0, 0));
@@ -153,6 +191,50 @@ public final class NewWildcardsClientGameTest implements FabricClientGameTest {
             check(Math.abs(situation.closestPair() - 600) < 1, "Situation measures the nearest pair: " + situation.closestPair());
         } finally {
             drop(server, runner, hunter);
+        }
+    }
+
+    /**
+     * Draws from a deck of five cards: no card comes twice before all five came, and the card drawn last never opens
+     * the next cycle. With the sides far apart, a melee card left in the cycle waits while the others come again.
+     */
+    private static void drawCycle(MinecraftServer server, WildcardManager manager) {
+        List<String> deck = List.of(WildcardIds.FLASH, WildcardIds.HUNGER_CHASE, WildcardIds.CHAIN_MINING, WildcardIds.HARVEST,
+                WildcardIds.TINY_PLAYERS);
+        ModConfig config = new ModConfig();
+        config.adaptiveWildcardDraw = false;
+        for (String id : WildcardIds.ALL) {
+            config.enabledWildcards.put(id, deck.contains(id));
+        }
+        GameContext context = context(server, config, new TeamManager());
+        manager.reset();
+        try {
+            List<String> drawn = new ArrayList<>();
+            for (int i = 0; i < deck.size() * 3; i++) {
+                check(manager.rollNow(context), "Draw " + i + " picks a card");
+                drawn.add(manager.getActiveRuleName());
+                manager.stopActiveRule(context);
+            }
+            for (int cycle = 0; cycle < 3; cycle++) {
+                var slice = drawn.subList(cycle * deck.size(), (cycle + 1) * deck.size());
+                check(new java.util.HashSet<>(slice).size() == deck.size(), "Cycle " + cycle + " repeats a card: " + drawn);
+            }
+            for (int i = 1; i < drawn.size(); i++) {
+                check(!drawn.get(i).equals(drawn.get(i - 1)), "The same card twice in a row: " + drawn);
+            }
+
+            // Weighted draw, sides far apart: the melee card in the deck is skipped, not forced.
+            config.adaptiveWildcardDraw = true;
+            config.enabledWildcards.put(WildcardIds.WIND_CHARGE_BRAWL, true);
+            manager.reset();
+            for (int i = 0; i < 12; i++) {
+                check(manager.rollNow(context), "Weighted draw " + i + " picks a card");
+                check(!WildcardIds.WIND_CHARGE_BRAWL.equals(manager.getActiveRuleName()),
+                        "Wind Charge Brawl is drawn with nobody in fighting range");
+                manager.stopActiveRule(context);
+            }
+        } finally {
+            manager.reset();
         }
     }
 

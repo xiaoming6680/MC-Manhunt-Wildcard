@@ -28,7 +28,7 @@ Wildcards come in four categories, and each one leans towards the hunters, the r
 - **Vision:** Still Glow, Sneak Freeze, Hunter Radar, Who Are You?, Tiny Players, World Tilt
 - **World & items:** Supply Drop, Drop Bomb, Chain Mining, Block Decay, Backrooms!, Signpost, Safety Net, Deadline, Harvest
 
-**Adaptive draw** is on by default. While the nearest hunter and runner are more than 300 blocks apart or in different dimensions, melee cards are not drawn; when one side falls behind, cards leaning towards that side come up more often. Operators set the pace (Relaxed, Standard, Intense, Off or Custom) and switch individual cards on or off in the deck.
+**Adaptive draw** is on by default. While the nearest hunter and runner are more than 64 blocks apart or in different dimensions, melee cards are not drawn; when one side falls behind, cards leaning towards that side come up more often. Operators set the pace (Relaxed, Standard, Intense, Off or Custom) and switch individual cards on or off in the deck.
 
 ![Wildcards page](https://raw.githubusercontent.com/xiaoming6680/MC-Manhunt-Wildcard/main/screenshot/2.0/en/console-wild.webp)
 
@@ -112,7 +112,7 @@ Manhunt Wildcard 将 Minecraft 猎人追逃变为可配置的多人游戏。猎�
 - **视野**：静止发光、潜行冻结、猎人雷达、你是谁？、全体变小、地动山摇
 - **环境与道具**：补给空投、掉落物炸弹、连锁挖矿、方块腐化、后室！、路标、意外保险、限时任务、丰收
 
-**按局势抽卡**默认开启。最近的猎人与逃亡者相距 300 格以上或不在同一维度时，不抽近战类外卡；一方落后时，利于该方的外卡更容易抽中。管理员可设置外卡节奏（舒缓、标准、密集、关闭或自定义），并在卡组中单独开关每张外卡。
+**按局势抽卡**默认开启。最近的猎人与逃亡者相距 64 格以上或不在同一维度时，不抽近战类外卡；一方落后时，利于该方的外卡更容易抽中。管理员可设置外卡节奏（舒缓、标准、密集、关闭或自定义），并在卡组中单独开关每张外卡。
 
 ![外卡页](https://raw.githubusercontent.com/xiaoming6680/MC-Manhunt-Wildcard/main/screenshot/2.0/zh/console-wild.webp)
 

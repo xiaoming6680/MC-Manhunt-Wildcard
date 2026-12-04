@@ -105,6 +105,9 @@ final class DisplayPage {
                         ConsoleScreen.tr("console.display.status_hud_desc", HunterWildcardKeyBindings.hudKeyName()),
                         (g, x, y, w, h) -> c.toggle(g, "display:statusHud", x, y, w, h,
                                 p.statusHud, false, on -> change(() -> p.statusHud = on))),
+                new Row(ConsoleScreen.tr("console.display.teammate_glow"), ConsoleScreen.tr("console.display.teammate_glow_desc"),
+                        (g, x, y, w, h) -> c.toggle(g, "display:teammateGlow", x, y, w, h,
+                                p.teammateGlow, false, on -> change(() -> p.teammateGlow = on))),
                 new Row(ConsoleScreen.tr("console.display.shop_hints"),
                         ConsoleScreen.tr("console.display.shop_hints_desc", HunterWildcardKeyBindings.shopKeyName()),
                         (g, x, y, w, h) -> c.toggle(g, "display:shopHints", x, y, w, h,
@@ -247,6 +250,7 @@ final class DisplayPage {
         p.reducedMotion = d.reducedMotion;
         p.killFlash = d.killFlash;
         p.statusHud = d.statusHud;
+        p.teammateGlow = d.teammateGlow;
         p.shopHints = d.shopHints;
         p.modMusic = d.modMusic;
         p.customTitle = d.customTitle;
@@ -259,6 +263,6 @@ final class DisplayPage {
 
     private static String snapshot(DisplayPreferences p) {
         return p.scale + "|" + p.opacity + "|" + p.inset + "|" + p.feedbackHoldSeconds + "|" + p.reducedMotion + "|" + p.killFlash
-                + "|" + p.statusHud + "|" + p.shopHints + "|" + p.modMusic + "|" + p.customTitle;
+                + "|" + p.statusHud + "|" + p.teammateGlow + "|" + p.shopHints + "|" + p.modMusic + "|" + p.customTitle;
     }
 }

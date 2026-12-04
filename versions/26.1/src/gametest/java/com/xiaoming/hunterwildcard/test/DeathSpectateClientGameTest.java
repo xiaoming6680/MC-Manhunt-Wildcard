@@ -1,7 +1,11 @@
 package com.xiaoming.hunterwildcard.test;
 
 import com.xiaoming.hunterwildcard.client.hud.DeathWaitOverlay;
+import com.xiaoming.hunterwildcard.client.hud.GameHud;
+import com.xiaoming.hunterwildcard.client.hud.HudLayout;
 import com.xiaoming.hunterwildcard.config.ModConfig;
+import com.xiaoming.hunterwildcard.duel.DuelRule;
+import com.xiaoming.hunterwildcard.game.GameContext;
 import com.xiaoming.hunterwildcard.game.GameManager;
 import com.xiaoming.hunterwildcard.game.GameState;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
@@ -295,6 +299,8 @@ public final class DeathSpectateClientGameTest implements FabricClientGameTest {
         world.getServer().runOnServer(server -> player(server).kill(player(server).level()));c.waitTicks(30);
         world.getServer().runOnServer(server -> check(player(server).isSpectator()&&player(server).getCamera()==player(server),"Eliminated player starts in free spectator despite living teammates"));
         c.runOnClient(client -> check(client.getCameraEntity()==client.player&&DeathWaitOverlay.isSpectating(),"Client elimination camera stays free"));
+        c.runOnClient(client -> check(!DeathWaitOverlay.isDocked() && !GameHud.layoutBoxes().containsKey("out"), "The out band first shows in the middle of the screen"));
+        c.takeScreenshot("eliminated-out-band");
         var ordered=bots.stream().sorted(java.util.Comparator.comparing(ServerPlayer::getUUID)).toList();
         world.getServer().runOnServer(server -> {
             bots.get(2).teleportTo(server.getLevel(net.minecraft.world.level.Level.NETHER),200,150,200,java.util.Set.of(),0,0,true);
@@ -318,7 +324,33 @@ public final class DeathSpectateClientGameTest implements FabricClientGameTest {
         world.getServer().runOnServer(server -> check(player(server).level()==ordered.get(ordered.size()-2).level()
                 &&player(server).position().distanceTo(ordered.get(ordered.size()-2).position())<2,"Eliminated Z visits previous player"));
         c.takeScreenshot("eliminated-free-spectator");
+        // The out band does not stay in the middle of the screen: it moved to the top, under the rail, and a card's reveal
+        // goes below it.
+        c.runOnClient(client -> {
+            int[] out = GameHud.layoutBoxes().get("out");
+            int[] top = GameHud.layoutBoxes().get("top");
+            // The band sat around 30 % of the HUD height, 72 high.
+            float gh = client.getWindow().getGuiScaledHeight() / HudLayout.scale();
+            check(DeathWaitOverlay.isDocked() && out != null && (top == null || out[1] >= top[1] + top[3])
+                    && out[1] < Math.round(gh * 0.3F) - 20 && out[3] < 72, "The out band moved to the top: " + (out == null ? "none" : java.util.Arrays.toString(out)));
+        });
+        // This round's deck is empty; a stalemate duel is revealed whatever the deck holds.
+        world.getServer().runOnServer(server -> {
+            var manager = GameManager.getInstance();
+            var context = new GameContext(server, manager.getConfig(), manager.getTeamManager(), new java.util.Random(1));
+            check(manager.getWildcardManager().startStalemateDuel(context, bots.get(2), bots.get(0)), "A stalemate duel is revealed");
+        });
+        c.waitTicks(30);
+        c.runOnClient(client -> {
+            int[] out = GameHud.layoutBoxes().get("out");
+            int[] reveal = GameHud.layoutBoxes().get("reveal");
+            check(out != null && reveal != null && reveal[1] >= out[1] + out[3],
+                    "A card's reveal shows below the out band: " + java.util.Arrays.toString(out) + " " + (reveal == null ? "none" : java.util.Arrays.toString(reveal)));
+        });
+        c.takeScreenshot("eliminated-out-docked");
         world.getServer().runOnServer(server -> GameManager.getInstance().stop(server.createCommandSourceStack()));c.waitTicks(10);
+        world.getServer().runOnServer(server -> check(!((DuelRule) GameManager.getInstance().getWildcardManager().registeredRule(WildcardIds.DUEL)).hasPresetPair(),
+                "A stalemate duel cut short by the end of the round leaves no pair for a later Duel! card"));
         c.runOnClient(client -> check(!DeathWaitOverlay.isSpectating()&&client.getCameraEntity()==client.player,"Eliminated free spectator clears on round stop"));
     }
 

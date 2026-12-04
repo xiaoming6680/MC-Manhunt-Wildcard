@@ -33,6 +33,8 @@ public final class DisplayPreferences {
     public boolean shopHints = true;
     /** The mod's own music in the menus, the lobby and the round result (only builds that carry the music have it). */
     public boolean modMusic = true;
+    /** Teammates glow in their side's colour during a round (seen through blocks, on this client only). */
+    public boolean teammateGlow = true;
     /** The mod's look for the title screen; off shows the game's own title screen. */
     public boolean customTitle = true;
     public float scale = 1.0F;

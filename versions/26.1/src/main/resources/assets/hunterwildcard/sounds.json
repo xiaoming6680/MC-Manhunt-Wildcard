@@ -84,6 +84,13 @@
       }
     ]
   },
+  "ui.impact": {
+    "sounds": [
+      {
+        "name": "hunterwildcard:ui/impact"
+      }
+    ]
+  },
   "ui.points": {
     "sounds": [
       {
@@ -95,6 +102,13 @@
     "sounds": [
       {
         "name": "hunterwildcard:ui/reveal"
+      }
+    ]
+  },
+  "ui.riser": {
+    "sounds": [
+      {
+        "name": "hunterwildcard:ui/riser"
       }
     ]
   },

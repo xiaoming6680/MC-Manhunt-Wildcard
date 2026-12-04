@@ -28,10 +28,12 @@ public class HunterWildcardClient implements ClientModInitializer {
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(c -> com.xiaoming.hunterwildcard.client.ui.ConfigDraft.tick());
         GameHud.register();
         com.xiaoming.hunterwildcard.client.music.MusicDirector.register();
+        com.xiaoming.hunterwildcard.client.music.RoundMusic.register();
         com.xiaoming.hunterwildcard.client.render.SupplyDropsClient.register();
         com.xiaoming.hunterwildcard.client.render.WorldFxClient.register();
         com.xiaoming.hunterwildcard.client.render.BoundaryFenceClient.register();
         com.xiaoming.hunterwildcard.client.hud.CardHints.register();
+        com.xiaoming.hunterwildcard.client.hud.TeamMarks.register();
         com.xiaoming.hunterwildcard.client.console.ShopScreen.register();
         com.xiaoming.hunterwildcard.client.shop.ClientShop.register();
         com.xiaoming.hunterwildcard.client.lobby.LobbyClient.register();
@@ -91,6 +93,8 @@ public class HunterWildcardClient implements ClientModInitializer {
                         com.xiaoming.hunterwildcard.client.hud.SwapCross.start();
                     } else if (HunterWildcardPackets.KILL_FLASH_STYLE.equals(payload.style())) {
                         com.xiaoming.hunterwildcard.client.hud.KillFlash.start();
+                    } else if (HunterWildcardPackets.MOMENT_STYLE.equals(payload.style())) {
+                        com.xiaoming.hunterwildcard.client.hud.MomentBanner.push(payload.title(), payload.line1());
                     } else {
                         CombatFeed.notice(payload.title(), payload.line1(), payload.line2(), payload.style());
                     }

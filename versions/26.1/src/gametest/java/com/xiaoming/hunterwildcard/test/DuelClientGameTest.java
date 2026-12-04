@@ -4,6 +4,8 @@ import com.xiaoming.hunterwildcard.client.ClientGameStatus;
 import com.xiaoming.hunterwildcard.client.console.ClientPoints;
 import com.xiaoming.hunterwildcard.client.console.Ui;
 import com.xiaoming.hunterwildcard.client.hud.KillFlash;
+import com.xiaoming.hunterwildcard.client.music.MusicDirector;
+import com.xiaoming.hunterwildcard.client.music.RoundMusic;
 import com.xiaoming.hunterwildcard.config.ModConfig;
 import com.xiaoming.hunterwildcard.duel.Arena;
 import com.xiaoming.hunterwildcard.game.GameManager;
@@ -30,7 +32,8 @@ import net.minecraft.world.phys.Vec3;
  * The duel card end to end: the test client is a runner, a stand-in player is the hunter. The card is drawn in a
  * running round, both fighters go to the arena, the countdown and the fight are screenshotted, the runner loses, and
  * then: the hunter is back where they were, the runner kept their items, lost one life, respawned where they stood
- * before the duel, and got the duel-loss points. The kill flash goes only to the killer: the runner sees none when
+ * before the duel, and got the duel-loss points. The round's music asks for the duel's track during the countdown and
+ * the fight, and no longer after the duel. The kill flash goes only to the killer: the runner sees none when
  * the hunter wins, and sees it after killing the hunter back in the overworld.
  */
 public final class DuelClientGameTest implements FabricClientGameTest {
@@ -98,8 +101,10 @@ public final class DuelClientGameTest implements FabricClientGameTest {
             // The reveal of the card (1.75 s) is over by then; the countdown runs 5 s.
             c.waitTicks(40);
             c.takeScreenshot("duel-countdown");
+            c.runOnClient(client -> check(RoundMusic.wanted() == MusicDirector.Scene.DUEL, "A fighter hears the duel's music in the countdown"));
             c.waitTicks(90);
             c.takeScreenshot("duel-fight");
+            c.runOnClient(client -> check(RoundMusic.wanted() == MusicDirector.Scene.DUEL, "A fighter hears the duel's music in the fight"));
             // The diamonds above also complete an advancement (one point), so compare against the points before the loss.
             var pointsBefore = new java.util.concurrent.atomic.AtomicInteger();
             AtomicLong beforeLoss = new AtomicLong();
@@ -136,6 +141,7 @@ public final class DuelClientGameTest implements FabricClientGameTest {
                 check(ClientPoints.points() == pointsBefore.get() + 2, "Duel-loss points: " + pointsBefore.get() + " -> " + ClientPoints.points());
             });
             c.takeScreenshot("duel-after");
+            c.runOnClient(client -> check(RoundMusic.wanted() != MusicDirector.Scene.DUEL, "The duel's music ends with the duel"));
             AtomicLong beforeKill = new AtomicLong();
             c.runOnClient(client -> beforeKill.set(Ui.now()));
             world.getServer().runOnServer(server -> {

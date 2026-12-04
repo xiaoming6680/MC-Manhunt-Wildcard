@@ -40,8 +40,8 @@ public final class PreparingInventoryClientGameTest implements FabricClientGameT
                         ModConfig config = new ModConfig();
                         config.preparingSeconds = 300;
                         config.hunterPrepareBoundaryEnabled = false;
-                        config.hunterDeathNoDrops = role == PlayerRole.HUNTER ? keep : !keep;
-                        config.runnerDeathNoDrops = role == PlayerRole.RUNNER ? keep : !keep;
+                        config.hunterDeathDrops = (role == PlayerRole.HUNTER) == keep ? "KEEP" : "DROP";
+                        config.runnerDeathDrops = (role == PlayerRole.RUNNER) == keep ? "KEEP" : "DROP";
                         manager.applyConfig(config);
                         ServerPlayer player = player(server);
                         player.setGameMode(GameType.SURVIVAL);

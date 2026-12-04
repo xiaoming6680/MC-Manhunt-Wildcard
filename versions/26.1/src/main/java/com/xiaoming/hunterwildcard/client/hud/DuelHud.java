@@ -73,6 +73,22 @@ public final class DuelHud {
         return phase == 1 || phase == 2;
     }
 
+    /** True while the countdown band or the slam of the fight holds the upper third of the screen. */
+    static boolean bandShown(long now) {
+        return phase == 1 || phase == 2 && now - fightAt >= 0 && now - fightAt < SLAM_MS;
+    }
+
+    /** The duel's phase: 0 none, 1 countdown, 2 fight, 3 decided; for the round music. */
+    public static int phase() {
+        return phase;
+    }
+
+    /** True for the local player when they fight in the duel or watch it from the stands; for the round music. */
+    public static boolean involved() {
+        var mc = Minecraft.getInstance();
+        return fighting() || mc.level != null && com.xiaoming.hunterwildcard.duel.Arena.isArenaLevel(mc.level);
+    }
+
     /** True for the local player when they are one of the two fighters. */
     static boolean fighting() {
         var player = Minecraft.getInstance().player;

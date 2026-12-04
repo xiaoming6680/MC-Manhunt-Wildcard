@@ -8,6 +8,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.phys.AABB;
 
 /**
  * Shrinks every participant to half size (about one block tall) using the vanilla scale attribute.
@@ -52,6 +53,17 @@ public class TinyPlayersRule implements WildcardRule {
 
         instance.addTransientModifier(new AttributeModifier(MODIFIER_ID, SCALE_MULTIPLIER, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
         player.refreshDimensions();
+    }
+
+    /** True while this card shrinks the player. */
+    public static boolean isShrunk(ServerPlayer player) {
+        AttributeInstance instance = player.getAttribute(Attributes.SCALE);
+        return instance != null && instance.hasModifier(MODIFIER_ID);
+    }
+
+    /** The box the player would have at full size, standing where they stand. */
+    public static AABB fullSizeBox(ServerPlayer player) {
+        return player.getType().getDimensions().makeBoundingBox(player.position());
     }
 
     public static void removeScale(ServerPlayer player) {

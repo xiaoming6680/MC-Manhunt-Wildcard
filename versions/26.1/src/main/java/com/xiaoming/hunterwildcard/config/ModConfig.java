@@ -18,6 +18,7 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,7 +30,7 @@ public class ModConfig {
      * Bumped whenever a default changes in a way saved files should follow; see {@link #followNewDefaults}. Files
      * written before this field existed count as revision 1.
      */
-    public static final int CONFIG_REVISION = 3;
+    public static final int CONFIG_REVISION = 4;
 
     public int preparingSeconds = 60;
     public int endingSeconds = 10;
@@ -63,8 +64,23 @@ public class ModConfig {
     public boolean hunterPrepareBoundaryEnabled = true;
     public int hunterPrepareBoundaryRadius = 20;
     public int hunterPrepareBoundaryWarnDistance = 3;
-    public boolean runnerDeathNoDrops = false;
-    public boolean hunterDeathNoDrops = false;
+    /** DROP, PARTIAL or KEEP ({@link DeathDropMode}); files from before PARTIAL stored a keep switch, see {@link #migrateDeathDrops}. */
+    public String runnerDeathDrops = DeathDropMode.DROP.name();
+    public String hunterDeathDrops = DeathDropMode.DROP.name();
+    /** Share of the slots that hold an item that a PARTIAL death drops, in percent. */
+    public int deathDropPartialPercent = 50;
+    /**
+     * Item ids a PARTIAL death never draws: they stay with the player (a hunter's tracking compass never takes part
+     * either). Set in the config file only: the console does not edit or send them.
+     */
+    public List<String> runnerDeathKeepItems = new ArrayList<>(List.of("minecraft:blaze_rod", "minecraft:blaze_powder",
+            "minecraft:ender_pearl", "minecraft:ender_eye"));
+    public List<String> hunterDeathKeepItems = new ArrayList<>();
+    /**
+     * A player who loses the connection during a round keeps side, lives and items this long; a side counts as gone
+     * only once every member left and no seat is held any more. 0 gives the seat up at once.
+     */
+    public int reconnectGraceSeconds = 300;
     public boolean piglinPearlBoostEnabled = true;
     public int piglinPearlChancePercent = 20;
     public boolean blazeRodChanceEnabled = false;
@@ -177,7 +193,7 @@ public class ModConfig {
     public int harvestBarterPearlMax = 8;
     public int harvestOreMultiplier = 3;
     /** Draw weighting: melee cards leave the pool while the nearest hunter and runner are farther apart than this. */
-    public int drawMeleeMaxBlocks = 300;
+    public int drawMeleeMaxBlocks = 64;
     /** Runners count as behind for this long after one of them died. */
     public int drawRunnerRecentDeathSeconds = 180;
     /** Hunters count as behind when no runner died for this long and every runner is farther than the distance below. */
@@ -186,6 +202,17 @@ public class ModConfig {
     /** Weight of a card leaning towards the side that is behind, and towards the side that is ahead, in percent. */
     public int drawBehindWeightPercent = 300;
     public int drawAheadWeightPercent = 25;
+    /**
+     * Stalemate duel: once the nearest hunter and runner have stayed within {@link #stalemateDuelBlocks} of each other
+     * this many seconds without either hurting the other, the two go to a duel; 0 turns it off.
+     */
+    public int stalemateDuelSeconds = 180;
+    public int stalemateDuelBlocks = 200;
+    /**
+     * Late game: this many minutes into the running round, blazes and endermen killed by runners always drop their rod
+     * or pearl, the tracking compasses update every second and wildcards come twice as often; 0 turns it off.
+     */
+    public int lateGameMinutes = 45;
     /**
      * Shop price per offer id (for example {@code "bread": 3}); offers not listed keep their default price. Set in
      * the config file only: the console does not edit or send it.
@@ -240,6 +267,7 @@ public class ModConfig {
             }
             if (json != null) {
                 migrateLegacyWildcardToggles(json, config);
+                migrateDeathDrops(json, config);
                 followNewDefaults(json, config);
             }
             // Lists every price and category of the current shop, keeping the values the file already has.
@@ -285,7 +313,13 @@ public class ModConfig {
             }
         }
         if (revision < 3) {
-            // Revision 3: the shop was rebuilt. Offers and categories that are gone leave the file, and a price still
+            // Revision 3: melee cards only within fighting range (playtest: at 300 blocks they came during boat chases).
+            if (config.drawMeleeMaxBlocks == 300) {
+                config.drawMeleeMaxBlocks = 64;
+            }
+        }
+        if (revision < 4) {
+            // Revision 4: the shop was rebuilt. Offers and categories that are gone leave the file, and a price still
             // at its old default follows the new one (fillShopDefaults puts it back).
             if (config.shopPrices != null) {
                 config.shopPrices.keySet().removeIf(id -> com.xiaoming.hunterwildcard.shop.ShopCatalog.get(id) == null);
@@ -297,7 +331,28 @@ public class ModConfig {
         }
     }
 
-    /** Default prices before revision 3 of the offers the rebuilt shop kept. */
+    /**
+     * Files from before the PARTIAL mode stored a keep switch per side ({@code hunterDeathNoDrops}, {@code runnerDeathNoDrops}):
+     * on reads as KEEP, off as DROP. A file that already has the new field keeps it.
+     */
+    public static void migrateDeathDrops(JsonObject json, ModConfig config) {
+        config.hunterDeathDrops = legacyDeathDrops(json, "hunterDeathDrops", "hunterDeathNoDrops", config.hunterDeathDrops);
+        config.runnerDeathDrops = legacyDeathDrops(json, "runnerDeathDrops", "runnerDeathNoDrops", config.runnerDeathDrops);
+    }
+
+    private static String legacyDeathDrops(JsonObject json, String field, String legacyField, String current) {
+        if (json.has(field) || !json.has(legacyField)) {
+            return current;
+        }
+        try {
+            return (json.get(legacyField).getAsBoolean() ? DeathDropMode.KEEP : DeathDropMode.DROP).name();
+        } catch (RuntimeException malformed) {
+            HunterWildcardMod.LOGGER.warn("Ignoring malformed {} in hunterwildcard config.", legacyField, malformed);
+            return current;
+        }
+    }
+
+    /** Default prices before revision 4 of the offers the rebuilt shop kept. */
     private static final Map<String, Integer> OLD_SHOP_PRICES = Map.of("golden_apple", 8, "ender_pearl", 6, "chase_swiftness", 10,
             "supply_flare", 20, "rift_tracker", 15);
 
@@ -356,6 +411,10 @@ public class ModConfig {
             shopCategories = new LinkedHashMap<>();
         }
         shopCategories.entrySet().removeIf(e -> e.getKey() == null || e.getValue() == null);
+        runnerDeathKeepItems = sanitizeItemIds(runnerDeathKeepItems);
+        hunterDeathKeepItems = sanitizeItemIds(hunterDeathKeepItems);
+        runnerDeathDrops = getRunnerDeathDrops().name();
+        hunterDeathDrops = getHunterDeathDrops().name();
         preparingSeconds = clampSeconds(preparingSeconds);
         endingSeconds = clampSeconds(endingSeconds);
         compassUpdateSeconds = clampSeconds(compassUpdateSeconds);
@@ -445,8 +504,8 @@ public class ModConfig {
         hunterPrepareBoundaryEnabled = other.hunterPrepareBoundaryEnabled;
         hunterPrepareBoundaryRadius = other.hunterPrepareBoundaryRadius;
         hunterPrepareBoundaryWarnDistance = other.hunterPrepareBoundaryWarnDistance;
-        runnerDeathNoDrops = other.runnerDeathNoDrops;
-        hunterDeathNoDrops = other.hunterDeathNoDrops;
+        runnerDeathDrops = other.runnerDeathDrops;
+        hunterDeathDrops = other.hunterDeathDrops;
         piglinPearlBoostEnabled = other.piglinPearlBoostEnabled;
         piglinPearlChancePercent = other.piglinPearlChancePercent;
         blazeRodChanceEnabled = other.blazeRodChanceEnabled;
@@ -517,10 +576,15 @@ public class ModConfig {
         }
     }
 
-    /** The shop's prices and categories, which only the config file sets (reloading it applies them). */
-    public void copyShopFrom(ModConfig other) {
+    /**
+     * The settings only the config file sets (reloading it applies them): the shop's prices and categories and the
+     * items a partial death keeps.
+     */
+    public void copyFileOnlyFrom(ModConfig other) {
         shopPrices = new LinkedHashMap<>(other.shopPrices == null ? Map.of() : other.shopPrices);
         shopCategories = new LinkedHashMap<>(other.shopCategories == null ? Map.of() : other.shopCategories);
+        runnerDeathKeepItems = sanitizeItemIds(other.runnerDeathKeepItems);
+        hunterDeathKeepItems = sanitizeItemIds(other.hunterDeathKeepItems);
     }
 
     /** Copies only the settings that are safe to change while a round is running. */
@@ -546,8 +610,8 @@ public class ModConfig {
         windChargeBrawlIntervalSeconds = other.windChargeBrawlIntervalSeconds;
         windChargeExplosionMultiplierPercent = other.windChargeExplosionMultiplierPercent;
         backroomsDurationSeconds = other.backroomsDurationSeconds;
-        runnerDeathNoDrops = other.runnerDeathNoDrops;
-        hunterDeathNoDrops = other.hunterDeathNoDrops;
+        runnerDeathDrops = other.runnerDeathDrops;
+        hunterDeathDrops = other.hunterDeathDrops;
         piglinPearlBoostEnabled = other.piglinPearlBoostEnabled;
         piglinPearlChancePercent = other.piglinPearlChancePercent;
         blazeRodChanceEnabled = other.blazeRodChanceEnabled;
@@ -733,6 +797,14 @@ public class ModConfig {
         return RunnerVictoryType.fromConfig(runnerVictoryType, RunnerVictoryType.DRAGON);
     }
 
+    public DeathDropMode getHunterDeathDrops() {
+        return DeathDropMode.fromConfig(hunterDeathDrops);
+    }
+
+    public DeathDropMode getRunnerDeathDrops() {
+        return DeathDropMode.fromConfig(runnerDeathDrops);
+    }
+
     public RespawnMode getHunterRespawnMode() {
         return RespawnMode.fromConfig(hunterRespawnMode, RespawnMode.INFINITE);
     }
@@ -839,6 +911,20 @@ public class ModConfig {
 
     private void syncLegacyHunterWinFields() {
         hunterWinByRunnerKillsEnabled = getHunterVictoryType() == HunterVictoryType.RUNNER_KILL_COUNT;
+    }
+
+    /** Item ids as written, without blanks, malformed ids and repeats. */
+    private static List<String> sanitizeItemIds(List<String> ids) {
+        List<String> clean = new ArrayList<>();
+        if (ids == null) {
+            return clean;
+        }
+        for (String id : ids) {
+            if (id != null && !id.isBlank() && Identifier.tryParse(id.trim()) != null && !clean.contains(id.trim())) {
+                clean.add(id.trim());
+            }
+        }
+        return clean;
     }
 
     private static String sanitizeIdentifier(String value, String fallback) {

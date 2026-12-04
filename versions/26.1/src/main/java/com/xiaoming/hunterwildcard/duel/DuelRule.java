@@ -31,8 +31,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * 「决斗！」: one hunter and one runner in the field are drawn at random and taken to the arena dimension for a
- * one-on-one. Five seconds of countdown (fighters held on their spots, no damage), then up to 90 seconds of fighting
+ * 「决斗！」: one hunter and one runner in the field are drawn at random (or, for a stalemate duel, the pair set by
+ * {@link #presetPair}) and taken to the arena dimension for a one-on-one. Five seconds of countdown (fighters held on their spots, no damage), then up to 90 seconds of fighting
  * while the arena floor collapses ring by ring.
  *
  * <ul>
@@ -86,6 +86,9 @@ public class DuelRule implements WildcardRule {
     private final Map<UUID, Saved> watchers = new LinkedHashMap<>();
     /** What each fighter carried before the duel, until it is handed back. */
     private final Map<UUID, List<ItemStack>> stashes = new HashMap<>();
+    /** The pair the next start takes instead of a random one; used once. */
+    private UUID presetHunter;
+    private UUID presetRunner;
 
     @Override
     public String getName() {
@@ -176,8 +179,14 @@ public class DuelRule implements WildcardRule {
         watchers.clear();
         stashes.clear();
         winnerName = "";
-        ServerPlayer hunter = pick(context.getActiveHunters(), context.getRandom());
-        ServerPlayer runner = pick(context.getActiveRunners(), context.getRandom());
+        ServerPlayer hunter = preset(context.getActiveHunters(), presetHunter);
+        ServerPlayer runner = preset(context.getActiveRunners(), presetRunner);
+        presetHunter = null;
+        presetRunner = null;
+        if (hunter == null || runner == null) {
+            hunter = pick(context.getActiveHunters(), context.getRandom());
+            runner = pick(context.getActiveRunners(), context.getRandom());
+        }
         if (hunter == null || runner == null) {
             GameManager.getInstance().getMessageManager().toParticipants(context, HunterWildcardText.translatable("msg.wildcard.duel.no_pair"));
             phase = Phase.DONE;
@@ -197,6 +206,29 @@ public class DuelRule implements WildcardRule {
         broadcast(server);
         GameManager.getInstance().getMessageManager().toParticipants(context,
                 HunterWildcardText.translatable("msg.wildcard.duel.started", HunterWildcardText.fromSpec(hunterName), HunterWildcardText.fromSpec(runnerName)));
+    }
+
+    /**
+     * The next start takes this pair if both are still in the field, a random pair otherwise; nulls forget a pair whose
+     * duel is not going to start.
+     */
+    public void presetPair(UUID hunter, UUID runner) {
+        presetHunter = hunter;
+        presetRunner = runner;
+    }
+
+    /** True while a stalemate pair waits for the next start; for tests. */
+    public boolean hasPresetPair() {
+        return presetHunter != null || presetRunner != null;
+    }
+
+    private static ServerPlayer preset(List<ServerPlayer> players, UUID id) {
+        for (ServerPlayer player : players) {
+            if (player.getUUID().equals(id)) {
+                return player;
+            }
+        }
+        return null;
     }
 
     private static ServerPlayer pick(List<ServerPlayer> players, Random random) {

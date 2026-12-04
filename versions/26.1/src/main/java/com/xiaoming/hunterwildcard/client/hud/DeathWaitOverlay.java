@@ -27,8 +27,12 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  * shut onto its centre line in three one-frame steps and the remaining lime line shrinks away in three more.</li>
  * <li>Out of lives: one frame of the band in magenta, the band opens in two steps while magenta hazard stripes slide in
  * at both ends; "已出局" stamps down from a larger size in two-frame steps with a paper ghost for its first frames and
- * a shake on landing; the note that the whole map may be observed and the keys follow. The band, edged in magenta,
- * stays while the round runs.</li>
+ * a shake on landing; the note that the whole map may be observed and the keys follow. After four seconds the band
+ * moves out of the way: it folds onto its centre line in three one-frame steps, a magenta bar carries it fast-then-slow
+ * to the top of the centre column (under the compass rail) while narrowing to the rail's width (wider when its text
+ * needs it), and there it opens in two one-frame steps as a plate that stays while the round runs: "已出局" over the
+ * keys (or the note when there is nobody to switch to). What shows at the top of the centre column goes below the
+ * plate, and the kill feed keeps clear of it.</li>
  * </ul>
  */
 public final class DeathWaitOverlay {
@@ -38,6 +42,13 @@ public final class DeathWaitOverlay {
     private static final long REVIVED_MS = REVIVE_FOLD_MS + 6 * FRAME;
     private static final int BAND_TOP = -20;
     private static final int BAND_BOTTOM = 52;
+    /** The out band stays this long in the middle of the screen before it moves to the top. */
+    private static final long OUT_HOLD_MS = 4000L;
+    private static final long DOCK_FOLD_MS = 3 * FRAME;
+    private static final long DOCK_TRAVEL_MS = 12 * FRAME;
+    private static final int DOCK_H = 34;
+    private static final int DOCK_GAP = 4;
+    private static final int DOCK_STRIPES = 10;
     private static final Deadline RESPAWN = new Deadline();
     private static boolean visible;
     private static boolean spectating;
@@ -54,6 +65,8 @@ public final class DeathWaitOverlay {
     private static long outDrawnAt = -1L;
     private static long waitTotalMs = 1L;
     private static int lastDigit = -1;
+    /** Top of the plate the out band moves to, taken from the centre column each frame. */
+    private static int dockY = HudLayout.SLOT_MIN;
 
     private DeathWaitOverlay() {
     }
@@ -133,9 +146,34 @@ public final class DeathWaitOverlay {
         return rt >= 0 && rt <= REVIVED_MS;
     }
 
+    /** True while the death band stands in the upper third (an out band that moved to the top does not count). */
+    static boolean bandShown(HudFrame f) {
+        return visible || reviving(f.now) || out && !isDocked();
+    }
+
     /** True while the death band is on screen; the round-start band gives way to it. */
     static boolean showing(HudFrame f) {
         return out || visible || reviving(f.now);
+    }
+
+    /**
+     * From the moment the out band moves to the top, its plate takes the top of the centre column and whatever shows
+     * there (a card's reveal, the countdown to the next card, a drop alert) goes below it. Called after the rail has
+     * set the column's top and before those are drawn.
+     */
+    static void reserve(HudFrame f) {
+        dockY = f.slotY;
+        if (out && outDrawnAt >= 0 && f.now - outDrawnAt >= OUT_HOLD_MS) {
+            f.slotY += DOCK_H + DOCK_GAP;
+            // The kill feed and the points toasts keep clear of the plate as of a card's reveal.
+            f.revealRight = Math.max(f.revealRight, f.gw / 2 + dockWidth(f) / 2);
+            f.revealBottom = Math.max(f.revealBottom, dockY + DOCK_H);
+        }
+    }
+
+    /** True once the out band has moved to the top; for tests. */
+    public static boolean isDocked() {
+        return out && outDrawnAt >= 0 && Ui.now() - outDrawnAt >= OUT_HOLD_MS + (Ui.reduce() ? 0 : DOCK_FOLD_MS + DOCK_TRAVEL_MS);
     }
 
     static void render(HudFrame f) {
@@ -147,7 +185,12 @@ public final class DeathWaitOverlay {
             if (outDrawnAt < 0) {
                 outDrawnAt = f.now;
             }
-            drawOut(f, y, f.now - outDrawnAt);
+            long ot = f.now - outDrawnAt;
+            if (ot < OUT_HOLD_MS) {
+                drawOut(f, y, ot);
+            } else {
+                dock(f, y, ot - OUT_HOLD_MS);
+            }
         } else if (visible) {
             if (downDrawnAt < 0) {
                 downDrawnAt = f.now;
@@ -353,9 +396,73 @@ public final class DeathWaitOverlay {
             return;
         }
         Ui.textCentered(g, font, Ui.fit(font, HudLayout.tr("hud2.out.line"), f.gw - 20), cx, y + 18, Ui.PAPER, true);
-        if (spectating && targetCount > 0) {
-            String keys = HudLayout.tr("hud2.out.switch", HunterWildcardKeyBindings.previousTeammateKeyName(), HunterWildcardKeyBindings.nextTeammateKeyName());
+        String keys = outKeys();
+        if (!keys.isEmpty()) {
             Ui.textCentered(g, font, keys, cx, y + 31, Ui.MUTED, true);
         }
+    }
+
+    /** The keys to switch the player observed; empty when there is nobody to switch to. */
+    private static String outKeys() {
+        return spectating && targetCount > 0
+                ? HudLayout.tr("hud2.out.switch", HunterWildcardKeyBindings.previousTeammateKeyName(), HunterWildcardKeyBindings.nextTeammateKeyName())
+                : "";
+    }
+
+    /** The plate at the top: as wide as the compass rail, wider when its text needs it. */
+    private static int dockWidth(HudFrame f) {
+        int text = Math.max(f.font.width(HudLayout.tr("ui.death.out")) * 2, f.font.width(dockLine()));
+        return Math.min(Math.max(HudLayout.railW(f.gw), text + 2 * (DOCK_STRIPES + 8)), f.gw - 2 * HudLayout.inset());
+    }
+
+    /** Under "已出局" on the plate: the keys, or the note when there is nobody to switch to. */
+    private static String dockLine() {
+        String keys = outKeys();
+        return keys.isEmpty() ? HudLayout.tr("hud2.out.line") : keys;
+    }
+
+    /** The out band moving to the top of the centre column, {@code dt} ms after it began to; then the plate there. */
+    private static void dock(HudFrame f, int y, long dt) {
+        GuiGraphicsExtractor g = f.g;
+        int cx = f.gw / 2;
+        int w = dockWidth(f);
+        int mid = dockY + DOCK_H / 2;
+        long pt = Ui.reduce() ? Long.MAX_VALUE / 2 : dt - DOCK_FOLD_MS - DOCK_TRAVEL_MS;
+        if (dt < DOCK_FOLD_MS && !Ui.reduce()) {
+            int from = bandMid(y);
+            g.pose().pushMatrix();
+            g.pose().translate(0.0F, from);
+            g.pose().scale(1.0F, Ui.steps(dt, 1, 0.6F, 0.25F, 0.08F));
+            g.pose().translate(0.0F, -from);
+            band(f, y, 1.0F, Ui.alpha(Ui.INK, 0.62F));
+            Ui.fill(g, 0, y + BAND_TOP, f.gw, y + BAND_TOP + 1, Ui.alpha(Ui.MAG, 0.7F));
+            Ui.fill(g, 0, y + BAND_BOTTOM - 1, f.gw, y + BAND_BOTTOM, Ui.alpha(Ui.MAG, 0.7F));
+            g.pose().popMatrix();
+            return;
+        }
+        if (pt < 0) {
+            float p = Ui.remain(dt - DOCK_FOLD_MS, 0.6);
+            int barY = Math.round(bandMid(y) + (mid - bandMid(y)) * p);
+            int half = Math.round(f.gw / 2.0F + (w - f.gw) / 2.0F * p);
+            Ui.fill(g, cx - half, barY - 1, cx + half, barY + 1, Ui.MAG);
+            return;
+        }
+        float open = Ui.steps(pt, 1, 0.5F, 1.0F);
+        int half = Math.max(1, Math.round(DOCK_H / 2.0F * open));
+        int x = cx - w / 2;
+        Ui.plate(g, x, mid - half, w, 2 * half, Ui.alpha(Ui.INK, 0.82F), 3);
+        f.box("out", x, dockY, w, DOCK_H);
+        if (open < 1.0F) {
+            return;
+        }
+        Ui.stripes(g, x + 4, dockY + 4, DOCK_STRIPES, DOCK_H - 8, Ui.alpha(Ui.MAG, 0.35F), 0);
+        Ui.stripes(g, x + w - 4 - DOCK_STRIPES, dockY + 4, DOCK_STRIPES, DOCK_H - 8, Ui.alpha(Ui.MAG, 0.35F), 0);
+        Font font = f.font;
+        String title = HudLayout.tr("ui.death.out");
+        g.pose().pushMatrix();
+        g.pose().translate(Ui.shake(pt - FRAME), 0.0F);
+        Ui.big(g, font, title, cx - font.width(title), dockY + 4, 2, Ui.MAG, true);
+        Ui.textCentered(g, font, Ui.fit(font, dockLine(), w - 2 * (DOCK_STRIPES + 8)), cx, dockY + 23, Ui.MUTED, true);
+        g.pose().popMatrix();
     }
 }

@@ -21,7 +21,8 @@ import net.minecraft.util.Mth;
 /**
  * Plays the mod's music, one scene at a time. The title screen's music follows the screens by itself and fades out as
  * soon as a world starts loading or a server is joined, well before the game stops every sound on entering the world;
- * the tutorial and the moments of a round are cued by the code that shows them ({@link #cue}) and end with the level.
+ * the tutorial and the moments of a round are cued by the code that shows them ({@link #cue}, {@link RoundMusic} for a
+ * running round) and end with the level.
  *
  * <p>Within a scene one track hands over to the next on a bar line of the first: the next one is set up held a moment
  * before and released by a timer thread exactly when its first beat falls on that bar line. Both start times are taken
@@ -29,7 +30,7 @@ import net.minecraft.util.Mth;
  * tick; the vanilla music fades out while this plays and comes back once it stops.
  */
 public final class MusicDirector {
-    public enum Scene { NONE, TITLE, INTRO, LOBBY, LOBBY_COUNTDOWN, HUNTER_WAIT, RESULT_WIN, RESULT_LOSE, PREVIEW }
+    public enum Scene { NONE, TITLE, INTRO, LOBBY, LOBBY_COUNTDOWN, HUNTER_WAIT, DUEL, FINALE, TENSION, RESULT_WIN, RESULT_LOSE, PREVIEW }
 
     /** The track that carries the current scene and how far it has played (seconds since its channel started). */
     public record Playing(Track track, BeatMap map, double seconds) {
@@ -75,6 +76,10 @@ public final class MusicDirector {
     /** The tutorial plays the lobby loop under its own sounds and text. */
     private static final float INTRO_GAIN = 0.6F;
     private static final float HUNTER_WAIT_GAIN = 0.4F;
+    /** In a running round the music sits under the game's own sounds: footsteps, hits and mobs must stay audible. */
+    private static final float DUEL_GAIN = 0.8F;
+    private static final float FINALE_GAIN = 0.7F;
+    private static final float TENSION_GAIN = 0.45F;
 
     private static final ScheduledExecutorService TIMER = Executors.newSingleThreadScheduledExecutor(task -> {
         Thread thread = new Thread(task, "HunterWildcard music timer");
@@ -178,6 +183,11 @@ public final class MusicDirector {
         return scene;
     }
 
+    /** The moment of the round last asked for ({@link #cue}), NONE when none. */
+    public static Scene requested() {
+        return requested;
+    }
+
     public static List<VoiceState> voices() {
         return VOICES.stream().map(v -> new VoiceState(v.track, v == main, v.startedAt(), v.applied)).toList();
     }
@@ -257,8 +267,11 @@ public final class MusicDirector {
             }
             case INTRO -> keep(mc, Track.LOBBY_LOOP, INTRO_GAIN, beats(Track.LOBBY_LOOP, 8), out, now);
             case LOBBY -> enterLobby(mc, out, now);
-            case LOBBY_COUNTDOWN -> enterCountdown(mc, out, now);
+            case LOBBY_COUNTDOWN -> enterCountdown(mc, 1.0F, out, now);
             case HUNTER_WAIT -> keep(mc, Track.LOBBY_LOOP, HUNTER_WAIT_GAIN, HUNTER_WAIT_FADE_IN, out, now);
+            case DUEL -> enterCountdown(mc, DUEL_GAIN, out, now);
+            case FINALE -> enterFinale(mc, out, now);
+            case TENSION -> keep(mc, Track.LOBBY_LOOP, TENSION_GAIN, HUNTER_WAIT_FADE_IN, out, now);
             case RESULT_WIN -> startFresh(mc, Track.VICTORY, 1.0F, 0L, out, now);
             case RESULT_LOSE -> startFresh(mc, Track.DEFEAT, 1.0F, 0L, out, now);
             case PREVIEW -> startFresh(mc, preview, 1.0F, 0L, PREVIEW_FADE, now);
@@ -283,16 +296,36 @@ public final class MusicDirector {
     }
 
     /**
-     * The entrance track again: what plays drops back at once, and the entrance comes in from its start on the next bar
-     * line and rises to full level over its first bar. With nothing on a beat grid playing, it fades in from silence.
+     * The entrance track again (the lobby's countdown, a duel): what plays drops back at once, and the entrance comes in
+     * from its start on the next bar line and rises to {@code gain} over its first bar. With nothing on a beat grid
+     * playing, it fades in from silence.
      */
-    private static void enterCountdown(Minecraft mc, long out, long now) {
+    private static void enterCountdown(Minecraft mc, float gain, long out, long now) {
         if (main != null && !main.fadingOut && main.started() && main.map.hasGrid()) {
             fadeAllBut(main, out, now);
             main.rampTo(Math.min(COUNTDOWN_DUCK_GAIN, main.gain(now)), COUNTDOWN_DUCK, now);
-            main.then(Track.LOBBY_IN, -1, 4, 1.0F, COUNTDOWN_IN_BEATS, 1);
+            main.then(Track.LOBBY_IN, -1, 4, gain, COUNTDOWN_IN_BEATS, 1);
         } else {
-            startFresh(mc, Track.LOBBY_IN, 1.0F, COUNTDOWN_FADE_IN, out, now);
+            startFresh(mc, Track.LOBBY_IN, gain, COUNTDOWN_FADE_IN, out, now);
+        }
+    }
+
+    /**
+     * The End: the title's entrance from its start, building to its drop, then the title loop from the hand-over beat,
+     * as on the first title screen of a session. While the title's music still carries the sound (a duel called off
+     * before its entrance came in), it only returns to its level; after a whole duel it starts again from the entrance.
+     */
+    private static void enterFinale(Minecraft mc, long out, long now) {
+        if (isMain(Track.MENU_LOOP) || isMain(Track.MENU_INTRO)) {
+            fadeAllBut(main, out, now);
+            main.rampTo(FINALE_GAIN, beats(main.track, 4), now);
+            return;
+        }
+        Voice v = startFresh(mc, Track.MENU_INTRO, FINALE_GAIN, 0L, out, now);
+        if (v != null) {
+            v.then(Track.MENU_LOOP, v.map.handoffBeat(), 4, FINALE_GAIN, 4, 4);
+        } else {
+            startFresh(mc, Track.MENU_LOOP, FINALE_GAIN, SCENE_FADE, out, now);
         }
     }
 
@@ -300,7 +333,7 @@ public final class MusicDirector {
         return switch (from) {
             case PREVIEW -> PREVIEW_FADE;
             case LOBBY_COUNTDOWN -> COUNTDOWN_FADE;
-            case HUNTER_WAIT -> beats(Track.LOBBY_LOOP, 4);
+            case HUNTER_WAIT, TENSION -> beats(Track.LOBBY_LOOP, 4);
             default -> SCENE_FADE;
         };
     }

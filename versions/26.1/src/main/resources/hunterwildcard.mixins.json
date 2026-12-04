@@ -32,6 +32,9 @@
     "CardItemBundleMixin",
     "CardItemMenuMixin",
     "CardItemAdvancementMixin",
+    "CardItemRecipeMixin",
+    "DragonShrunkPlayerMixin",
+    "EndPortalOpenedMixin",
     "ShopThrowMixin",
     "ShopCraftMixin",
     "StayAwaySwordDragonMixin",
@@ -40,6 +43,7 @@
   ],
   "client": [
     "client.PlayerListEntrySkinMixin",
+    "client.TeammateGlowMixin",
     "client.CameraSinkMixin",
     "client.CameraRollMixin",
     "client.TiltLookMixin",

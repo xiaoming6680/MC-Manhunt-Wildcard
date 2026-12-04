@@ -12,6 +12,7 @@ import java.util.Locale;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.resources.language.I18n;
+import net.minecraft.client.resources.sounds.SoundInstance;
 
 /**
  * The wildcard on the HUD, from countdown to expiry.
@@ -19,10 +20,14 @@ import net.minecraft.client.resources.language.I18n;
  * <ul>
  * <li>Countdown digits (centre slot, last five seconds before a draw): one large digit per second with a lime offset
  * shadow; each digit lands at its largest and drops back in two-frame steps, and for three frames the previous digit
- * stays behind it in magenta. A tick plays per digit, a different one on the last.</li>
+ * stays behind it in magenta. A tick plays per digit, a different one on the last, over a five-second riser that
+ * starts with the first digit and stops if the countdown goes away without a draw.</li>
  * <li>Reveal (centre slot, on the draw packet): the card drops in fast-then-slow with one lime band frame and a
  * four-frame magenta outline, flips in one-frame width steps from its striped back ("?") to the lime face (name,
- * lean, big-event mark) and shows the whole description below. The face holds until the server activates the card
+ * lean, big-event mark) and shows the whole description below. The face is the hit: the impact sounds, the world
+ * punches in and shakes ({@link ScreenFx}), burns out to white on one frame and turns red for blue for two (the
+ * rules just changed; both only with one-frame flashes allowed), and shards in the HUD's and the sides' colours fly
+ * off the card, slowing and falling, for about half a second. The face holds until the server activates the card
  * (the intro packet), at least 1.75 s, then the card collapses upward in four one-frame steps.</li>
  * <li>Current card (top left, from the intro packet until the card ends), the reveal's face docked as a card: a lime
  * head with the card's pixel icon, its name and the time left (the head turns magenta with one paper frame for the
@@ -49,6 +54,15 @@ public final class WildcardDrawOverlay {
      * longer ones lost their ending. Past this many lines it is cut after all; none is (CardTextAssertions).
      */
     private static final int MAX_LINES = 12;
+    /** From the draw packet to the frame the card shows its face: six frames of drop, three of flip. */
+    static final long FACE_MS = Math.round(9 * Ui.FRAME_MS);
+    /** How long the world moves after the face. */
+    private static final long HIT_MS = 420L;
+    private static final long SHARDS_MS = 520L;
+    private static final int SHARDS = 16;
+    private static final int[] SHARD_COLORS = {Ui.LIME, Ui.PAPER, Ui.MAG, Ui.HUNT, Ui.RUN, Ui.LIME};
+    /** The riser starts with the first digit only when that much of the countdown is left (not when joining late). */
+    private static final long RISER_FROM_MS = 4600L;
 
     private static String revealId = "";
     private static long revealAt = -100_000L;
@@ -63,6 +77,10 @@ public final class WildcardDrawOverlay {
     /** When the current card entered its last ten seconds. */
     private static long urgentAt = -100_000L;
     private static int lastDigit = -1;
+    /** The riser under the countdown, and the draw (its deadline) it rises to. */
+    private static SoundInstance riser;
+    private static long riserFor = -1L;
+    private static boolean hitPlayed = true;
 
     private WildcardDrawOverlay() {
     }
@@ -73,6 +91,9 @@ public final class WildcardDrawOverlay {
         revealAt = Ui.now();
         introArrivedAt = -1L;
         lastDigit = -1;
+        hitPlayed = false;
+        // The riser has reached its top: it ends by itself now.
+        riser = null;
         Sfx.play(Sfx.REVEAL, 0.7F);
     }
 
@@ -119,6 +140,15 @@ public final class WildcardDrawOverlay {
         introDescription = "";
         cardTotalSeconds = 0;
         lastDigit = -1;
+        Sfx.stop(riser);
+        riser = null;
+        riserFor = -1L;
+        hitPlayed = true;
+    }
+
+    /** True while the riser under the countdown plays; for the tests. */
+    public static boolean riserPlaying() {
+        return Sfx.playing(riser);
     }
 
     /** True while the reveal is on screen (the "next wildcard" chip waits for it). */
@@ -131,8 +161,33 @@ public final class WildcardDrawOverlay {
         return introArrivedAt >= 0 ? Math.max(REVEAL_MS, introArrivedAt - revealAt) : REVEAL_HOLD_MAX_MS;
     }
 
-    /** The card's full duration is the largest remaining time reported for it. */
+    /** True while the countdown to the next wildcard shows (its last five seconds). */
+    static boolean countingDown(HudFrame f) {
+        long rem = GameHud.NEXT_CARD.left(f.now);
+        return f.state == GameState.RUNNING && rem > 0 && rem <= 5000 && f.sync != null && TopRail.paceOn(f.sync.config());
+    }
+
+    /**
+     * Every frame, also while the HUD is hidden: the riser starts with the countdown and stops when the countdown goes
+     * away without a draw; the impact plays on the frame the card shows its face. The card's full duration is the
+     * largest remaining time reported for it.
+     */
     static void tick(HudFrame f) {
+        boolean counting = countingDown(f);
+        long deadline = GameHud.NEXT_CARD.at();
+        if (counting && riser == null && riserFor != deadline && GameHud.NEXT_CARD.left(f.now) > RISER_FROM_MS) {
+            riserFor = deadline;
+            riser = Sfx.start(Sfx.RISER, 1.0F, 0.55F);
+        } else if (!counting && riser != null && !revealing(f.now)) {
+            Sfx.stop(riser);
+            riser = null;
+        }
+        if (!hitPlayed && f.now - revealAt >= FACE_MS) {
+            hitPlayed = true;
+            if (revealing(f.now)) {
+                Sfx.play(Sfx.IMPACT, 1.0F, 0.75F);
+            }
+        }
         SyncConfigPayload s = f.sync;
         if (s != null && introVisible && !introHiding && s.activeWildcardRunning() && introId.equals(s.activeWildcard())) {
             cardTotalSeconds = Math.max(cardTotalSeconds, s.activeWildcardRemainingSeconds());
@@ -314,6 +369,32 @@ public final class WildcardDrawOverlay {
 
     // ---------------------------------------------------------------- reveal
 
+    /** Adds the world's hit at the card's face for {@link ScreenFx}. */
+    static void fx(long now, float[] values) {
+        long rt = now - revealAt - FACE_MS;
+        if (revealId.isEmpty() || rt < 0 || rt >= HIT_MS || Ui.reduce()) {
+            return;
+        }
+        values[ScreenFx.PUNCH] = Math.max(values[ScreenFx.PUNCH], 0.9F * ScreenFx.pulse(rt, 60));
+        values[ScreenFx.EDGES] = Math.max(values[ScreenFx.EDGES], 0.5F * ScreenFx.pulse(rt, 160));
+        float shake = 0.7F * ScreenFx.pulse(rt, 80);
+        values[ScreenFx.SHAKE_X] += shake * ScreenFx.shake(rt, 6);
+        values[ScreenFx.SHAKE_Y] += shake * ScreenFx.shake(rt, 7);
+        if (Ui.flashes()) {
+            values[ScreenFx.WHITE] = Math.max(values[ScreenFx.WHITE], 0.6F * ScreenFx.strike(rt, Long.MAX_VALUE, 0.0));
+            values[ScreenFx.DARK] = Math.max(values[ScreenFx.DARK], 0.7F * ScreenFx.afterDark(rt));
+            if (rt < 2 * Ui.FRAME_MS) {
+                values[ScreenFx.SWAP_RB] = 1.0F;
+            }
+        }
+    }
+
+    /** Shows the reveal as it is {@code elapsedMs} after the draw packet, without its sounds: for screenshots. */
+    public static void seekReveal(long elapsedMs) {
+        revealAt = Ui.now() - elapsedMs;
+        hitPlayed = true;
+    }
+
     static void renderReveal(HudFrame f) {
         long rt = f.now - revealAt;
         long duration = revealDuration();
@@ -345,8 +426,8 @@ public final class WildcardDrawOverlay {
         int half = Math.max(cw, descriptionWidth(font, lines)) / 2 + 3;
         int bottom = baseY + CARD_H + (lines.isEmpty() ? 0 : 3 + descriptionHeight(lines));
         int center = Math.round(f.gw / 2.0F);
-        f.revealRight = center + half;
-        f.revealBottom = bottom;
+        f.revealRight = Math.max(f.revealRight, center + half);
+        f.revealBottom = Math.max(f.revealBottom, bottom);
         f.box("reveal", center - half, baseY, 2 * half, bottom - baseY);
         if (Ui.first(rt, 4)) {
             Ui.frame(g, Math.round(f.gw / 2.0F - cw / 2.0F) - 3, y - 4, cw, CARD_H, Ui.MAG);
@@ -367,6 +448,45 @@ public final class WildcardDrawOverlay {
         if (face && rt <= duration) {
             description(f, lines, y + CARD_H + 3);
         }
+        shards(f, rt - FACE_MS, Math.round(f.gw / 2.0F), y + CARD_H / 2, cw);
+    }
+
+    /**
+     * Shards off the card from the frame of its face: each leaves the card's edge outward, slows fast-then-slow and
+     * falls, moving once a frame, and thins out over its last third. Fixed for one reveal, different for the next.
+     */
+    private static void shards(HudFrame f, long st, int cx, int cy, int cw) {
+        if (st < 0 || st >= SHARDS_MS || Ui.reduce()) {
+            return;
+        }
+        int frames = (int) (st / Ui.FRAME_MS);
+        float life = st / (float) SHARDS_MS;
+        long seed = revealAt * 31 + revealId.hashCode();
+        for (int i = 0; i < SHARDS; i++) {
+            double u = hash(seed, i, 0);
+            double v = hash(seed, i, 1);
+            // A point on the card's outline, and the way out from the card's middle through it.
+            double sx = (u - 0.5) * cw;
+            double sy = (v < 0.5 ? -1 : 1) * CARD_H / 2.0 * (0.6 + 0.4 * hash(seed, i, 2));
+            double len = Math.hypot(sx / (cw / 2.0), sy / (CARD_H / 2.0));
+            double dx = sx / Math.max(0.001, len) / (cw / 2.0);
+            double dy = sy / Math.max(0.001, len) / (CARD_H / 2.0);
+            double speed = 3.0 + 5.0 * hash(seed, i, 3);
+            double travel = speed * (1.0 - Math.pow(0.82, frames)) / 0.18;
+            double x = cx + sx + dx * travel * 1.6;
+            double y = cy + sy + dy * travel + 0.05 * frames * frames;
+            int size = 2 + (int) (hash(seed, i, 4) * 3);
+            int color = SHARD_COLORS[i % SHARD_COLORS.length];
+            float alpha = life < 0.66F ? 1.0F : (1.0F - life) / 0.34F;
+            Ui.fill(f.g, (int) Math.round(x), (int) Math.round(y), (int) Math.round(x) + size, (int) Math.round(y) + Math.max(1, size - 1),
+                    Ui.alpha(color, alpha));
+        }
+    }
+
+    /** A number in 0..1 fixed for the seed, shard and use. */
+    private static double hash(long seed, int i, int use) {
+        double h = Math.sin(seed * 0.000_131 + i * 12.9898 + use * 78.233) * 43758.5453;
+        return h - Math.floor(h);
     }
 
     private static void cardBack(GuiGraphicsExtractor g, Font font, int cw) {
