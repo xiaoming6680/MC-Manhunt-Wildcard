@@ -1376,7 +1376,7 @@
   "hunterwildcard.console.card.safety_net.desc": "摔落、岩浆、溺水等并非由对手造成的死亡不计入死亡次数，玩家返回约 5 秒前的位置，并获得 5 秒抗性提升 V；被对手击杀照常结算。",
   "hunterwildcard.console.card.underdog.desc": "双方各自死亡次数最多的玩家生命上限提高至两倍，并获得抗性提升 II、力量 II 与速度 II，效果持续至外卡结束。",
   "hunterwildcard.console.card.deadline.desc": "仅在击败末影龙的对局中抽取。每名逃亡者获得一项与当前进度相符的任务，例如进入下界、再获取 2 根烈焰棒或对末影龙造成 50 点伤害，限时 180 秒。完成可获得 1 条生命与 30 秒速度 V；未完成则发光 60 秒，猎人降落至距其 40～70 格处。",
-  "hunterwildcard.console.card.harvest.desc": "烈焰人掉落 2～4 根烈焰棒，末影人掉落 2 枚末影珍珠；猪灵交易有 50% 概率给出 4～8 枚末影珍珠；矿石掉落数量变为三倍。",
+  "hunterwildcard.console.card.harvest.desc": "烈焰人掉落 2～4 根烈焰棒，末影人掉落 2 枚末影珍珠；猪灵交易有 50%% 概率给出 4～8 枚末影珍珠；矿石掉落数量变为三倍。",
   "hunterwildcard.msg.wildcard.duel.no_pair": "场上须至少各有 1 名猎人与逃亡者，本次决斗取消。",
   "hunterwildcard.msg.wildcard.duel.started": "决斗开始：%s 对阵 %s。其余玩家可按 V 键观战。",
   "hunterwildcard.msg.wildcard.duel.won": "决斗结束，%s 获胜。",

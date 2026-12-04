@@ -38,6 +38,7 @@ final class CardTextAssertions {
 
     static void run(ClientGameTestContext c) {
         keys();
+        percents();
         c.runOnClient(client -> whole(client.font));
     }
 
@@ -58,6 +59,25 @@ final class CardTextAssertions {
         }
         if (!missing.isEmpty()) {
             throw new AssertionError("Card text missing (" + missing.size() + "): " + String.join(", ", missing));
+        }
+    }
+
+    /**
+     * Every per cent sign in the mod's strings is a placeholder ({@code %s}, {@code %1$s}) or a written-out one
+     * ({@code %%}): the game formats a string even without arguments, and a bare one shows "Format error" instead.
+     */
+    private static void percents() {
+        List<String> bare = new ArrayList<>();
+        for (String language : LANGUAGES) {
+            for (var entry : load(language).entrySet()) {
+                String rest = entry.getValue().getAsString().replace("%%", "").replaceAll("%(\\d+\\$)?s", "");
+                if (rest.indexOf('%') >= 0) {
+                    bare.add(language + " " + entry.getKey());
+                }
+            }
+        }
+        if (!bare.isEmpty()) {
+            throw new AssertionError("Bare per cent sign (" + bare.size() + "): " + String.join(", ", bare));
         }
     }
 
