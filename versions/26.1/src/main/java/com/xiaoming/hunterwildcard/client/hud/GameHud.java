@@ -7,6 +7,7 @@ import com.xiaoming.hunterwildcard.client.console.ConsoleScreen;
 import com.xiaoming.hunterwildcard.client.console.Ui;
 import com.xiaoming.hunterwildcard.game.GameState;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.SyncConfigPayload;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
@@ -41,6 +42,7 @@ public final class GameHud {
     private static int bossBarShift;
     private static Map<String, int[]> lastBoxes = Map.of();
     private static TrackMark lastTrack;
+    private static List<TeamMark> lastTeamMarks = List.of();
     private static Set<String> lastChips = Set.of();
 
     /**
@@ -50,6 +52,14 @@ public final class GameHud {
      * is drawn beside it.
      */
     public record TrackMark(String mode, int x, boolean edge, String name) {
+    }
+
+    /**
+     * One mark of the own side on the compass rail in a frame: {@code kind} is "mate" (a teammate, whose face it shows),
+     * "nether" or "end" (a portal); {@code x} the centre of its icon in HUD pixels, {@code edge} whether it sits at the
+     * rail's end, {@code name} the teammate's name (empty for a portal) and {@code label} the distance drawn beside it.
+     */
+    public record TeamMark(String kind, int x, boolean edge, String name, String label) {
     }
 
     private GameHud() {
@@ -105,6 +115,7 @@ public final class GameHud {
         g.pose().pushMatrix();
         g.pose().scale(scale, scale);
         TopRail.render(f);
+        DeathWaitOverlay.reserve(f);
         WildcardDrawOverlay.renderCard(f);
         // The card meters hang under the card; the status card goes below both.
         EffectPanels.render(f);
@@ -124,6 +135,7 @@ public final class GameHud {
         bossBarShift = f.topBottom > 0 ? Math.round(f.topBottom * scale) : 0;
         lastBoxes = Map.copyOf(f.boxes);
         lastTrack = f.track;
+        lastTeamMarks = List.copyOf(f.teamMarks);
         lastChips = Set.copyOf(f.chips);
     }
 
@@ -159,6 +171,11 @@ public final class GameHud {
     /** The tracking target on the compass rail in the last drawn frame; null when the rail showed none. For the tests. */
     public static TrackMark trackMark() {
         return lastTrack;
+    }
+
+    /** The own side's marks on the compass rail in the last drawn frame, for the tests. */
+    public static List<TeamMark> teamMarks() {
+        return lastTeamMarks;
     }
 
     /** Keys of the chips under the compass rail in the last drawn frame, for the tests. */

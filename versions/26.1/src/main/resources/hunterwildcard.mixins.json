@@ -34,12 +34,14 @@
     "CardItemAdvancementMixin",
     "CardItemRecipeMixin",
     "DragonShrunkPlayerMixin",
+    "EndPortalOpenedMixin",
     "StayAwaySwordDragonMixin",
     "DisplayInvoker",
     "BlockDisplayInvoker"
   ],
   "client": [
     "client.PlayerListEntrySkinMixin",
+    "client.TeammateGlowMixin",
     "client.CameraSinkMixin",
     "client.CameraRollMixin",
     "client.TiltLookMixin",

@@ -9,6 +9,7 @@ import com.xiaoming.hunterwildcard.prepare.HunterBoundaryManager;
 import com.xiaoming.hunterwildcard.respawn.RespawnManager;
 import com.xiaoming.hunterwildcard.team.PlayerRole;
 import com.xiaoming.hunterwildcard.team.TeamManager;
+import com.xiaoming.hunterwildcard.team.TeamMarkTracker;
 import com.xiaoming.hunterwildcard.ui.BossBarManager;
 import com.xiaoming.hunterwildcard.ui.MessageManager;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
@@ -82,6 +83,7 @@ public class GameManager {
     private final BossBarManager bossBarManager = new BossBarManager();
     private final MessageManager messageManager = new MessageManager();
     private final CompassTracker compassTracker = new CompassTracker();
+    private final TeamMarkTracker teamMarkTracker = new TeamMarkTracker();
     private final StalemateWatch stalemateWatch = new StalemateWatch();
     private final LateGame lateGame = new LateGame();
     private final RespawnManager respawnManager = new RespawnManager();
@@ -282,6 +284,7 @@ public class GameManager {
         winConditionManager.clear();
         WinConditionManager.pickRandomReachTarget(server, config, context().getRandom());
         compassTracker.reset();
+        teamMarkTracker.reset();
         stalemateWatch.reset();
         lateGame.reset();
         hunterBoundaryManager.start(context(), origin);
@@ -425,6 +428,10 @@ public class GameManager {
 
     public CompassTracker getCompassTracker() {
         return compassTracker;
+    }
+
+    public TeamMarkTracker getTeamMarkTracker() {
+        return teamMarkTracker;
     }
 
     public StalemateWatch getStalemateWatch() {
@@ -692,6 +699,7 @@ public class GameManager {
         GameContext context = context();
         compassTracker.tick(context, wildcardManager.getActiveRule());
         compassTracker.removeRunnerCompasses(context);
+        teamMarkTracker.tick(context);
         respawnManager.tick(context, compassTracker);
         roleModifierManager.tick(context);
         wildcardManager.tick(context);
@@ -968,6 +976,13 @@ public class GameManager {
         GameContext eventContext = wildcardEventContext(player);
         if (eventContext != null) {
             wildcardManager.onBlockBroken(eventContext, player, world, pos, state);
+        }
+    }
+
+    /** A player filled the last eye of ender into an end portal frame; {@code center} is the portal's middle block. */
+    public void onEndPortalOpened(ServerPlayer player, BlockPos center) {
+        if (state == GameState.RUNNING && server != null) {
+            teamMarkTracker.endPortalOpened(context(), player, center);
         }
     }
 
@@ -1376,6 +1391,7 @@ public class GameManager {
             teamManager.clearScoreboardTeams(targetServer);
             HunterWildcardPackets.clearObjective(targetServer);
         }
+        teamMarkTracker.clear(targetServer);
         stalemateWatch.reset();
         lateGame.reset();
 

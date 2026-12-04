@@ -32,6 +32,7 @@ public class HunterWildcardClient implements ClientModInitializer {
         com.xiaoming.hunterwildcard.client.render.WorldFxClient.register();
         com.xiaoming.hunterwildcard.client.render.BoundaryFenceClient.register();
         com.xiaoming.hunterwildcard.client.hud.CardHints.register();
+        com.xiaoming.hunterwildcard.client.hud.TeamMarks.register();
         com.xiaoming.hunterwildcard.client.console.ShopScreen.register();
         com.xiaoming.hunterwildcard.client.lobby.LobbyClient.register();
         com.xiaoming.hunterwildcard.client.title.TitleSkin.register();
