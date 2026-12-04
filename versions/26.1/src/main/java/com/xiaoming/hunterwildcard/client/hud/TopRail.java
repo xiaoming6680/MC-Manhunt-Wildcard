@@ -86,7 +86,7 @@ final class TopRail {
         EXIT,
         /** The runner is in another dimension; the compass spins. */
         ELSEWHERE,
-        /** No runner can be tracked (all waiting to respawn); the lodestone still holds the last target. */
+        /** No runner can be tracked (all waiting to respawn); the compass spins. */
         NONE,
         /** A Signal Jammer runs; the compass spins. */
         JAMMED,

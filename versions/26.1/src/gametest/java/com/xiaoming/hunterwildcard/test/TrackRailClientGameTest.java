@@ -25,10 +25,12 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.LodestoneTracker;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -38,7 +40,9 @@ import net.minecraft.world.phys.Vec3;
  * hotbar: the runner's direction, name and distance; a target behind the hunter at the rail's end; the chosen runner
  * and the fallback to the nearest one when the chosen runner leaves; nothing but a chip when there is no runner to
  * track, when the runner is in another dimension and when the compass is jammed; the exit marker of the Rift Tracker;
- * the anonymous name during "Who are you?"; nothing while the hunter is a spectator. Screenshots in Chinese, named
+ * the anonymous name during "Who are you?"; nothing while the hunter is a spectator. On the server: a full backpack gets
+ * one compass at the hunter's feet, not one per update; with no runner to track the compass forgets the last target.
+ * Screenshots in Chinese, named
  * {@code track-*}.
  */
 public final class TrackRailClientGameTest implements FabricClientGameTest {
@@ -103,6 +107,7 @@ public final class TrackRailClientGameTest implements FabricClientGameTest {
             });
 
             ahead(c, base.get());
+            fullBackpack(c, world);
             noTarget(c, world, runnerA.get(), runnerB.get());
             named(c, world, base.get(), runnerA.get(), runnerB.get());
             elsewhere(c, world, runnerA.get());
@@ -135,6 +140,45 @@ public final class TrackRailClientGameTest implements FabricClientGameTest {
         });
     }
 
+    /**
+     * A full backpack: the server gives the compass back at the hunter's feet once, not once per update, so compasses
+     * do not pile up; once there is room the compass is back in the backpack and none is left on the ground.
+     */
+    private static void fullBackpack(ClientGameTestContext c, TestSingleplayerContext world) {
+        ItemStack[] saved = new ItemStack[36];
+        world.getServer().runOnServer(server -> {
+            Inventory inventory = player(server).getInventory();
+            for (int slot = 0; slot < saved.length; slot++) {
+                saved[slot] = inventory.getItem(slot).copy();
+                inventory.setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
+            }
+        });
+        // compassUpdateSeconds is 1: five updates.
+        c.waitTicks(110);
+        world.getServer().runOnServer(server -> {
+            List<ItemEntity> dropped = droppedCompasses(player(server));
+            check(dropped.size() == 1, "A full backpack gets one compass at the hunter's feet, not one per update: " + dropped.size());
+            player(server).getInventory().setItem(27, ItemStack.EMPTY);
+        });
+        TestWait.untilServer(c, world, server -> compassSlot(player(server).getInventory()) == 27, 60, "the compass back in the backpack");
+        c.waitTicks(5);
+        world.getServer().runOnServer(server -> {
+            ServerPlayer hunter = player(server);
+            List<ItemEntity> dropped = droppedCompasses(hunter);
+            check(dropped.isEmpty(), "With the compass back in the backpack none is left on the ground: " + dropped.size());
+            for (int slot = 0; slot < saved.length; slot++) {
+                if (slot != 27) {
+                    hunter.getInventory().setItem(slot, saved[slot]);
+                }
+            }
+        });
+        waitLabel(c, "Runner_A ");
+    }
+
+    private static List<ItemEntity> droppedCompasses(ServerPlayer hunter) {
+        return hunter.level().getEntitiesOfClass(ItemEntity.class, hunter.getBoundingBox().inflate(16), e -> isTrackingCompass(e.getItem()));
+    }
+
     /** Every runner waiting to respawn: the compass has no target, so the rail shows none either. */
     private static void noTarget(ClientGameTestContext c, TestSingleplayerContext world, ServerPlayer runnerA, ServerPlayer runnerB) {
         world.getServer().runOnServer(server -> {
@@ -142,6 +186,12 @@ public final class TrackRailClientGameTest implements FabricClientGameTest {
             runnerB.setGameMode(GameType.SPECTATOR);
         });
         TestWait.untilServer(c, world, server -> compassKey(player(server)).equals(KEY + "no_target"), 60, "the compass to have no target");
+        world.getServer().runOnServer(server -> {
+            Inventory inventory = player(server).getInventory();
+            LodestoneTracker tracker = inventory.getItem(compassSlot(inventory)).get(DataComponents.LODESTONE_TRACKER);
+            check(tracker != null && tracker.target().isEmpty(),
+                    "With no runner to track the compass forgets the last target and spins: " + tracker);
+        });
         c.waitTicks(5);
         c.runOnClient(client -> check(GameHud.trackMark() == null, "No target, no icon on the rail: " + GameHud.trackMark()));
         c.runOnClient(client -> check(GameHud.chips().contains("track_none"), "A chip says there is no runner to track: " + GameHud.chips()));
