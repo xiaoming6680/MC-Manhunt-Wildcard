@@ -307,12 +307,12 @@ final class ChaseAct implements Act {
         IntroDraw.dots(g, mx, my, 10, 12, Ui.alpha(Ui.PAPER, 0.4F));
         IntroDraw.needle(g, mx, my, angle, 9, Ui.LIME);
         Ui.diamond(g, mx, my, 3, Ui.HUNT);
-        int cx = ax + 18;
-        int cy = ay + ah - 18;
-        IntroDraw.compass(g, cx, cy, 14, angle, Ui.LIME);
+        int cx = ax + 20;
+        int cy = ay + ah - 20;
+        IntroDraw.compass(g, cx, cy, 2, angle, 0xFFFFFFFF);
         String dist = IntroScreen.tr("intro.chase.distance", Math.round(d / 3));
         if (!hold) {
-            Ui.text(g, s.font(), dist, cx + 18, cy - 4, Ui.MUTED, false);
+            Ui.text(g, s.font(), dist, cx + 20, cy - 4, Ui.MUTED, false);
         }
         if (hold) {
             stamp(s, g, now, IntroScreen.tr("intro.chase.killed"));

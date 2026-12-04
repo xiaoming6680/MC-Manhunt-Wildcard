@@ -3,15 +3,24 @@ package com.xiaoming.hunterwildcard.client.intro;
 import com.xiaoming.hunterwildcard.client.console.Ui;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.resources.Identifier;
 
 /**
- * Drawing pieces the tutorial shares between its steps: pixel lines and discs, the compass, the wildcard card's back
- * and face (the same look as the HUD reveal, so the real card is recognised later), keycaps and buttons. Shapes are
+ * Drawing pieces the tutorial shares between its steps: pixel lines and dot rings, the game's compass, the wildcard
+ * card's back and face (the same look as the HUD reveal, so the real card is recognised later), keycaps and buttons. Shapes are
  * built from a few fills each (rows in two-pixel steps, dots instead of full outlines), since every fill is one more
  * element for the GUI renderer.
  */
 final class IntroDraw {
     static final int CARD_H = 40;
+    /** The game's compass item, frame by frame: frame 16 points up the screen and the frames turn clockwise. */
+    private static final Identifier[] COMPASS = new Identifier[32];
+
+    static {
+        for (int i = 0; i < COMPASS.length; i++) {
+            COMPASS[i] = Identifier.withDefaultNamespace("textures/item/compass_" + (i < 10 ? "0" : "") + i + ".png");
+        }
+    }
 
     private IntroDraw() {
     }
@@ -25,17 +34,6 @@ final class IntroDraw {
             int x = Math.round(x0 + dx * i / n - size / 2.0F);
             int y = Math.round(y0 + dy * i / n - size / 2.0F);
             Ui.fill(g, x, y, x + size, y + size, color);
-        }
-    }
-
-    /** A filled disc in two-pixel rows (a stepped, pixel-art circle). */
-    static void disc(GuiGraphicsExtractor g, int cx, int cy, int r, int color) {
-        for (int y = -r; y < r; y += 2) {
-            float mid = y + 1.0F;
-            int half = Math.round((float) Math.sqrt(Math.max(0.0F, r * r - mid * mid)));
-            if (half > 0) {
-                Ui.fill(g, cx - half, cy + y, cx + half, cy + y + 2, color);
-            }
         }
     }
 
@@ -59,12 +57,18 @@ final class IntroDraw {
         Ui.fill(g, cx - 1, cy - 1, cx + 1, cy + 1, Ui.INK);
     }
 
-    /** A compass: a dark disc, sixteen bezel dots, the north tick and the needle. */
-    static void compass(GuiGraphicsExtractor g, int cx, int cy, int r, double angle, int tip) {
-        disc(g, cx, cy, r, Ui.alpha(Ui.INK, 0.9F));
-        dots(g, cx, cy, r - 2, 16, Ui.alpha(Ui.PAPER, 0.35F));
-        Ui.fill(g, cx - 1, cy - r + 1, cx + 1, cy - r + 4, Ui.MAG);
-        needle(g, cx, cy, angle, r - 4, tip);
+    /** The compass item's frame whose needle points at {@code angle} (radians on screen: 0 right, growing clockwise). */
+    static int compassFrame(double angle) {
+        return Math.floorMod(16 + (int) Math.round((angle + Math.PI / 2) / (Math.PI * 2) * COMPASS.length), COMPASS.length);
+    }
+
+    /**
+     * The game's compass item, {@code k} pixels per texel and centred on (cx, cy), with its needle pointing at
+     * {@code angle}: players know it at a glance, and like the item it turns in 32 steps. {@code color} multiplies it
+     * (white for as is).
+     */
+    static void compass(GuiGraphicsExtractor g, int cx, int cy, int k, double angle, int color) {
+        Ui.image(g, COMPASS[compassFrame(angle)], cx - 8 * k, cy - 8 * k, 16 * k, 16 * k, color);
     }
 
     /** Card back: ink plate, lime frame, lime hatching and a "?" (as the HUD reveal's back). */

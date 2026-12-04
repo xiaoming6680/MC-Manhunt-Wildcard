@@ -82,13 +82,16 @@ public final class IntroClientGameTest implements FabricClientGameTest {
         c.takeScreenshot("intro-sides-entering");
         waitMillis(c, 700);
         c.takeScreenshot("intro-sides");
+        symmetric(c, "at rest");
         int[] r = rect(c, "sides");
         cursor(c, r[0] + (r[2] - r[0]) * 0.2, (r[1] + r[3]) / 2.0);
         waitMillis(c, 500);
         c.takeScreenshot("intro-sides-hover-hunter");
+        symmetric(c, "with the hunters under the mouse");
         cursor(c, r[0] + (r[2] - r[0]) * 0.8, (r[1] + r[3]) / 2.0);
         waitMillis(c, 500);
         c.takeScreenshot("intro-sides-hover-runner");
+        symmetric(c, "with the runners under the mouse");
         cursor(c, r[0] + (r[2] - r[0]) * 0.2, (r[1] + r[3]) / 2.0);
         waitMillis(c, 300);
         c.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
@@ -98,6 +101,24 @@ public final class IntroClientGameTest implements FabricClientGameTest {
         c.takeScreenshot("intro-sides-chosen");
         check(c.computeOnClient(client -> "hunter".equals(((IntroScreen) client.screen).side())
                 && ((IntroScreen) client.screen).actDone()), "Clicking the hunter half picks the hunters");
+    }
+
+    /**
+     * The two halves are as wide as each other halfway down the sides' contents, whichever side is under the mouse,
+     * and the names sit mirrored about the middle: the seam used to turn below the contents and the side under the
+     * mouse used to widen, so beside the text the hunters' half was far wider. The compass points into the runners'
+     * half (its frames 20 to 28 point up-right to down-right).
+     */
+    private static void symmetric(ClientGameTestContext c, String when) {
+        float[] l = c.computeOnClient(client -> ((IntroScreen) client.screen).sidesLayout());
+        check(l != null, "Step 1 reports its layout");
+        float left = l[2] - l[0];
+        float right = l[1] - l[2];
+        check(Math.abs(left - right) <= 2, "Halves equal beside the contents " + when + ": " + left + " / " + right);
+        float hunter = l[3] - l[0];
+        float runner = l[1] - l[4];
+        check(Math.abs(hunter - runner) <= 2, "Names mirrored " + when + ": " + hunter + " / " + runner);
+        check(l[5] >= 20 && l[5] <= 28, "Compass points at the runners " + when + ": frame " + l[5]);
     }
 
     /** Step 2 as a hunter: the fog and the compass, then catching the runner by moving the mouse onto it. */
@@ -239,14 +260,24 @@ public final class IntroClientGameTest implements FabricClientGameTest {
         c.waitTicks(3);
     }
 
-    /** With reduced motion every animation shows its end state: the first frame is already the settled cold open. */
+    /**
+     * With reduced motion every animation shows its end state: the first frame is already the settled cold open, and
+     * step 1's columns stand in place at once.
+     */
     private static void reducedMotion(ClientGameTestContext c) {
         c.runOnClient(client -> {
             DisplayPreferences.get.reducedMotion = true;
             com.xiaoming.hunterwildcard.client.intro.IntroGate.replay();
         });
+        // Before its turn an element used to wait at its start offset and then jump into place, so step 1's stage
+        // and columns stood off to one side for their first frames.
+        check(c.computeOnClient(client -> IntroScreen.enter(0L, 4, 16)) == 0,
+                "With reduced motion an element stands in place before its turn to slide in");
         c.waitTicks(1);
         c.takeScreenshot("reduced-intro-open");
+        c.runOnClient(client -> ((IntroScreen) client.screen).goTo(0));
+        c.waitTicks(1);
+        c.takeScreenshot("reduced-intro-sides");
         c.runOnClient(client -> ((IntroScreen) client.screen).goTo(2));
         c.waitTicks(1);
         c.takeScreenshot("reduced-intro-deck");
