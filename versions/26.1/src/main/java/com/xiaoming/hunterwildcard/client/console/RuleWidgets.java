@@ -29,7 +29,16 @@ final class RuleWidgets {
     static final int HOVER_PLATE = 0xFF2C2C38;
 
     /** A number rule: limits, how it is shown and typed, and where it lives in the draft. */
-    record Field(String key, boolean time, int min, int max, ToIntFunction<ModConfig> get, IntConsumer set) {
+    record Field(String key, boolean time, int min, ToIntFunction<ModConfig> maxOf, ToIntFunction<ModConfig> get, IntConsumer set) {
+        Field(String key, boolean time, int min, int max, ToIntFunction<ModConfig> get, IntConsumer set) {
+            this(key, time, min, c -> max, get, set);
+        }
+
+        /** The upper limit, which for some rules depends on another setting of the draft. */
+        int max() {
+            return maxOf.applyAsInt(RulesDraft.d());
+        }
+
         int value() {
             return get.applyAsInt(RulesDraft.d());
         }
@@ -39,7 +48,7 @@ final class RuleWidgets {
         }
 
         ConsoleScreen.NumSpec spec() {
-            return new ConsoleScreen.NumSpec(tr("console.rules.field." + key), time, null, min, max);
+            return new ConsoleScreen.NumSpec(tr("console.rules.field." + key), time, null, min, max());
         }
     }
 
@@ -50,7 +59,10 @@ final class RuleWidgets {
             "killTarget", new Field("killTarget", false, 1, 999, c -> c.hunterRunnerKillTarget, v -> RulesDraft.d().hunterRunnerKillTarget = v),
             "runnerLives", new Field("runnerLives", false, 1, 99, RulesDraft::runnerLives, RulesDraft::setRunnerLives),
             "hunterLives", new Field("hunterLives", false, 1, 99, RulesDraft::hunterLives, RulesDraft::setHunterLives),
-            "preparing", new Field("preparing", true, 10, 600, c -> c.preparingSeconds, v -> RulesDraft.d().preparingSeconds = v));
+            "preparing", new Field("preparing", true, 10, 600, c -> c.preparingSeconds, v -> RulesDraft.d().preparingSeconds = v),
+            // No farther than the join radius: whoever starts a fight must be in it.
+            "encounterTrigger", new Field("encounterTrigger", false, 4, c -> c.encounterJoinRadiusBlocks, c -> c.encounterTriggerBlocks,
+                    v -> RulesDraft.d().encounterTriggerBlocks = v));
 
     /** A position that settles fast-then-slow towards its target (selection plates and bars). */
     private static final class Ease {

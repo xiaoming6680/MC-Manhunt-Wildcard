@@ -21,8 +21,9 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  * <li>Strip, while the fight runs: centred under the compass rail and its chips, within their width, so it never runs
  * under the situation card beside them; whatever hangs below the rail (the boss bars, the countdown and reveal of a
  * situation card) moves down for it. A magenta head with the icon and the name; the fighters' faces, hunters in red
- * frames and runners in blue ones, this player's frame in paper; the time until the fight calms down. Under it the calm fuse, which shrinks between hits, turns magenta in its last five
- * seconds and fills paper for one frame when a hit refills it. While 「不屈」 boosts this player's side a lime line
+ * frames and runners in blue ones, this player's frame in paper; the time until the fight calms down. Under it the calm fuse, which shrinks while the sides neither hurt nor see each other,
+ * turns magenta in its last five seconds and fills paper for one frame when a hit or a sighting refills it after it had
+ * burnt down. While 「不屈」 boosts this player's side a lime line
  * says so.</li>
  * <li>End: a grey plate with the reason the fight ended stays for a moment in the strip's place, then folds.</li>
  * </ul>
@@ -36,6 +37,11 @@ public final class EncounterHud {
     private static final int FACE_STEP = 11;
     /** The fuse turns magenta for its last stretch. */
     private static final float FUSE_WARN_TICKS = 100.0F;
+    /**
+     * The fuse flashes on a refill only once it had burnt down this far: while the sides see each other the server
+     * tops it up every second, which would otherwise flash it every second.
+     */
+    private static final float REFILL_SHOWN_TICKS = 30.0F;
 
     private static long revealFor = -100_000L;
     /**
@@ -159,7 +165,7 @@ public final class EncounterHud {
         Font font = f.font;
         EncounterPayload state = EncounterClient.state();
         float calm = EncounterClient.calmTicks();
-        if (calm > lastCalm + 10.0F) {
+        if (calm > lastCalm + 10.0F && lastCalm < state.calmMax() - REFILL_SHOWN_TICKS) {
             refillAt = f.now;
         }
         lastCalm = calm;

@@ -21,7 +21,8 @@ public final class WildcardIds {
     public static final String SILENCE = "silence";
     public static final String BACKROOMS = "backrooms";
     public static final String WORLD_TILT = "world_tilt";
-    // Encounter deck: drawn when a hunter and a runner hurt each other, for the players at that fight.
+    // Encounter deck: drawn when a hunter and a runner see each other within the trigger distance or hurt each other,
+    // for the players at that fight.
     public static final String WIND_CHARGE_BRAWL = "wind_charge_brawl";
     public static final String WHO_ARE_YOU = "who_are_you";
     public static final String SNEAK_FREEZE = "sneak_freeze";

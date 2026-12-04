@@ -49,6 +49,7 @@ public final class RulesDraft {
         FIELDS.put("shopOn", c -> c.shopEnabled);
         FIELDS.put("adaptiveDraw", c -> c.adaptiveWildcardDraw);
         FIELDS.put("encounterCards", c -> c.encounterCards);
+        FIELDS.put("encounterTrigger", c -> c.encounterTriggerBlocks);
     }
 
     /** Rules that only change between rounds (the server ignores them while a round runs). */
@@ -127,6 +128,7 @@ public final class RulesDraft {
             case "shopOn" -> to.shopEnabled = from.shopEnabled;
             case "adaptiveDraw" -> to.adaptiveWildcardDraw = from.adaptiveWildcardDraw;
             case "encounterCards" -> to.encounterCards = from.encounterCards;
+            case "encounterTrigger" -> to.encounterTriggerBlocks = from.encounterTriggerBlocks;
             default -> throw new IllegalArgumentException("Unknown rule " + key);
         }
     }

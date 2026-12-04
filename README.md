@@ -8,7 +8,7 @@ Minecraft `26.1–26.2` (2.0) · `1.21.1–1.21.11` (1.4.6) · Fabric · 22 wild
 
 ![Manhunt Wildcard](brand/logo.png)
 
-Hunters chase, runners run, and every few minutes a situation card rewrites the rules mid-round: gravity turned sideways, the whole server dropped into the Backrooms, or the runners' positions scanned onto the hunters' compass rail. The moment the sides trade hits, an encounter card is drawn on the spot for that fight alone.
+Hunters chase, runners run, and every few minutes a situation card rewrites the rules mid-round: gravity turned sideways, the whole server dropped into the Backrooms, or the runners' positions scanned onto the hunters' compass rail. The moment a hunter and a runner see each other within the trigger distance or trade hits, an encounter card is drawn on the spot for that fight alone.
 
 [Getting started](#getting-started) · [Console](#console) · [In-game HUD](#in-game-hud) · [Points shop](#points-shop) · [Duel](#duel) · [Wildcards](#wildcards) · [Installation](#installation) · [Keys and commands](#keys-and-commands)
 
@@ -70,7 +70,7 @@ The Display page only affects your own client: HUD scale, background opacity, sc
 | ![Spectating a teammate](screenshot/2.0/spectate.webp) | **Waiting to respawn**: the band opens from a magenta line, shows the countdown and lives left, and a fuse along its bottom burns in from both ends; the camera follows a living teammate, or flies free when nobody is left. |
 | ![Respawn](screenshot/2.0/en/revive.webp) | **Respawn**: a lime slab opens from the middle with "Respawned", chevrons rise at both sides, then the band folds away. When the last life is gone, "ELIMINATED" is stamped in; after 4 seconds it moves up under the compass rail and stays there until the round ends. |
 
-**Fight strip**: when you join a fight, a magenta slab with the encounter card's name slides in across the upper part of the screen. During the fight, a strip under the compass rail shows the card's name, both sides' faces (hunters in red frames, runners in blue ones, yourself in white) and the time until the fight ends; the fuse under it shrinks over time and fills again at every exchange of hits. When the fight ends, the strip briefly shows why.
+**Fight strip**: when you join a fight, a magenta slab with the encounter card's name slides in across the upper part of the screen. During the fight, a strip under the compass rail shows the card's name, both sides' faces (hunters in red frames, runners in blue ones, yourself in white) and the time until the fight ends; the fuse under it shrinks over time, fills again at every exchange of hits and stays full while the sides see each other within the trigger distance. When the fight ends, the strip briefly shows why.
 
 The kill feed and point tickets appear at the top right (the attacker's name on a team-colored slab, the victim's struck through); the status card on the left states both sides' goals (**H** shows or hides it). During a round, teammates show an outline in their side's colour, also through blocks; it is not shown for a teammate in a Who Are You? fight. Killing an opponent strikes the killer's view like lightning: it flashes white twice and leaves a lime afterglow, while the view pushes in, shakes and darkens at the edges; the HUD is not affected. With "Flash effects" turned off on the Display page, the white and the lime are left out.
 
@@ -160,7 +160,7 @@ The share that drops, the items always kept and the grace time can be changed in
 2.0 has 22 wildcards in two decks:
 
 - **Situation cards** (12): one is drawn every few minutes on the wildcard pace and applies to every player. World Tilt and Backrooms! are big events: they are drawn less often, at most once per round, and never while someone is in the End. Each situation card is drawn at most once per cycle; once every drawable situation card has come, a new cycle starts.
-- **Encounter cards** (10): one is drawn on the spot when a hunter and a runner hurt each other and applies only to the players of that fight. Participants within 32 blocks of the two at the start join it, and anyone who later trades hits with a member joins midway. The fight ends when the sides have not hurt each other for 20 seconds, are more than 64 blocks apart, one side has nobody left in the field, or it has lasted 90 seconds; no new fight starts for 90 seconds afterwards. When a member leaves or the fight ends, the card's items are taken back and its effects cleared. The same encounter card is never drawn twice in a row. The **Encounter cards** switch on the Rules page is on by default; with it off, only situation cards are drawn.
+- **Encounter cards** (10): one is drawn on the spot when a hunter and a runner see each other within the trigger distance (24 blocks by default) or one hurts the other from any distance, and applies only to the players of that fight. Seeing each other is checked once a second; blocks in the way or an Invisibility effect count as not seeing. Participants within 32 blocks of the two at the start join it, and anyone who later sees a member of the other side within the trigger distance or trades hits with one joins midway. The fight ends when the sides have neither hurt nor seen each other within the trigger distance for 20 seconds, are more than 64 blocks apart, one side has nobody left in the field, or it has lasted 90 seconds; no new fight starts for 90 seconds afterwards. No fight starts while a stalemate duel is being revealed or fought, and a duel that begins ends the running fight. When a member leaves or the fight ends, the card's items are taken back and its effects cleared. The same encounter card is never drawn twice in a row. The **Encounter cards** switch on the Rules page is on by default; with it off, only situation cards are drawn. The arrows on the switch set the trigger distance, at most the join distance (32 blocks by default).
 
 **Adaptive draw** on the rules page is on by default. Runners count as behind when their lives are below half or a runner died in the last 3 minutes; hunters count as behind when no runner died for 5 minutes and the sides are more than 500 blocks apart, or when a runner is in the End. When exactly one side is behind, cards leaning towards it weigh 3 times as much and cards leaning towards the other side a quarter, in both decks. Once the situation cards drawn in the round lean towards one side 2 cards more than towards the other, that side's situation cards weigh a quarter until the count is level again.
 
@@ -257,7 +257,7 @@ Minecraft `26.1–26.2`（2.0）· `1.21.1–1.21.11`（1.4.6）· Fabric · 22 
 
 ![Manhunt Wildcard](brand/logo.png)
 
-猎人追，逃亡者跑；每隔几分钟抽一张局势卡，规则在对局中途突然改变：重力转向侧面、所有人掉进后室、逃亡者的位置被扫上猎人的罗盘条。双方一交手，再当场抽一张只对这场交战生效的交战卡。
+猎人追，逃亡者跑；每隔几分钟抽一张局势卡，规则在对局中途突然改变：重力转向侧面、所有人掉进后室、逃亡者的位置被扫上猎人的罗盘条。猎人与逃亡者在触发距离内互相看见或一交手，再当场抽一张只对这场交战生效的交战卡。
 
 [三步开局](#三步开局) · [控制台](#控制台) · [游戏内-hud](#游戏内-hud) · [积分商城](#积分商城) · [决斗](#决斗) · [外卡](#外卡) · [安装](#安装) · [按键与命令](#按键与命令)
 
@@ -317,7 +317,7 @@ Minecraft `26.1–26.2`（2.0）· `1.21.1–1.21.11`（1.4.6）· Fabric · 22 
 | ![观察队友](screenshot/2.0/spectate.webp) | **复活等待**：横幅从一条品红线展开，中间显示倒计时与剩余生命，底边引线从两端烧向中间；镜头跟随存活队友，没有队友时自由观察。 |
 | ![复活](screenshot/2.0/zh/revive.webp) | **复活**：青柠色斜块从中间展开写出「已复活」，两侧箭头上升，随后横幅折起。生命用尽时「已出局」盖章落下，4 秒后收到罗盘条下方，保留至本局结束。 |
 
-**交战条**：加入交战时，画面上部滑入品红色的交战卡揭示条；交战期间，罗盘条下方显示卡名、双方头像（猎人红框、逃亡者蓝框、自己白框）与距交战结束的倒计时，下方引线随时间缩短，每次交手重新充满。交战结束时，此处短暂显示结束原因。
+**交战条**：加入交战时，画面上部滑入品红色的交战卡揭示条；交战期间，罗盘条下方显示卡名、双方头像（猎人红框、逃亡者蓝框、自己白框）与距交战结束的倒计时，下方引线随时间缩短，每次交手重新充满，双方在触发距离内互相看见期间保持充满。交战结束时，此处短暂显示结束原因。
 
 右上角是击杀播报（攻击者名放在阵营色斜块上，被击败者名被划去）与积分票根；左侧状态卡写明双方目标（按 **H** 显示或隐藏）。对局中队友以本方颜色显示轮廓，隔着方块亦可看见；处于「你是谁？」交战中的队友不显示轮廓。击败对手时，击杀者的世界画面像闪电劈下一样连闪两次白光并留下青柠色余光，同时推近、震动、四周压暗，HUD 不受影响；在「显示」页关闭「闪光效果」后不再闪白与变色。
 
@@ -407,7 +407,7 @@ Minecraft `26.1–26.2`（2.0）· `1.21.1–1.21.11`（1.4.6）· Fabric · 22 
 2.0 共 22 张外卡，分两套：
 
 - **局势卡**（12 张）：按外卡节奏每隔几分钟抽一张，对全体玩家生效。「地动山摇」「后室！」为大事件：抽中概率较低，每局最多一次，有人在末地时不会抽出。每张局势卡在一轮中只抽出一次，所有可抽的局势卡都抽过后开始新一轮。
-- **交战卡**（10 张）：猎人与逃亡者互相造成伤害时当场抽一张，只对这场交战的玩家生效。开始时距当事人 32 格以内的参赛者一起加入，之后与成员交手的玩家中途加入；双方 20 秒没有互相造成伤害、相距超过 64 格、一方没有在场玩家或交战满 90 秒时结束，此后 90 秒内不开始新的交战。成员离开交战或交战结束时，交战卡发的物品收回、效果清除。同一张交战卡不会连续抽出。规则页的「交战卡」开关默认开启，关闭后只抽局势卡。
+- **交战卡**（10 张）：猎人与逃亡者在触发距离内互相看见（默认 24 格），或一方在任意距离对另一方造成伤害时，当场抽一张，只对这场交战的玩家生效。是否互相看见每秒检查一次，方块遮挡视线或带有隐身效果时不算看见。开始时距当事人 32 格以内的参赛者一起加入，之后在触发距离内与对方成员互相看见或交手的玩家中途加入；双方连续 20 秒既没有互相造成伤害、也没有在触发距离内互相看见，或相距超过 64 格、一方没有在场玩家、交战满 90 秒时结束，此后 90 秒内不开始新的交战。僵持决斗揭示或进行期间不开始交战，决斗开始时正在进行的交战随即结束。成员离开交战或交战结束时，交战卡发的物品收回、效果清除。同一张交战卡不会连续抽出。规则页的「交战卡」开关默认开启，关闭后只抽局势卡；开关上的箭头可调整触发距离，不得超过加入交战的距离（默认 32 格）。
 
 规则页的「按局势抽卡」默认开启。逃亡者剩余生命不足一半或 3 分钟内有逃亡者阵亡时，视为逃亡者落后；5 分钟内无逃亡者阵亡且双方相距 500 格以上，或有逃亡者进入末地时，视为猎人落后。只有一方落后时，利于该方的外卡抽中权重乘 3，利于另一方的乘 0.25，两套牌都按此计算。本局已抽出的局势卡中，利于某一方的比利于另一方的多 2 张时，该方局势卡的权重乘 0.25，直至双方张数持平。
 

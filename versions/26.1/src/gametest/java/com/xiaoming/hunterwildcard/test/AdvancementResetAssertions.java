@@ -69,6 +69,8 @@ final class AdvancementResetAssertions {
             ModConfig config = new ModConfig();
             config.preparingSeconds = 1;
             config.hunterPrepareBoundaryEnabled = false;
+            // The stand-in hunter stands right beside the runner: no fight may start by sight and hand out a card's items.
+            config.encounterCards = false;
             manager.applyConfig(config);
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             player.setGameMode(GameType.SURVIVAL);

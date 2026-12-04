@@ -447,7 +447,8 @@ public final class SeatAndDropsClientGameTest implements FabricClientGameTest {
         config.endingSeconds = 60;
         config.randomRespawnEnabled = false;
         config.hunterPrepareBoundaryEnabled = false;
-        // No card comes by itself, and no stalemate duel or late game.
+        // No card comes by itself (nor a fight between the stand-ins, who see each other), and no stalemate duel or late game.
+        config.encounterCards = false;
         config.wildcardPace = "CUSTOM";
         config.wildcardIntervalMode = "FIXED";
         config.wildcardIntervalSeconds = 3000;

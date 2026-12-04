@@ -68,8 +68,9 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * The wildcards added together (rubber band, airdrop, signpost, loaner gear, underdog, deadline, harvest), the
- * weighted draw and the encounter deck (who joins a fight, the cooldown, the ways a fight ends, a card applying to the
- * fight's members only). Most cards are driven directly with stand-in players; the airdrop and the deadline
+ * weighted draw and the encounter deck (a fight starting by sight or by a hit, a wall or invisibility keeping one from
+ * starting, who joins a fight, the cooldown, a stalemate duel holding fights off, the ways a fight ends, a card
+ * applying to the fight's members only). Most cards are driven directly with stand-in players; the airdrop and the deadline
  * also run in a real round so the compass rail mark and the task chip reach the client, and so do the new cards'
  * own HUD (exposure, bounty, silence, an encounter's reveal and panel).
  */
@@ -120,7 +121,7 @@ public final class NewWildcardsClientGameTest implements FabricClientGameTest {
             c.waitTicks(5);
             round(c, world);
             newCardHud(c, world);
-            rulesPage(c);
+            rulesPage(c, world);
         }
     }
 
@@ -652,6 +653,8 @@ public final class NewWildcardsClientGameTest implements FabricClientGameTest {
             config.hunterPrepareBoundaryEnabled = false;
             var shown = java.util.Set.of(WildcardIds.EXPOSURE, WildcardIds.BOUNTY, WildcardIds.SILENCE, WildcardIds.BLOOD_RAGE);
             WildcardIds.ALL.forEach(id -> config.setWildcardEnabled(id, shown.contains(id)));
+            // The bot stands a few blocks off: no fight may start by sight before the test starts one itself.
+            config.encounterTriggerBlocks = 4;
             manager.applyConfig(config);
             ServerPlayer player = player(server);
             manager.join(player, role);
@@ -731,7 +734,14 @@ public final class NewWildcardsClientGameTest implements FabricClientGameTest {
     // ---------------------------------------------------------------- rules page
 
     /** The adaptive draw and encounter card switches on the rules page, at a small and a large GUI. */
-    private static void rulesPage(ClientGameTestContext c) {
+    private static void rulesPage(ClientGameTestContext c, TestSingleplayerContext world) {
+        // The HUD rounds shortened the trigger distance; the page shows the default one.
+        world.getServer().runOnServer(server -> {
+            ModConfig config = new ModConfig();
+            config.copyFrom(GameManager.getInstance().getConfig());
+            config.encounterTriggerBlocks = new ModConfig().encounterTriggerBlocks;
+            GameManager.getInstance().applyConfig(config);
+        });
         int scale = c.computeOnClient(client -> client.options.guiScale().get());
         // Width, height, GUI scale, then where the adaptive draw chip and the encounter card chip sit on that screen
         // (so their tooltips are captured).
@@ -759,9 +769,17 @@ public final class NewWildcardsClientGameTest implements FabricClientGameTest {
 
     private static void encounters(MinecraftServer server) {
         Vec3 at = home(server);
+        ServerLevel level = player(server).level();
+        // Open air on the platform's level to the north and east, whatever terrain stands there.
+        BlockPos base = BlockPos.containing(at);
+        for (BlockPos pos : BlockPos.betweenClosed(base.offset(-1, 0, -12), base.offset(8, 3, 4))) {
+            level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        }
+        // The hunter and the runner 2 blocks apart; a second runner 28 blocks from the runner, inside the join radius
+        // (32) but beyond the trigger distance (24) of the hunter; a hunter 100 blocks away.
         ServerPlayer hunter = TestBots.add(server, "EnHunter", PlayerRole.HUNTER, at.add(2, 0, 0));
         ServerPlayer runner = TestBots.add(server, "EnRunner", PlayerRole.RUNNER, at.add(4, 0, 0));
-        ServerPlayer near = TestBots.add(server, "EnNear", PlayerRole.RUNNER, at.add(4, 0, 20));
+        ServerPlayer near = TestBots.add(server, "EnNear", PlayerRole.RUNNER, at.add(4, 0, 28));
         ServerPlayer far = TestBots.add(server, "EnFar", PlayerRole.HUNTER, at.add(2, 0, 100));
         TeamManager teams = teams(hunter, runner, near, far);
         ModConfig config = new ModConfig();
@@ -770,62 +788,121 @@ public final class NewWildcardsClientGameTest implements FabricClientGameTest {
         }
         GameContext round = context(server, config, teams);
         EncounterManager encounters = new EncounterManager(new MessageManager());
+        // A stone wall between the hunter and the runner, from their feet to above their eyes.
+        List<BlockPos> wall = new ArrayList<>();
+        for (int dy = 0; dy <= 3; dy++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                wall.add(base.offset(3, dy, dz));
+            }
+        }
         try {
             config.encounterCards = false;
             encounters.onCrossTeamHit(round, hunter, runner);
-            check(!encounters.isRunning(), "No fight starts while encounter cards are off");
+            run(encounters, round, 40);
+            check(!encounters.isRunning(), "No fight starts while encounter cards are off, by a hit or by sight");
             config.encounterCards = true;
             encounters.onCrossTeamHit(round, runner, near);
             check(!encounters.isRunning(), "A hit within one side starts no fight");
 
+            fill(level, wall, Blocks.STONE);
+            run(encounters, round, 40);
+            check(!encounters.isRunning(), "A hunter and a runner 2 blocks apart with a wall between them start no fight");
+            fill(level, wall, Blocks.AIR);
+            runner.setInvisible(true);
+            run(encounters, round, 40);
+            check(!encounters.isRunning(), "An invisible runner is not seen and starts no fight");
+            runner.setInvisible(false);
+
             encounters.situationCardSource(() -> WildcardIds.UNDERDOG);
-            encounters.onCrossTeamHit(round, hunter, runner);
-            check(WildcardIds.BREAKAWAY.equals(encounters.activeCardId()),
-                    "The card the situation side runs is not drawn for a fight: " + encounters.activeCardId());
+            runUntil(encounters, round, 20, encounters::isRunning);
+            check(WildcardIds.BREAKAWAY.equals(encounters.activeCardId()), "A hunter and a runner who see each other start a fight within"
+                    + " a second, and the card the situation side runs is not drawn for it: " + encounters.activeCardId());
             check(encounters.isMember(hunter) && encounters.isMember(runner) && encounters.isMember(near),
-                    "Both fighters and a player 20 blocks away are in the fight");
+                    "Both fighters and a player 28 blocks from one of them are in the fight");
             check(!encounters.isMember(far), "A player 100 blocks away is not");
-            for (int tick = 0; tick < config.encounterCalmSeconds * 20 && encounters.isRunning(); tick++) {
-                encounters.tick(round);
-            }
-            check(!encounters.isRunning(), "The fight ends after " + config.encounterCalmSeconds + " seconds without a hit");
+            run(encounters, round, (config.encounterCalmSeconds + 5) * 20);
+            check(encounters.isRunning(), "While the two see each other the fight goes on past " + config.encounterCalmSeconds
+                    + " seconds without a hit");
+
+            // 40 blocks apart: out of the trigger distance, still within the separation.
+            moveTo(runner, at.add(4, 0, -40));
+            int calm = runUntil(encounters, round, (config.encounterCalmSeconds + 2) * 20, () -> !encounters.isRunning());
+            check(!encounters.isRunning() && calm >= (config.encounterCalmSeconds - 1) * 20,
+                    "Out of sight, the fight ends " + config.encounterCalmSeconds + " seconds after the two last saw each other: " + calm + " ticks");
             check(encounters.cooldownTicks() == config.encounterCooldownSeconds * 20, "The cooldown starts: " + encounters.cooldownTicks());
+            moveTo(runner, at.add(4, 0, 0));
+            run(encounters, round, 40);
             encounters.onCrossTeamHit(round, hunter, runner);
-            check(!encounters.isRunning(), "No fight starts during the cooldown");
-            for (int tick = 0; tick < config.encounterCooldownSeconds * 20; tick++) {
-                encounters.tick(round);
-            }
+            check(!encounters.isRunning(), "No fight starts during the cooldown, by sight or by a hit");
+            fill(level, wall, Blocks.STONE);
+            run(encounters, round, config.encounterCooldownSeconds * 20);
+            check(!encounters.isRunning() && encounters.cooldownTicks() == 0, "After the cooldown the wall still keeps the two from a fight");
 
             encounters.situationCardSource(() -> null);
             encounters.onCrossTeamHit(round, hunter, runner);
-            check(WildcardIds.UNDERDOG.equals(encounters.activeCardId()),
-                    "The card drawn last is left out while another can be drawn: " + encounters.activeCardId());
+            check(WildcardIds.UNDERDOG.equals(encounters.activeCardId()), "A hit starts a fight through the wall, and the card drawn"
+                    + " last is left out while another can be drawn: " + encounters.activeCardId());
             check(amplifier(hunter, MobEffects.RESISTANCE) == 1 && amplifier(far, MobEffects.RESISTANCE) < 0,
                     "The card applies to the members only: the lone hunter of the fight is behind, the hunter far away gets nothing");
             encounters.onCrossTeamHit(round, far, runner);
             check(encounters.isMember(far), "A player who trades a hit with a member joins the fight");
             check(amplifier(hunter, MobEffects.RESISTANCE) < 0, "With the second hunter the sides are even and the bonus ends");
-            for (int tick = 0; tick < 20; tick++) {
-                encounters.tick(round);
-            }
+            run(encounters, round, 20);
             check(encounters.isRunning() && !encounters.isMember(far), "A member farther than the separation from every foe leaves the fight");
-            ServerLevel level = runner.level();
+            moveTo(far, at.add(6, 0, -10));
+            run(encounters, round, 20);
+            check(encounters.isMember(far), "A hunter who comes into sight of a member of the other side joins the fight");
             for (ServerPlayer moved : List.of(runner, near)) {
-                moved.teleportTo(level, at.x + 4, at.y, at.z - 120, java.util.Set.of(), 0.0F, 0.0F, false);
+                moveTo(moved, at.add(4, 0, -120));
             }
-            for (int tick = 0; tick < 20 && encounters.isRunning(); tick++) {
-                encounters.tick(round);
-            }
+            runUntil(encounters, round, 20, () -> !encounters.isRunning());
             check(!encounters.isRunning(), "The fight ends once the sides are apart");
             check(amplifier(hunter, MobEffects.RESISTANCE) < 0 && amplifier(runner, MobEffects.STRENGTH) < 0, "The card's effects end with the fight");
+
+            encounters.clear(round);
+            fill(level, wall, Blocks.AIR);
+            moveTo(runner, at.add(4, 0, 0));
+            moveTo(near, at.add(4, 0, 28));
+            encounters.situationCardSource(() -> WildcardIds.DUEL);
+            run(encounters, round, 40);
+            encounters.onCrossTeamHit(round, hunter, runner);
+            check(!encounters.isRunning(), "No fight starts while a stalemate duel is revealed or fought");
+            check(encounters.forceStart(round, WildcardIds.UNDERDOG, List.of(hunter, runner)), "A fight can be started directly");
+            encounters.tick(round);
+            check(!encounters.isRunning(), "A stalemate duel ends the running fight");
+            encounters.situationCardSource(() -> null);
 
             check(encounters.forceStart(round, WildcardIds.UNDERDOG, List.of(hunter, runner)), "A fight can be started directly");
             encounters.clear(round);
             check(!encounters.isRunning() && encounters.cooldownTicks() == 0, "Clearing a fight leaves no cooldown");
         } finally {
             encounters.clear(round);
+            fill(level, wall, Blocks.AIR);
             drop(server, hunter, runner, near, far);
         }
+    }
+
+    private static void run(EncounterManager encounters, GameContext round, int ticks) {
+        runUntil(encounters, round, ticks, () -> false);
+    }
+
+    /** Ticks the fights up to {@code ticks} times, stopping as soon as {@code done} holds; returns the ticks run. */
+    private static int runUntil(EncounterManager encounters, GameContext round, int ticks, java.util.function.BooleanSupplier done) {
+        for (int i = 0; i < ticks; i++) {
+            if (done.getAsBoolean()) {
+                return i;
+            }
+            encounters.tick(round);
+        }
+        return ticks;
+    }
+
+    private static void fill(ServerLevel level, List<BlockPos> positions, net.minecraft.world.level.block.Block block) {
+        positions.forEach(pos -> level.setBlockAndUpdate(pos, block.defaultBlockState()));
+    }
+
+    private static void moveTo(ServerPlayer bot, Vec3 pos) {
+        bot.teleportTo(bot.level(), pos.x, pos.y, pos.z, java.util.Set.of(), 0.0F, 0.0F, false);
     }
 
     // ---------------------------------------------------------------- helpers

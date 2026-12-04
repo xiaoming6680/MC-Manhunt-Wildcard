@@ -45,11 +45,17 @@ public final class PacketProtocolClientGameTest implements FabricClientGameTest 
         changed.rubberBandFarSpeedLevel = 7;
         changed.exposureScanSeconds = 45;
         changed.encounterCards = false;
+        changed.encounterTriggerBlocks = 12;
         ConfigSnapshot edited = ConfigSnapshot.from(changed);
         ModConfig received = edited.toConfig();
         check(!received.adaptiveWildcardDraw && !received.encounterCards && received.rubberBandFarSpeedLevel == 7
-                        && received.exposureScanSeconds == 45,
+                        && received.exposureScanSeconds == 45 && received.encounterTriggerBlocks == 12,
                 "Card settings travel in the config snapshot");
+        ModConfig wide = new ModConfig();
+        wide.encounterTriggerBlocks = 200;
+        wide.validate();
+        check(wide.encounterTriggerBlocks == wide.encounterJoinRadiusBlocks,
+                "The trigger distance is kept within the join radius: " + wide.encounterTriggerBlocks);
         for (ConfigSnapshot config : List.of(base, edited)) {
             roundTripS2C(new SyncConfigPayload(GameState.WAITING, 2, 3, "地动山摇", "HUNTER",
                     true, false, 17, 0, 120, true, false, config, 754));

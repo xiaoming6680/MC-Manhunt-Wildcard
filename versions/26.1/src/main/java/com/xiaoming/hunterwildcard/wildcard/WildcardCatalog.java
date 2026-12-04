@@ -11,8 +11,8 @@ import java.util.Map;
  * <ul>
  * <li>{@link Deck#SITUATION}: drawn on the clock and played for everyone, wherever they are. These cards are about
  * where the others are, closing or opening the distance, something to go for, and the speedrun's resources.</li>
- * <li>{@link Deck#ENCOUNTER}: drawn the moment a hunter and a runner hurt each other, and played only for the players at
- * that fight until it is over ({@link EncounterManager}).</li>
+ * <li>{@link Deck#ENCOUNTER}: drawn the moment a hunter and a runner see each other within the trigger distance or hurt
+ * each other, and played only for the players at that fight until it is over ({@link EncounterManager}).</li>
  * </ul>
  *
  * The duel is not in the catalogue: it runs as a rule, but only the stalemate duel and the debug page start it.

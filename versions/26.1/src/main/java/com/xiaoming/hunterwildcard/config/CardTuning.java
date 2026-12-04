@@ -61,6 +61,7 @@ public final class CardTuning {
             s("regroupDelaySeconds", c -> c.regroupDelaySeconds, (c, v) -> c.regroupDelaySeconds = v, 0, 60),
             s("bountySeconds", c -> c.bountySeconds, (c, v) -> c.bountySeconds = v, 10, 3600),
             s("bountyRewardLives", c -> c.bountyRewardLives, (c, v) -> c.bountyRewardLives = v, 0, 10),
+            s("encounterTriggerBlocks", c -> c.encounterTriggerBlocks, (c, v) -> c.encounterTriggerBlocks = v, 4, 500),
             s("encounterCalmSeconds", c -> c.encounterCalmSeconds, (c, v) -> c.encounterCalmSeconds = v, 5, 600),
             s("encounterSeparationBlocks", c -> c.encounterSeparationBlocks, (c, v) -> c.encounterSeparationBlocks = v, 8, 1000),
             s("encounterJoinRadiusBlocks", c -> c.encounterJoinRadiusBlocks, (c, v) -> c.encounterJoinRadiusBlocks = v, 4, 500),
@@ -95,6 +96,7 @@ public final class CardTuning {
         config.harvestBlazeRodMax = Math.max(config.harvestBlazeRodMin, config.harvestBlazeRodMax);
         config.harvestBarterPearlMax = Math.max(config.harvestBarterPearlMin, config.harvestBarterPearlMax);
         config.encounterSeparationBlocks = Math.max(config.encounterJoinRadiusBlocks, config.encounterSeparationBlocks);
+        config.encounterTriggerBlocks = Math.min(config.encounterTriggerBlocks, config.encounterJoinRadiusBlocks);
     }
 
     public static void copy(ModConfig from, ModConfig to) {

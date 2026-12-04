@@ -8,7 +8,7 @@
 
 ## English
 
-Manhunt Wildcard turns Minecraft Manhunt into a configurable multiplayer game. Hunters track the runners with a compass; runners win by defeating the Ender Dragon, surviving a time limit or completing a collection goal. Every few minutes a situation card rewrites the rules mid-round: gravity turned sideways, the whole server dropped into the Backrooms, or the runners' positions scanned onto the hunters' compass rail. When a hunter and a runner trade hits, an encounter card is drawn on the spot for that fight alone.
+Manhunt Wildcard turns Minecraft Manhunt into a configurable multiplayer game. Hunters track the runners with a compass; runners win by defeating the Ender Dragon, surviving a time limit or completing a collection goal. Every few minutes a situation card rewrites the rules mid-round: gravity turned sideways, the whole server dropped into the Backrooms, or the runners' positions scanned onto the hunters' compass rail. When a hunter and a runner see each other within the trigger distance or trade hits, an encounter card is drawn on the spot for that fight alone.
 
 | Minecraft | Mod version |
 | --- | --- |
@@ -24,9 +24,9 @@ The rest of this page describes 2.0.
 Each wildcard leans towards the hunters, the runners or neither side.
 
 - **Situation cards**, drawn every few minutes for everyone: Supply Drop, Airdrop, Signpost, Deadline, Harvest, Rubber Band, Exposure, Regroup, Bounty, Silence, and the big events World Tilt and Backrooms!
-- **Encounter cards**, drawn when a hunter and a runner trade hits, for the players of that fight only: Wind Charge Brawl, Who Are You?, Sneak Freeze, Drop Bomb, Loaner Gear, Last Stand, Shadow Step, Weapon Overheat, Underdog, Breakaway
+- **Encounter cards**, drawn when a hunter and a runner see each other within the trigger distance or trade hits, for the players of that fight only: Wind Charge Brawl, Who Are You?, Sneak Freeze, Drop Bomb, Loaner Gear, Last Stand, Shadow Step, Weapon Overheat, Underdog, Breakaway
 
-A fight shows a strip under the compass rail with both sides' faces and a fuse that refills at every exchange of hits; it ends once the sides stop trading hits or get away from each other, and the card's items and effects end with it.
+A fight shows a strip under the compass rail with both sides' faces and a fuse that refills at every exchange of hits and stays full while the sides see each other; it ends once the sides neither trade hits nor see each other, or get away from each other, and the card's items and effects end with it.
 
 **Adaptive draw** is on by default: when one side falls behind, cards leaning towards that side come up more often. Operators set the pace (Relaxed, Standard, Intense, Off or Custom) and switch individual cards on or off in the deck.
 
@@ -93,7 +93,7 @@ Each successful round start resets advancement progress for **all online players
 
 **追击、逃亡，以及随时改变战局的随机外卡。**
 
-Manhunt Wildcard 将 Minecraft 猎人追逃变为可配置的多人游戏。猎人用指南针追踪逃亡者；逃亡者以击败末影龙、坚持指定时间或完成物品收集取胜。每隔几分钟抽取一张局势卡，在对局中途改变规则：重力转向侧面、全服掉进后室，或逃亡者的位置被扫描到猎人的罗盘条上。猎人与逃亡者交手时，另当场抽取一张只对这场交战生效的交战卡。
+Manhunt Wildcard 将 Minecraft 猎人追逃变为可配置的多人游戏。猎人用指南针追踪逃亡者；逃亡者以击败末影龙、坚持指定时间或完成物品收集取胜。每隔几分钟抽取一张局势卡，在对局中途改变规则：重力转向侧面、全服掉进后室，或逃亡者的位置被扫描到猎人的罗盘条上。猎人与逃亡者在触发距离内互相看见或交手时，另当场抽取一张只对这场交战生效的交战卡。
 
 | Minecraft | 模组版本 |
 | --- | --- |
@@ -109,9 +109,9 @@ Manhunt Wildcard 将 Minecraft 猎人追逃变为可配置的多人游戏。猎�
 每张外卡分别利于猎人、利于逃亡者或保持中立。
 
 - **局势卡**：每隔几分钟抽取一张，对全体玩家生效。补给空投、空降、路标、限时任务、丰收、橡皮筋、暴露、会师、悬赏、静默，以及大事件「地动山摇」「后室！」。
-- **交战卡**：猎人与逃亡者交手时当场抽取，只对这场交战的玩家生效。风弹乱斗、你是谁？、潜行冻结、掉落物炸弹、临时装备、背水一战、移形换影、武器过热、不屈、脱身。
+- **交战卡**：猎人与逃亡者在触发距离内互相看见或交手时当场抽取，只对这场交战的玩家生效。风弹乱斗、你是谁？、潜行冻结、掉落物炸弹、临时装备、背水一战、移形换影、武器过热、不屈、脱身。
 
-交战期间，罗盘条下方显示交战条，列出双方头像，引线在每次交手时重新充满；双方停止交手或拉开距离后交战结束，交战卡发放的物品与效果随之收回。
+交战期间，罗盘条下方显示交战条，列出双方头像，引线在每次交手时重新充满，双方互相看见期间保持充满；双方既不交手也不再互相看见，或拉开距离后，交战结束，交战卡发放的物品与效果随之收回。
 
 **按局势抽卡**默认开启：一方落后时，利于该方的外卡更容易抽中。管理员可设置外卡节奏（舒缓、标准、密集、关闭或自定义），并在卡组中单独开关每张外卡。
 

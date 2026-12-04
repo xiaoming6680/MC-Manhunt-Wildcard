@@ -329,6 +329,8 @@ public final class PlaytestClientGameTest implements FabricClientGameTest {
         config.wildcardIntervalSeconds = 3000;
         // No stalemate duel until {@link #stalemate} switches it on.
         config.stalemateDuelSeconds = 0;
+        // The stand-ins stand within sight of each other: no fight may start by itself and change their looks or items.
+        config.encounterCards = false;
         return config;
     }
 

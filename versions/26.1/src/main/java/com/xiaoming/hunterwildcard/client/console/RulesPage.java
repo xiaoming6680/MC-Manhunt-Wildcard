@@ -1,5 +1,6 @@
 package com.xiaoming.hunterwildcard.client.console;
 
+import static com.xiaoming.hunterwildcard.client.console.RuleWidgets.FIELDS;
 import static com.xiaoming.hunterwildcard.client.console.RuleWidgets.FR;
 import static com.xiaoming.hunterwildcard.client.console.RuleWidgets.HOVER_PLATE;
 import static com.xiaoming.hunterwildcard.client.console.RuleWidgets.locked;
@@ -21,7 +22,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  * column states its win condition as one line of large type with the key number in the team colour (arrows step it,
  * a click on it types a value in place), picks the goal with icon tiles, and sets lives (hearts for runners, see
  * {@link LivesRow}; a segmented switch and a stepper for hunters) and death drops. Then the wildcard pace
- * ({@link PaceSection}), two switch chips, and the draft bar. The shared controls live in {@link RuleWidgets}.
+ * ({@link PaceSection}), the switch chips (the encounter cards chip also sets the trigger distance), and the draft
+ * bar. The shared controls live in {@link RuleWidgets}.
  *
  * <p>Entrance: the columns slide in from both sides fast-then-slow; the frame they land their colour bars invert and
  * a diamond bursts on the seam; the goal tiles are stamped one per frame and the selection bar comes last. Picking a
@@ -39,6 +41,8 @@ final class RulesPage {
     private static final String[] PRESET_ORDER = {"runnerWin", "hunterWin", "runnerLives", "hunterResp", "wildPace",
             "hunterDrop", "runnerDrop", "speedrunBoost", "shopOn"};
     private static final int PRESETS = 4;
+    /** Room the ▲▼ of the trigger distance take on the encounter chip's state line, gap included. */
+    private static final int TRIGGER_ARROWS = 10;
 
     /** One piece of a headline: a word in small (1) or large (2) type, a number rule, or the target item. */
     private sealed interface Seg permits Word, Num, Item {
@@ -548,11 +552,13 @@ final class RulesPage {
         boolean encounter = d.encounterCards;
         String[] titles = {tr("console.rules.chip.boost"), tr("console.rules.chip.shop"), tr("console.rules.chip.adaptive_draw"),
                 tr("console.rules.chip.encounter")};
+        // While encounter cards are on, their chip states the trigger distance in place of "on", with ▲▼ to step it.
+        String unit = tr("console.rules.chip.encounter_unit");
         String[] states = {tr(boost ? "console.rules.chip.on" : "console.rules.chip.off"),
                 tr(shop ? "console.rules.chip.shop_on" : "console.rules.chip.off"),
                 tr(draw ? "console.rules.chip.on" : "console.rules.chip.off"),
-                tr(encounter ? "console.rules.chip.on" : "console.rules.chip.off")};
-        int[] w = chipWidths(cw, 4, titles, states);
+                encounter ? d.encounterTriggerBlocks + " " + unit : tr("console.rules.chip.off")};
+        int[] w = chipWidths(cw, 4, titles, states, new int[]{0, 0, 0, encounter ? TRIGGER_ARROWS : 0});
         ruleChip(g, "speedrunBoost", x, y, w[0], 22, "pearl", titles[0], states[0], boost, () -> RulesDraft.setSpeedrunBoost(!boost),
                 tr("console.rules.chip.boost_tip", d.piglinPearlChancePercent, d.blazeRodChancePercent));
         x += w[0] + 4;
@@ -564,9 +570,29 @@ final class RulesPage {
                 tr("console.rules.chip.adaptive_draw_tip", times(d.drawBehindWeightPercent), times(d.drawAheadWeightPercent),
                         DrawWeighting.TILT_AT));
         x += w[2] + 4;
-        ruleChip(g, "encounterCards", x, y, w[3], 22, "xsword", titles[3], states[3], encounter,
+        ruleChip(g, "encounterCards", x, y, w[3], 22, "xsword", titles[3], encounter ? "" : states[3], encounter,
                 () -> RulesDraft.d().encounterCards = !encounter,
-                tr("console.rules.chip.encounter_tip", d.encounterCalmSeconds, d.encounterSeparationBlocks, d.encounterCooldownSeconds));
+                tr("console.rules.chip.encounter_tip", d.encounterTriggerBlocks),
+                tr("console.rules.chip.encounter_tip_end", d.encounterCalmSeconds, d.encounterSeparationBlocks, d.encounterCooldownSeconds),
+                tr("console.rules.chip.encounter_tip_sight"));
+        if (encounter) {
+            triggerDistance(g, x, y, unit);
+        }
+        widgets.changeDot(g, "encounterTrigger", x + w[3] - 5, y + 2);
+    }
+
+    /**
+     * The trigger distance on the state line of the encounter chip: the number (click to type it), its unit and ▲▼.
+     * Drawn after the chip, so these take the click before the chip's own switch does.
+     */
+    private void triggerDistance(GuiGraphicsExtractor g, int x, int y, String unit) {
+        Font font = c.font();
+        int color = c.acc(Ui.LIME);
+        int nx = x + 23;
+        nx += widgets.miniNum(g, "encounterTrigger", nx, y + 12, color, FIELDS.get("encounterTrigger").set()) + 2;
+        Ui.text(g, font, unit, nx, y + 12, color, false);
+        nx += font.width(unit) + 3;
+        widgets.miniArrows(g, "encounterTrigger", nx, y + 11, 4, FIELDS.get("encounterTrigger").set());
     }
 
     /** A percentage as a factor without trailing zeros: 300 → "3", 25 → "0.25". */
@@ -575,17 +601,18 @@ final class RulesPage {
     }
 
     /**
-     * Splits the chip row: each chip gets the width its title and state need and the room left over is shared
-     * equally; on a row too narrow for all of them, the width is shared in proportion to need.
+     * Splits the chip row: each chip gets the width its title and state (plus {@code extra} pixels on the state line)
+     * need and the room left over is shared equally; on a row too narrow for all of them, the width is shared in
+     * proportion to need.
      */
-    private int[] chipWidths(int cw, int gap, String[] titles, String[] states) {
+    private int[] chipWidths(int cw, int gap, String[] titles, String[] states, int[] extra) {
         Font font = c.font();
         int n = titles.length;
         int room = cw - gap * (n - 1);
         int[] need = new int[n];
         int sum = 0;
         for (int i = 0; i < n; i++) {
-            need[i] = Math.max(font.width(titles[i]), font.width(states[i])) + 28;
+            need[i] = Math.max(font.width(titles[i]), font.width(states[i]) + extra[i]) + 28;
             sum += need[i];
         }
         int[] w = new int[n];
@@ -595,9 +622,12 @@ final class RulesPage {
         return w;
     }
 
-    /** Switch chip: on toggle the chip inverts for one frame, the icon pops, the state word climbs in from below in two steps. */
+    /**
+     * Switch chip: on toggle the chip inverts for one frame, the icon pops, the state word climbs in from below in two
+     * steps. Hovering it shows {@code desc}, one paragraph per string.
+     */
     private void ruleChip(GuiGraphicsExtractor g, String key, int x0, int y, int w, int h, String icon, String title, String state,
-                          boolean on, Runnable toggle, String desc) {
+                          boolean on, Runnable toggle, String... desc) {
         Font font = c.font();
         boolean off = locked(key);
         boolean hov = c.mouseIn(x0, y, x0 + w, y + h);

@@ -32,20 +32,26 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * The encounter deck: a card drawn the moment a hunter and a runner hurt each other, played only for the players of
+ * The encounter deck: a card drawn the moment a hunter and a runner come face to face, played only for the players of
  * that fight until it is over.
  *
  * <ul>
- *   <li>A fight starts when a participant in the field hurts one of the other side, no fight runs and the cooldown
- *       after the last one is over. Its members are the two of them and every participant in the field within
- *       {@link ModConfig#encounterJoinRadiusBlocks} of either.</li>
- *   <li>A participant who trades a hit with a member later joins the fight (the card treats them as a player coming
- *       back into the field). A member who gets farther than {@link ModConfig#encounterSeparationBlocks} from every
- *       member of the other side leaves it again, and the card takes back what it gave them.</li>
- *   <li>The fight ends when the two sides did not hurt each other for {@link ModConfig#encounterCalmSeconds}, when no
- *       hunter and runner of it are within the separation distance any more, when one side has nobody left in the
+ *   <li>Two players <em>see each other</em> when they are in the field, in one dimension outside the duel arena,
+ *       within {@link ModConfig#encounterTriggerBlocks}, neither is invisible and no block cuts the line from one's
+ *       eyes to the other's. This is checked once a second.</li>
+ *   <li>A fight starts when a hunter and a runner see each other, or when a participant hurts one of the other side
+ *       (from any distance, so a shot from afar counts), while no fight runs, the cooldown after the last one is over
+ *       and no stalemate duel is revealed or fought. Its members are the two of them and every participant in the
+ *       field within {@link ModConfig#encounterJoinRadiusBlocks} of either.</li>
+ *   <li>A participant who sees a member of the other side, or trades a hit with one, joins the fight midway (the card
+ *       treats them as a player coming back into the field). A member who gets farther than
+ *       {@link ModConfig#encounterSeparationBlocks} from every member of the other side leaves it again, and the card
+ *       takes back what it gave them.</li>
+ *   <li>The fight ends when for {@link ModConfig#encounterCalmSeconds} no hunter and runner of it hurt or saw each
+ *       other, when none of them are within the separation distance any more, when one side has nobody left in the
  *       field, or after {@link ModConfig#encounterMaxSeconds}. Then {@link ModConfig#encounterCooldownSeconds} pass
- *       before the next one.</li>
+ *       before the next one. A stalemate duel that begins ends the fight at once, so no card follows its two fighters
+ *       into the arena.</li>
  * </ul>
  *
  * <p>One fight runs at a time: rules keep state, and the players of one round seldom fight in two places at once. The
@@ -56,13 +62,16 @@ import net.minecraft.world.level.block.state.BlockState;
 public class EncounterManager {
     /** Members get the fuse this often; everyone gets the start, the end and every change of members at once. */
     private static final int SYNC_INTERVAL_TICKS = 10;
-    private static final int MEMBER_CHECK_INTERVAL_TICKS = 20;
+    /** Members, strays, newcomers and who sees whom are checked this often: line-of-sight tests cost too much per tick. */
+    private static final int CHECK_INTERVAL_TICKS = 20;
 
     private final List<WildcardRule> rules = new ArrayList<>();
     private final MessageManager messageManager;
     private final Map<String, Integer> drawCounts = new HashMap<>();
     private Encounter current;
     private int cooldownTicks;
+    /** Ticks since the last look for a hunter and a runner in sight of each other while no fight runs. */
+    private int idleTicks;
     private int serial;
     private String lastDrawn;
     private Supplier<Set<String>> roundBans = Set::of;
@@ -114,6 +123,7 @@ public class EncounterManager {
     public void reset() {
         current = null;
         cooldownTicks = 0;
+        idleTicks = 0;
         lastDrawn = null;
         drawCounts.clear();
     }
@@ -162,20 +172,28 @@ public class EncounterManager {
         }
         Encounter fight = current;
         if (fight == null) {
+            if (++idleTicks >= CHECK_INTERVAL_TICKS) {
+                idleTicks = 0;
+                startOnSight(round);
+            }
             return;
         }
         ModConfig config = round.getConfig();
-        if (!encountersOn(config)) {
+        if (!encountersOn(config) || duelOn()) {
             end(round, EncounterPayload.STOPPED);
             return;
         }
         fight.ticks++;
         fight.calmTicks--;
         EncounterContext context = context(round, fight);
-        if (fight.ticks % MEMBER_CHECK_INTERVAL_TICKS == 0) {
+        if (fight.ticks % CHECK_INTERVAL_TICKS == 0) {
             int reason = checkMembers(round, context, fight);
             if (reason != EncounterPayload.RUNNING) {
                 end(round, reason);
+                return;
+            }
+            watchSight(round, context, fight);
+            if (current != fight) {
                 return;
             }
         }
@@ -245,17 +263,89 @@ public class EncounterManager {
         return false;
     }
 
-    private void tryStart(GameContext round, ServerPlayer attacker, ServerPlayer victim) {
+    /** The closest hunter and runner who see each other start a fight, when one can start. */
+    private void startOnSight(GameContext round) {
+        if (!canStart(round.getConfig())) {
+            return;
+        }
+        int blocks = round.getConfig().encounterTriggerBlocks;
+        ServerPlayer hunter = null;
+        ServerPlayer runner = null;
+        double closest = Double.MAX_VALUE;
+        for (ServerPlayer h : round.getActiveHunters()) {
+            for (ServerPlayer r : round.getActiveRunners()) {
+                double distance = h.distanceToSqr(r);
+                if (distance < closest && inSight(h, r, blocks)) {
+                    closest = distance;
+                    hunter = h;
+                    runner = r;
+                }
+            }
+        }
+        if (hunter != null) {
+            tryStart(round, hunter, runner);
+        }
+    }
+
+    /**
+     * Once a second during a fight: a participant who sees a member of the other side joins it, and while any hunter
+     * and runner of it see each other the fight stays as fresh as after a hit.
+     */
+    private void watchSight(GameContext round, EncounterContext context, Encounter fight) {
         ModConfig config = round.getConfig();
-        if (cooldownTicks > 0 || !encountersOn(config)) {
+        int blocks = config.encounterTriggerBlocks;
+        TeamManager teams = round.getTeamManager();
+        List<ServerPlayer> hunters = context.getActiveHunters();
+        List<ServerPlayer> runners = context.getActiveRunners();
+        boolean seen = false;
+        for (ServerPlayer player : round.getActiveParticipants()) {
+            boolean hunter = teams.isHunter(player);
+            List<ServerPlayer> foes = hunter ? runners : hunters;
+            boolean member = fight.members.contains(player.getUUID());
+            if (member && !hunter) {
+                // Every hunter-and-runner pair is looked at once, from the hunter's side.
+                continue;
+            }
+            for (ServerPlayer foe : foes) {
+                if (inSight(player, foe, blocks)) {
+                    seen = true;
+                    if (!member) {
+                        join(round, fight, player);
+                    }
+                    break;
+                }
+            }
+            if (current != fight) {
+                return;
+            }
+        }
+        if (seen) {
+            fight.calmTicks = config.encounterCalmSeconds * 20;
+        }
+    }
+
+    /**
+     * Whether {@code a} and {@code b} see each other within {@code blocks}: one dimension outside the duel arena,
+     * neither of them invisible, and no block on the line from one's eyes to the other's.
+     */
+    private static boolean inSight(ServerPlayer a, ServerPlayer b, int blocks) {
+        return a.level() == b.level() && !Arena.isArenaLevel(a.level())
+                && a.distanceToSqr(b) <= (double) blocks * blocks
+                && !a.isInvisible() && !b.isInvisible()
+                && a.hasLineOfSight(b);
+    }
+
+    private void tryStart(GameContext round, ServerPlayer one, ServerPlayer other) {
+        ModConfig config = round.getConfig();
+        if (!canStart(config)) {
             return;
         }
         Set<UUID> members = new LinkedHashSet<>();
-        members.add(attacker.getUUID());
-        members.add(victim.getUUID());
+        members.add(one.getUUID());
+        members.add(other.getUUID());
         double reach = (double) config.encounterJoinRadiusBlocks * config.encounterJoinRadiusBlocks;
         for (ServerPlayer player : round.getActiveParticipants()) {
-            if (player.level() == attacker.level() && (player.distanceToSqr(attacker) <= reach || player.distanceToSqr(victim) <= reach)) {
+            if (player.level() == one.level() && (player.distanceToSqr(one) <= reach || player.distanceToSqr(other) <= reach)) {
                 members.add(player.getUUID());
             }
         }
@@ -271,6 +361,16 @@ public class EncounterManager {
 
     private static boolean encountersOn(ModConfig config) {
         return config.encounterCards && !config.wildcardsOff();
+    }
+
+    /** No fight runs or follows within the cooldown, the deck is on, and no stalemate duel holds the stage. */
+    private boolean canStart(ModConfig config) {
+        return current == null && cooldownTicks == 0 && encountersOn(config) && !duelOn();
+    }
+
+    /** The situation side reveals or runs the duel (a stalemate's, or one the debug page started). */
+    private boolean duelOn() {
+        return WildcardIds.DUEL.equals(situationCard.get());
     }
 
     /** Enabled, not banned this round, not run by the situation side now, able to start; not the last card if possible. */

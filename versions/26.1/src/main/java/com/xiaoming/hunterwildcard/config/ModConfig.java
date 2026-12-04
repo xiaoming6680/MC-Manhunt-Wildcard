@@ -191,11 +191,16 @@ public class ModConfig {
     public int regroupDelaySeconds = 5;
     public int bountySeconds = 120;
     public int bountyRewardLives = 1;
-    /** Encounter cards: a fight ends after this long without a hit between a hunter and a runner. */
+    /**
+     * Encounter cards: a hunter and a runner who see each other within this distance start a fight, and keep it
+     * going while they do. At most {@link #encounterJoinRadiusBlocks}.
+     */
+    public int encounterTriggerBlocks = 24;
+    /** A fight ends after this long without a hit between a hunter and a runner of it, or their seeing each other. */
     public int encounterCalmSeconds = 20;
     /** A fight ends once no hunter and runner of it are within this distance of each other. */
     public int encounterSeparationBlocks = 64;
-    /** Players this close to either side of the first hit join the fight. */
+    /** Players this close to either of the two who start a fight join it. */
     public int encounterJoinRadiusBlocks = 32;
     /** No new fight starts for this long after one ended. */
     public int encounterCooldownSeconds = 90;
