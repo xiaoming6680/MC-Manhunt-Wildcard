@@ -68,6 +68,7 @@ public final class StalemateWatch {
     private static void warn(ServerPlayer player, ServerPlayer other) {
         player.sendSystemMessage(HunterWildcardText.translatable("msg.stalemate.warning", other.getDisplayName(), WARNING_SECONDS)
                 .withStyle(ChatFormatting.GOLD));
+        RoundMoments.stalemate(player, other, WARNING_SECONDS);
     }
 
     /** The nearest hunter and runner in the same dimension, overworld or nether only; null when anyone is in the End. */

@@ -69,8 +69,8 @@ final class TopRail {
     private static final String COMPASS_TAG = "hunterwildcard_compass";
     /** Nether portals of the own side shown at once: the nearest ones. */
     private static final int NETHER_PORTALS_SHOWN = 2;
-    private static final int NETHER_PORTAL = 0xFFB25CFF;
-    private static final int END_PORTAL = 0xFF4FE0C0;
+    static final int NETHER_PORTAL = 0xFFB25CFF;
+    static final int END_PORTAL = 0xFF4FE0C0;
     private static final String COMPASS_KEY = HunterWildcardText.key("item.tracking_compass.");
     private static final String TARGET_KEY = HunterWildcardText.key("item.tracking_compass.targeting");
     private static final String ELSEWHERE_KEY = HunterWildcardText.key("item.tracking_compass.targeting_other_dimension");

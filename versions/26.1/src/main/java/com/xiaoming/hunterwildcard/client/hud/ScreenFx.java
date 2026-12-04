@@ -12,33 +12,43 @@ import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 
 /**
- * Post-processing over the world for the kill flash (post_effect/screen_fx.json and shaders/post/screen_fx.fsh). It
- * runs right after the world is drawn, so the HUD on top stays sharp and still, and only while the flash is playing.
- * The uniforms of a post chain are fixed when it loads, so this frame's strengths go into a 3x1 texture
- * ({@link #PIXELS}) the chain reads as "hunterwildcard:screen_fx", which the game looks up as
- * textures/effect/screen_fx.png; it is registered here before the chain loads, so there is no such file.
+ * Post-processing over the world for the kill flash, the hit of a wildcard's face and the heavy turning points of the
+ * round (post_effect/screen_fx.json and shaders/post/screen_fx.fsh). It runs right after the world is drawn, so the
+ * HUD on top stays sharp and still, and only while one of them is playing. The uniforms of a post chain are fixed when
+ * it loads, so this frame's strengths go into a 3x1 texture ({@link #PIXELS}) the chain reads as
+ * "hunterwildcard:screen_fx", which the game looks up as textures/effect/screen_fx.png; it is registered here before
+ * the chain loads, so there is no such file.
  */
 public final class ScreenFx {
-    static final int PUNCH = 0;
-    static final int TINT = 1;
-    static final int EDGES = 2;
+    public static final int PUNCH = 0;
+    public static final int TINT = 1;
+    public static final int EDGES = 2;
     /** Signed, -1..1 of the largest shake. */
-    static final int SHAKE_X = 3;
-    static final int SHAKE_Y = 4;
-    static final int WHITE = 5;
-    static final int DARK = 6;
+    public static final int SHAKE_X = 3;
+    public static final int SHAKE_Y = 4;
+    public static final int WHITE = 5;
+    public static final int DARK = 6;
+    /** Red and blue channels swapped (0..1): the sides trade colours for a moment. */
+    public static final int SWAP_RB = 7;
 
     private static final Identifier CHAIN = Identifier.fromNamespaceAndPath(HunterWildcardMod.MOD_ID, "screen_fx");
     private static final Identifier PARAMS = Identifier.fromNamespaceAndPath(HunterWildcardMod.MOD_ID, "textures/effect/screen_fx.png");
     /** Below one step of the 8-bit texture. */
     private static final float OFF = 0.5F / 255.0F;
 
-    private static final float[] VALUES = new float[7];
+    private static final float[] VALUES = new float[8];
     /** Pixels of the texture; the same as "width" of the Params input in screen_fx.json. */
     private static final int PIXELS = 3;
     private static DynamicTexture params;
 
     private ScreenFx() {
+    }
+
+    /** The strengths at {@code now}, indexed by the constants above, as {@link #apply} would write them; for the tests. */
+    public static float[] at(long now) {
+        float[] values = new float[VALUES.length];
+        fill(now, values);
+        return values;
     }
 
     /** Loads the chain ahead of the first effect, so the first kill of a session does not stall on it. */
@@ -53,20 +63,26 @@ public final class ScreenFx {
      */
     @SuppressWarnings("deprecation")
     public static void apply(Minecraft minecraft, GraphicsResourceAllocator pool) {
-        Arrays.fill(VALUES, 0.0F);
-        KillFlash.fx(Ui.now(), VALUES);
+        fill(Ui.now(), VALUES);
         if (!active()) {
             return;
         }
         NativeImage pixels = texture(minecraft).getPixels();
         pixels.setPixel(0, 0, argb(VALUES[PUNCH], VALUES[TINT], VALUES[EDGES]));
         pixels.setPixel(1, 0, argb(0.5F + 0.5F * VALUES[SHAKE_X], 0.5F + 0.5F * VALUES[SHAKE_Y], VALUES[WHITE]));
-        pixels.setPixel(2, 0, argb(VALUES[DARK], 0.0F, 0.0F));
+        pixels.setPixel(2, 0, argb(VALUES[DARK], VALUES[SWAP_RB], 0.0F));
         params.upload();
         PostChain chain = minecraft.getShaderManager().getPostChain(CHAIN, LevelTargetBundle.MAIN_TARGETS);
         if (chain != null) {
             chain.process(minecraft.getMainRenderTarget(), pool);
         }
+    }
+
+    private static void fill(long now, float[] values) {
+        Arrays.fill(values, 0.0F);
+        KillFlash.fx(now, values);
+        WildcardDrawOverlay.fx(now, values);
+        MomentBanner.fx(now, values);
     }
 
     /** Halves every {@code halfMs} milliseconds: 1 at the start. */

@@ -313,6 +313,11 @@ public class HunterWildcardPackets {
 
     /** Feedback style of the kill flash: sent only to the killer, whose client flashes the screen instead of a card. */
     public static final String KILL_FLASH_STYLE = "kill_flash";
+    /**
+     * Feedback style of a turning point of the round ({@link com.xiaoming.hunterwildcard.game.RoundMoments}): the client
+     * shows a band across the HUD instead of a card; the title is the kind, line 1 the line under the band.
+     */
+    public static final String MOMENT_STYLE = "moment";
 
     public static void sendKillFlash(ServerPlayer killer) {
         if (ServerPlayNetworking.canSend(killer, S2C_HUD_FEEDBACK)) {

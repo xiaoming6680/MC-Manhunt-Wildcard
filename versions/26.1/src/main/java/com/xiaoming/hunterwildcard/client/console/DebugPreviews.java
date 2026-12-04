@@ -9,11 +9,13 @@ import com.xiaoming.hunterwildcard.client.hud.DeathWaitOverlay;
 import com.xiaoming.hunterwildcard.client.hud.EffectPanels;
 import com.xiaoming.hunterwildcard.client.hud.GameHud;
 import com.xiaoming.hunterwildcard.client.hud.KillFlash;
+import com.xiaoming.hunterwildcard.client.hud.MomentBanner;
 import com.xiaoming.hunterwildcard.client.hud.WildcardDrawOverlay;
 import com.xiaoming.hunterwildcard.client.render.BoundaryFenceClient;
 import com.xiaoming.hunterwildcard.client.render.WorldFxClient;
 import com.xiaoming.hunterwildcard.fx.WorldFx;
 import com.xiaoming.hunterwildcard.game.GameState;
+import com.xiaoming.hunterwildcard.game.RoundMoments;
 import com.xiaoming.hunterwildcard.network.FxBurstPayload;
 import com.xiaoming.hunterwildcard.network.FxMarksPayload;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
@@ -49,8 +51,8 @@ public final class DebugPreviews {
 
     /** The mod's sounds ({@code sounds.json}), grouped as the page lists them. */
     static final List<String> UI_SOUNDS = List.of("ui.hover", "ui.click", "ui.tab", "ui.confirm", "ui.deny", "ui.alert",
-            "ui.blip", "ui.tick", "ui.tick_last", "ui.reveal", "ui.swap", "ui.vs", "ui.fight", "ui.unlock", "ui.points",
-            "ui.vote", "ui.end");
+            "ui.blip", "ui.tick", "ui.tick_last", "ui.riser", "ui.reveal", "ui.impact", "ui.swap", "ui.vs", "ui.fight",
+            "ui.unlock", "ui.points", "ui.vote", "ui.end");
     static final List<String> WORLD_SOUNDS = List.of("fx.blink_out", "fx.blink_in", "fx.bomb_beep");
     static final List<String> AMBIENT_SOUNDS = List.of("backrooms_ambience");
 
@@ -89,6 +91,7 @@ public final class DebugPreviews {
             new Preview("hud", "round", "versus", ALWAYS, DebugPreviews::versus),
             new Preview("hud", "round", "runners_win", ALWAYS, () -> victory(true)),
             new Preview("hud", "round", "hunters_win", ALWAYS, () -> victory(false)),
+            new Preview("hud", "round", "moments", ALWAYS, DebugPreviews::moments),
             new Preview("hud", "combat", "kill_feed", ALWAYS, DebugPreviews::killFeed),
             new Preview("hud", "combat", "notice", ALWAYS, DebugPreviews::notice),
             new Preview("hud", "combat", "death", () -> !DeathWaitOverlay.isVisible(), DebugPreviews::death),
@@ -243,6 +246,22 @@ public final class DebugPreviews {
         cancel("victory");
         GameHud.previewVictory(runners, HunterWildcardText.spec(runners ? "hud.feedback.reason.dragon" : "hud.feedback.reason.all_runners_out"));
         later("victory", RESULT_MS, GameHud::endPreviewVictory);
+    }
+
+    /** Every turning point of the round in turn, with this player's name where a line names someone. */
+    private static void moments() {
+        String me = playerName();
+        for (String kind : RoundMoments.KINDS) {
+            String line = switch (kind) {
+                case RoundMoments.STALEMATE -> HunterWildcardText.spec("hud.moment.stalemate.line", me, 30);
+                case RoundMoments.RUNNER_OUT -> HunterWildcardText.spec("hud.moment.runner_out.line", me, 2);
+                case RoundMoments.LAST_RUNNER -> HunterWildcardText.spec("hud.moment.last_runner.line", me, HunterWildcardText.key("role.runner"));
+                case RoundMoments.END_PORTAL -> HunterWildcardText.spec("hud.moment.end_portal.own");
+                case RoundMoments.LATE_GAME -> HunterWildcardText.spec("hud.moment.late_game.line");
+                default -> HunterWildcardText.spec("hud.moment." + kind + ".line", me);
+            };
+            MomentBanner.push(kind, line);
+        }
     }
 
     private static void killFeed() {

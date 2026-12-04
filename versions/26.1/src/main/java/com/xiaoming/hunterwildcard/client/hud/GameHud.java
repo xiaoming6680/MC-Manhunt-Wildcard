@@ -93,6 +93,7 @@ public final class GameHud {
         Banners.reset();
         DuelHud.reset();
         KillFlash.reset();
+        MomentBanner.reset();
         DeathWaitOverlay.reset();
         EffectPanels.reset();
         EncounterHud.reset();
@@ -131,6 +132,7 @@ public final class GameHud {
         }
         DuelHud.render(f);
         EncounterHud.renderReveal(f);
+        MomentBanner.render(f);
         DeathWaitOverlay.render(f);
         CombatFeed.render(f);
         Banners.renderResult(f);
@@ -207,6 +209,7 @@ public final class GameHud {
         TopRail.pollDrops(f);
         CombatFeed.pollPoints(f);
         WildcardDrawOverlay.tick(f);
+        MomentBanner.tick(f);
     }
 
     private static void onStateChange(GameState from, HudFrame f) {
@@ -224,6 +227,7 @@ public final class GameHud {
         }
         if (to != GameState.RUNNING) {
             TopRail.roundLeft();
+            MomentBanner.clear();
         }
     }
 }

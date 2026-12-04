@@ -11,11 +11,14 @@ import com.xiaoming.hunterwildcard.client.console.Ui;
 import com.xiaoming.hunterwildcard.client.hud.CardMeters;
 import com.xiaoming.hunterwildcard.client.hud.CombatFeed;
 import com.xiaoming.hunterwildcard.client.hud.DeathWaitOverlay;
+import com.xiaoming.hunterwildcard.client.hud.GameHud;
 import com.xiaoming.hunterwildcard.client.hud.KillFlash;
+import com.xiaoming.hunterwildcard.client.hud.MomentBanner;
 import com.xiaoming.hunterwildcard.client.hud.WildcardDrawOverlay;
 import com.xiaoming.hunterwildcard.client.render.BoundaryFenceClient;
 import com.xiaoming.hunterwildcard.client.render.WorldFxClient;
 import com.xiaoming.hunterwildcard.game.GameManager;
+import com.xiaoming.hunterwildcard.game.RoundMoments;
 import com.xiaoming.hunterwildcard.network.FxMarksPayload;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.team.PlayerRole;
@@ -258,6 +261,14 @@ public final class DebugPageClientGameTest implements FabricClientGameTest {
         c.waitTicks(30);
         c.takeScreenshot("debug-fx-hunters-win");
         c.waitTicks(100);
+
+        // The turning points of a round queue up one after another: the first is screenshotted, the rest are cleared.
+        preview(c, "hud", "moments");
+        c.waitFor(client -> RoundMoments.LATE_GAME.equals(MomentBanner.showing()), 200);
+        c.waitTicks(20);
+        c.takeScreenshot("debug-fx-moments");
+        require(c, "the other turning points wait their turn", client -> MomentBanner.waiting() == RoundMoments.KINDS.size() - 1);
+        c.runOnClient(client -> GameHud.reset());
 
         int feed = c.computeOnClient(client -> CombatFeed.queuedCount());
         preview(c, "hud", "kill_feed");

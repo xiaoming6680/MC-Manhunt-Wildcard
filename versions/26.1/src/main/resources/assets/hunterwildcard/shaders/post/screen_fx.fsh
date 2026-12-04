@@ -1,11 +1,12 @@
 #version 330
 
-// Screen effects over the world (the HUD is drawn after them): the kill flash.
-// Its strengths change every frame, but the uniforms of a post chain are fixed when it loads, so they come from the
+// Screen effects over the world (the HUD is drawn after them): the kill flash, the hit of a wildcard's face and the
+// heavy turning points of the round.
+// Their strengths change every frame, but the uniforms of a post chain are fixed when it loads, so they come from the
 // 3x1 texture ParamsSampler that ScreenFx writes each frame (0..1 per channel):
 //   pixel 0: r = punch (zoom-in and colour split of the kill), g = lime grade, b = dark edges
 //   pixel 1: r, g = shake (0.5 is still), b = white flash
-//   pixel 2: r = the dip after the flash
+//   pixel 2: r = the dip after the flash, g = red and blue swapped
 
 uniform sampler2D InSampler;
 uniform sampler2D ParamsSampler;
@@ -40,6 +41,7 @@ void main() {
     float edges = kill.b;
     float white = hit.b;
     float dark = after.r;
+    float swapRB = after.g;
 
     // Distances in screen heights, so the darkened edges stay round on any window.
     float aspect = OutSize.x / OutSize.y;
@@ -67,6 +69,9 @@ void main() {
     } else {
         color = split(uv, shift);
     }
+
+    // The sides trade colours: red for blue, for a frame or two when the rules change.
+    color = mix(color, color.bgr, swapRB);
 
     float l = dot(color, Luma);
     color = mix(color, mix(Ink, Lime, smoothstep(0.02, 0.85, l)), tint);

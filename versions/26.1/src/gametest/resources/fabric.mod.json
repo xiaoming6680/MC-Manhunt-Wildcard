@@ -28,7 +28,8 @@
       "com.xiaoming.hunterwildcard.test.StartOriginClientGameTest",
       "com.xiaoming.hunterwildcard.test.TitleClientGameTest",
       "com.xiaoming.hunterwildcard.test.PlaytestClientGameTest",
-      "com.xiaoming.hunterwildcard.test.SeatAndDropsClientGameTest"
+      "com.xiaoming.hunterwildcard.test.SeatAndDropsClientGameTest",
+      "com.xiaoming.hunterwildcard.test.MomentsClientGameTest"
     ]
   },
   "depends": {

@@ -146,6 +146,11 @@ public final class DeathWaitOverlay {
         return rt >= 0 && rt <= REVIVED_MS;
     }
 
+    /** True while the death band stands in the upper third (an out band that moved to the top does not count). */
+    static boolean bandShown(HudFrame f) {
+        return visible || reviving(f.now) || out && !isDocked();
+    }
+
     /** True while the death band is on screen; the round-start band gives way to it. */
     static boolean showing(HudFrame f) {
         return out || visible || reviving(f.now);

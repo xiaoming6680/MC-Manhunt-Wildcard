@@ -86,13 +86,19 @@ public final class EncounterHud {
         }
     }
 
+    /** True while the reveal holds the upper third of the screen, where the round's turning points would run. */
+    static boolean revealing(long now) {
+        long dt = now - EncounterClient.joinedAt();
+        return !EncounterClient.memberCard().isEmpty() && dt >= 0 && dt <= REVEAL_HOLD_MS + 200;
+    }
+
     /** The reveal, over the play area; drawn after the round's own bands. */
     static void renderReveal(HudFrame f) {
-        String card = EncounterClient.memberCard();
-        long dt = f.now - EncounterClient.joinedAt();
-        if (card.isEmpty() || dt < 0 || dt > REVEAL_HOLD_MS + 200) {
+        if (!revealing(f.now)) {
             return;
         }
+        String card = EncounterClient.memberCard();
+        long dt = f.now - EncounterClient.joinedAt();
         if (revealFor != EncounterClient.joinedAt()) {
             revealFor = EncounterClient.joinedAt();
             Sfx.play(Sfx.FIGHT, 0.6F);

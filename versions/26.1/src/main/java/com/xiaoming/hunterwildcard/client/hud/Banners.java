@@ -63,6 +63,12 @@ final class Banners {
         return mode != Mode.NONE;
     }
 
+    /** True while a band of this class holds the upper third: the round start, its slam, or the result. */
+    static boolean busy(long now) {
+        long ot = now - resultOutAt;
+        return mode != Mode.NONE || result || now - slamAt >= 0 && now - slamAt < SLAM_MS || ot >= 0 && ot < 100;
+    }
+
     /** The round entered preparation (or the debug page previews it): the band comes in. */
     static void intro(SyncConfigPayload sync, long now) {
         teams(sync);
