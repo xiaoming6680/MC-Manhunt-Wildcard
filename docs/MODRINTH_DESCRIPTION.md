@@ -8,27 +8,27 @@
 
 ## English
 
-Manhunt Wildcard turns Minecraft Manhunt into a configurable multiplayer game. Hunters track the runners with a compass; runners win by defeating the Ender Dragon, surviving a time limit or completing a collection goal. Every few minutes a wildcard rewrites the rules mid-round: Speed X for everyone, gravity turned sideways, the whole server dropped into the Backrooms, or a random hunter and runner pulled into an arena for a one-on-one.
+Manhunt Wildcard turns Minecraft Manhunt into a configurable multiplayer game. Hunters track the runners with a compass; runners win by defeating the Ender Dragon, surviving a time limit or completing a collection goal. Every few minutes a situation card rewrites the rules mid-round: gravity turned sideways, the whole server dropped into the Backrooms, or the runners' positions scanned onto the hunters' compass rail. When a hunter and a runner trade hits, an encounter card is drawn on the spot for that fight alone.
 
 | Minecraft | Mod version |
 | --- | --- |
-| 26.1 / 26.1.1 / 26.1.2 / 26.2 | **2.0**: new console and HUD, 30 wildcards, points shop and duels |
+| 26.1 / 26.1.1 / 26.1.2 / 26.2 | **2.0**: new console and HUD, 22 wildcards in two decks, points shop and stalemate duels |
 | 1.21.1–1.21.11 | 1.4.6: previous interface and 28 wildcards |
 
 The rest of this page describes 2.0.
 
 ![In-game HUD](https://raw.githubusercontent.com/xiaoming6680/MC-Manhunt-Wildcard/main/screenshot/2.0/en/hud.webp)
 
-### 30 wildcards
+### 22 wildcards in two decks
 
-Wildcards come in four categories, and each one leans towards the hunters, the runners or neither side. World Tilt, Backrooms! and Duel! are big events: they are drawn less often, at most once per round, and never while someone is in the End.
+Each wildcard leans towards the hunters, the runners or neither side.
 
-- **Combat:** Last Stand, Weapon Overheat, Stay Away!, Duel!, Loaner Gear, Underdog
-- **Mobility:** Flash, Shadow Step, Space Shift, Portals, Pearl Frenzy, Wind Charge Brawl, Hunger Chase, Rubber Band, Airdrop
-- **Vision:** Still Glow, Sneak Freeze, Hunter Radar, Who Are You?, Tiny Players, World Tilt
-- **World & items:** Supply Drop, Drop Bomb, Chain Mining, Block Decay, Backrooms!, Signpost, Safety Net, Deadline, Harvest
+- **Situation cards**, drawn every few minutes for everyone: Supply Drop, Airdrop, Signpost, Deadline, Harvest, Rubber Band, Exposure, Regroup, Bounty, Silence, and the big events World Tilt and Backrooms!
+- **Encounter cards**, drawn when a hunter and a runner trade hits, for the players of that fight only: Wind Charge Brawl, Who Are You?, Sneak Freeze, Drop Bomb, Loaner Gear, Last Stand, Shadow Step, Weapon Overheat, Underdog, Breakaway
 
-**Adaptive draw** is on by default. While the nearest hunter and runner are more than 64 blocks apart or in different dimensions, melee cards are not drawn; when one side falls behind, cards leaning towards that side come up more often. Operators set the pace (Relaxed, Standard, Intense, Off or Custom) and switch individual cards on or off in the deck.
+A fight shows a strip under the compass rail with both sides' faces and a fuse that refills at every exchange of hits; it ends once the sides stop trading hits or get away from each other, and the card's items and effects end with it.
+
+**Adaptive draw** is on by default: when one side falls behind, cards leaning towards that side come up more often. Operators set the pace (Relaxed, Standard, Intense, Off or Custom) and switch individual cards on or off in the deck.
 
 ![Wildcards page](https://raw.githubusercontent.com/xiaoming6680/MC-Manhunt-Wildcard/main/screenshot/2.0/en/console-wild.webp)
 
@@ -39,15 +39,15 @@ Press **B**. Points come from kills, advancements, supply drops and duels, and r
 - **Supply Flare:** calls a supply drop near the user.
 - **Signal Jammer** (runners): every hunter's compass loses its target and spins for 30 seconds.
 - **Rift Tracker** (hunters): while the tracked runner is in another dimension, the compass points to where they left.
-- **Wildcard Foresight** (runners), **Reroll** and **Hasten:** see the next card, replace a card just revealed, or start the next card at once.
+- **Wildcard Foresight** (runners), **Reroll** and **Hasten:** see the next situation card, replace one just revealed, or start the next one at once.
 
 Prices and categories can be changed in the configuration.
 
 ![Points shop](https://raw.githubusercontent.com/xiaoming6680/MC-Manhunt-Wildcard/main/screenshot/2.0/en/shop.webp)
 
-### Duel
+### Stalemate duel
 
-Duel! takes a random hunter and a random runner to a floating arena with the same kit. After a 5-second countdown they fight for up to 90 seconds while the floor collapses ring by ring. The loser loses one life but keeps their items, and a winning runner gains a life. Everyone else can press **V** to watch from the stands.
+When the nearest hunter and runner stay close for 3 minutes without hurting each other, the two are taken to a floating arena with the same kit. After a 5-second countdown they fight for up to 90 seconds while the floor collapses ring by ring. The loser loses one life but keeps their items, and a winning runner gains a life. Everyone else can press **V** to watch from the stands.
 
 ![Duel](https://raw.githubusercontent.com/xiaoming6680/MC-Manhunt-Wildcard/main/screenshot/2.0/duel-fight.webp)
 
@@ -57,7 +57,7 @@ Press **M** to open the console. Everyone can look; operators change the rules.
 
 - **Match:** both sides with each member's state and lives, and the clock of the current phase.
 - **Rules:** four presets (Classic, Dragon Run, Survival, Collection), lives, respawns, death drops and the wildcard pace. Classic turns wildcards and the shop off. Changes stay a draft until **Apply**, and operators editing at the same time do not overwrite each other.
-- **Wildcards:** the deck, filterable by category or lean.
+- **Wildcards:** the deck, filterable by deck (situation or encounter) or lean.
 - **Display:** HUD scale, opacity, margins and effects, for your own client only.
 - **Result:** a timeline of wildcards, kills and eliminations after the round.
 
@@ -93,27 +93,27 @@ Each successful round start resets advancement progress for **all online players
 
 **追击、逃亡，以及随时改变战局的随机外卡。**
 
-Manhunt Wildcard 将 Minecraft 猎人追逃变为可配置的多人游戏。猎人用指南针追踪逃亡者；逃亡者以击败末影龙、坚持指定时间或完成物品收集取胜。每隔几分钟抽取一张外卡，在对局中途改变规则：全员速度 X、重力转向侧面、全服掉进后室，或随机一名猎人与一名逃亡者被送进擂台单挑。
+Manhunt Wildcard 将 Minecraft 猎人追逃变为可配置的多人游戏。猎人用指南针追踪逃亡者；逃亡者以击败末影龙、坚持指定时间或完成物品收集取胜。每隔几分钟抽取一张局势卡，在对局中途改变规则：重力转向侧面、全服掉进后室，或逃亡者的位置被扫描到猎人的罗盘条上。猎人与逃亡者交手时，另当场抽取一张只对这场交战生效的交战卡。
 
 | Minecraft | 模组版本 |
 | --- | --- |
-| 26.1 / 26.1.1 / 26.1.2 / 26.2 | **2.0**：全新控制台与 HUD、30 张外卡、积分商城与决斗 |
+| 26.1 / 26.1.1 / 26.1.2 / 26.2 | **2.0**：全新控制台与 HUD、两套共 22 张外卡、积分商城与僵持决斗 |
 | 1.21.1–1.21.11 | 1.4.6：旧版界面与 28 张外卡 |
 
 以下内容介绍 2.0。
 
 ![游戏内 HUD](https://raw.githubusercontent.com/xiaoming6680/MC-Manhunt-Wildcard/main/screenshot/2.0/zh/hud.webp)
 
-### 30 张外卡
+### 两套共 22 张外卡
 
-外卡分为四类，每张分别利于猎人、利于逃亡者或保持中立。「地动山摇」「后室！」「决斗！」为大事件：抽中概率较低，每局最多一次，有人在末地时不会抽出。
+每张外卡分别利于猎人、利于逃亡者或保持中立。
 
-- **战斗**：背水一战、武器过热、别过来！、决斗！、临时装备、不屈
-- **机动**：闪电侠、移形换影、空间波动、传送门、珍珠狂潮、风弹乱斗、饥饿追逐、橡皮筋、空降
-- **视野**：静止发光、潜行冻结、猎人雷达、你是谁？、全体变小、地动山摇
-- **环境与道具**：补给空投、掉落物炸弹、连锁挖矿、方块腐化、后室！、路标、意外保险、限时任务、丰收
+- **局势卡**：每隔几分钟抽取一张，对全体玩家生效。补给空投、空降、路标、限时任务、丰收、橡皮筋、暴露、会师、悬赏、静默，以及大事件「地动山摇」「后室！」。
+- **交战卡**：猎人与逃亡者交手时当场抽取，只对这场交战的玩家生效。风弹乱斗、你是谁？、潜行冻结、掉落物炸弹、临时装备、背水一战、移形换影、武器过热、不屈、脱身。
 
-**按局势抽卡**默认开启。最近的猎人与逃亡者相距 64 格以上或不在同一维度时，不抽近战类外卡；一方落后时，利于该方的外卡更容易抽中。管理员可设置外卡节奏（舒缓、标准、密集、关闭或自定义），并在卡组中单独开关每张外卡。
+交战期间，罗盘条下方显示交战条，列出双方头像，引线在每次交手时重新充满；双方停止交手或拉开距离后交战结束，交战卡发放的物品与效果随之收回。
+
+**按局势抽卡**默认开启：一方落后时，利于该方的外卡更容易抽中。管理员可设置外卡节奏（舒缓、标准、密集、关闭或自定义），并在卡组中单独开关每张外卡。
 
 ![外卡页](https://raw.githubusercontent.com/xiaoming6680/MC-Manhunt-Wildcard/main/screenshot/2.0/zh/console-wild.webp)
 
@@ -124,15 +124,15 @@ Manhunt Wildcard 将 Minecraft 猎人追逃变为可配置的多人游戏。猎�
 - **空投信号弹**：在使用者附近呼叫一只补给空投。
 - **信号干扰器**（逃亡者）：所有猎人的指南针失去目标并旋转 30 秒。
 - **跨维度追踪器**（猎人）：目标逃亡者位于其他维度时，指南针指向其离开的位置。
-- **预知外卡**（逃亡者）、**重抽外卡**与**提前触发外卡**：得知下一张外卡、更换刚揭晓的外卡，或令下一张外卡立即开始。
+- **预知外卡**（逃亡者）、**重抽外卡**与**提前触发外卡**：得知下一张局势卡、更换刚揭晓的局势卡，或令下一张局势卡立即开始。
 
 价格与分类可在配置文件中调整。
 
 ![积分商城](https://raw.githubusercontent.com/xiaoming6680/MC-Manhunt-Wildcard/main/screenshot/2.0/zh/shop.webp)
 
-### 决斗
+### 僵持决斗
 
-外卡「决斗！」随机选出一名猎人和一名逃亡者，以相同装备送进悬浮擂台。5 秒倒计时后最多交战 90 秒，期间地面逐圈塌落。败者失去 1 条命但保留背包，逃亡者获胜时增加 1 条命。其他玩家可按 **V** 进入看台观战。
+最近的猎人与逃亡者相距不远却连续 3 分钟互不造成伤害时，二人以相同装备被送进悬浮擂台。5 秒倒计时后最多交战 90 秒，期间地面逐圈塌落。败者失去 1 条命但保留背包，逃亡者获胜时增加 1 条命。其他玩家可按 **V** 进入看台观战。
 
 ![决斗](https://raw.githubusercontent.com/xiaoming6680/MC-Manhunt-Wildcard/main/screenshot/2.0/duel-fight.webp)
 
@@ -142,7 +142,7 @@ Manhunt Wildcard 将 Minecraft 猎人追逃变为可配置的多人游戏。猎�
 
 - **对局**：双方成员的状态与剩余生命，以及当前阶段的计时。
 - **规则**：四种赛制（经典玩法、经典追龙、限时生存、收集竞赛），以及生命、复活、死亡掉落与外卡节奏。经典玩法不抽外卡并关闭商城。修改先存为草稿，点击**应用**后生效；多名管理员同时修改时不会互相覆盖。
-- **外卡**：卡组，可按分类或倾向筛选。
+- **外卡**：卡组，可按牌组（局势卡 / 交战卡）或倾向筛选。
 - **显示**：HUD 缩放、透明度、边距与效果，只影响本机。
 - **结算**：对局结束后以时间轴回顾外卡、击杀与出局。
 

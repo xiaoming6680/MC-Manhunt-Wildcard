@@ -29,8 +29,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The duel card end to end: the test client is a runner, a stand-in player is the hunter. The card is drawn in a
- * running round, both fighters go to the arena, the countdown and the fight are screenshotted, the runner loses, and
+ * The duel end to end: the test client is a runner, a stand-in player is the hunter. No deck holds the duel, so it is
+ * started in a running round the way the stalemate starts it; both fighters go to the arena, the countdown and the fight are screenshotted, the runner loses, and
  * then: the hunter is back where they were, the runner kept their items, lost one life, respawned where they stood
  * before the duel, and got the duel-loss points. The round's music asks for the duel's track during the countdown and
  * the fight, and no longer after the duel. The kill flash goes only to the killer: the runner sees none when
