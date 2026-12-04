@@ -56,6 +56,8 @@ public final class TitleSkin {
     }
 
     private static final int ICON_GAP = 4;
+    /** The music switch's indicator before its label: 2 pixels wide, 4 pixels to the label. */
+    private static final int MUSIC_MARK = 6;
     /** The first title of the session takes over from the loading screen; later ones do not. */
     private static boolean relayed;
 
@@ -199,9 +201,9 @@ public final class TitleSkin {
         }
         Font font = Minecraft.getInstance().font;
         if (MusicDirector.available()) {
-            // The label starts 11 pixels in (the slant at its middle, then the indicator), and the slab drawn
-            // narrower by its slant still has 6 pixels past the label's end on the label's lowest row.
-            int w = Math.max(font.width(tr("title.music.on")), font.width(tr("title.music.off"))) + 18 + slant(14);
+            // The indicator and the longer label, 8 pixels clear on each side, plus the slant the slab leans by.
+            int w = Math.max(font.width(tr("title.music.on")), font.width(tr("title.music.off"))) + MUSIC_MARK + 16
+                    + slant(14);
             int logoRight = Math.round(layout.logoX() + IntroLogo.W * layout.k());
             // Beside the icons when the logo leaves room there, otherwise in the bottom right corner above the copyright.
             musicSwitch = right - w >= logoRight + 4 ? new int[]{right - w, iconY + 3, w, 14}
@@ -326,11 +328,16 @@ public final class TitleSkin {
         int[] r = musicSwitch;
         boolean on = DisplayPreferences.get.modMusic;
         boolean over = Ui.inside(mouseX, mouseY, r[0], r[1], r[2], r[3]);
-        // Narrower by its slant, so the slab fills exactly its box beside the icons.
-        Ui.slab(g, r[0], r[1], r[2] - slant(r[3]), r[3], over ? Ui.HOVER : Ui.alpha(Ui.PANEL2, 0.94F));
-        Ui.fill(g, r[0] + r[3] / 2, r[1] + 3, r[0] + r[3] / 2 + 2, r[1] + r[3] - 3, on ? Ui.LIME : Ui.DIM);
+        // Narrower by its slant, so the slab fills exactly its box.
+        int inner = r[2] - slant(r[3]);
+        Ui.slab(g, r[0], r[1], inner, r[3], over ? Ui.HOVER : Ui.alpha(Ui.PANEL2, 0.94F));
         String label = tr(on ? "title.music.on" : "title.music.off");
-        Ui.text(g, font, label, Ui.slabLeftX(r[0], r[1], r[3], r[1] + 3, 1, 8), r[1] + 3, on ? Ui.PAPER : Ui.MUTED, false);
+        // The indicator and the label as one group, centred in the slab on the rows the label sits on: the label
+        // centred as the buttons' labels are (rounded once), then moved right by half the indicator.
+        int ty = r[1] + 3;
+        int tx = Ui.slabCenterX(font, label, r[0], r[1], inner, r[3], ty, 1) + MUSIC_MARK / 2;
+        Ui.fill(g, tx - MUSIC_MARK, r[1] + 3, tx - MUSIC_MARK + 2, r[1] + r[3] - 3, on ? Ui.LIME : Ui.DIM);
+        Ui.text(g, font, label, tx, ty, on ? Ui.PAPER : Ui.MUTED, false);
     }
 
     /** The skip line on a small ink plate, bottom centre, while the entrance plays. */
