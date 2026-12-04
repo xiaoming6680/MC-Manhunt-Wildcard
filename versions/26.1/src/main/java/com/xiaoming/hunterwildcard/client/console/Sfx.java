@@ -56,6 +56,24 @@ public final class Sfx {
         play(name, 1.0F, 0.6F);
     }
 
+    /**
+     * Opening a menu (console, shop): the tab swish and the button knock, both lowered, so it is softer and fuller
+     * than switching a page or pressing a button.
+     */
+    public static void open() {
+        play(TAB, 0.7F, 0.45F);
+        play(CLICK, 0.75F, 0.4F);
+    }
+
+    /**
+     * Joining or switching a side ({@code join}) or leaving it: the confirm chime about five semitones lower (lower
+     * still when leaving) and quieter, played once. The full-pitch chime sounded twice on a join, with the status
+     * line and with the token's landing, and was harsh.
+     */
+    public static void team(boolean join) {
+        play(CONFIRM, join ? 0.75F : 0.6F, 0.35F);
+    }
+
     public static void hover() {
         long now = Ui.now();
         if (now - lastHover < 60L) {

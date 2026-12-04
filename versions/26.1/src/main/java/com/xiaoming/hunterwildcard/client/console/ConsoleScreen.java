@@ -357,10 +357,17 @@ public final class ConsoleScreen extends Screen {
     // ---------------------------------------------------------------- feedback
 
     public void status(String message, int color) {
+        status(message, color, true);
+    }
+
+    /** {@code chime} false: the caller plays its own sound for the action. */
+    public void status(String message, int color, boolean chime) {
         status = message;
         statusColor = color;
         statusAt = Ui.now();
-        Sfx.play(color == Ui.MAG ? Sfx.DENY : Sfx.CONFIRM, 0.6F);
+        if (chime) {
+            Sfx.play(color == Ui.MAG ? Sfx.DENY : Sfx.CONFIRM, 0.6F);
+        }
     }
 
     public boolean statusShown() {

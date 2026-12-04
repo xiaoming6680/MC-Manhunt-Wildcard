@@ -50,6 +50,7 @@ public class HunterWildcardKeyBindings {
             while (openShopKey.consumeClick()) {
                 if (client.player != null && client.level != null && client.screen == null) {
                     client.setScreen(new com.xiaoming.hunterwildcard.client.console.ShopScreen());
+                    com.xiaoming.hunterwildcard.client.console.Sfx.open();
                 }
             }
             while (openPanelKey.consumeClick()) {
@@ -59,6 +60,7 @@ public class HunterWildcardKeyBindings {
 
                 // The key always opens the panel; the status HUD toggle lives on the panel's GAME page.
                 client.setScreen(com.xiaoming.hunterwildcard.client.console.ConsoleScreen.open());
+                com.xiaoming.hunterwildcard.client.console.Sfx.open();
             }
         });
     }

@@ -394,7 +394,8 @@ final class MatchPage {
         if (prev.equals(team)) {
             int[] p = youRow["hunter".equals(team) ? 0 : 1];
             c.send(new HunterWildcardPackets.TeamActionPayload(HunterWildcardPackets.TeamAction.LEAVE));
-            c.status(ConsoleScreen.tr("console.status.left_team"), Ui.LIME);
+            c.status(ConsoleScreen.tr("console.status.left_team"), Ui.LIME, false);
+            Sfx.team(false);
             c.shake("roster:" + team);
             if (p != null) {
                 for (int i = 0; i < 10; i++) {
@@ -407,7 +408,8 @@ final class MatchPage {
         int[] from = !"none".equals(prev) ? youRow["hunter".equals(prev) ? 0 : 1] : bench;
         c.send(new HunterWildcardPackets.TeamActionPayload("hunter".equals(team)
                 ? HunterWildcardPackets.TeamAction.JOIN_HUNTER : HunterWildcardPackets.TeamAction.JOIN_RUNNER));
-        c.status(ConsoleScreen.tr("console.status.joined_" + team), Ui.LIME);
+        // One chime, when the token lands (at once without it); the status line stays silent.
+        c.status(ConsoleScreen.tr("console.status.joined_" + team), Ui.LIME, false);
         // The own row of the new side is only known once the server's roster arrives; aim at the first row slot.
         int colW = (c.cw() - 30) / 2;
         int tx = "hunter".equals(team) ? c.cx0() + colW / 2 : c.cx0() + colW + 30 + colW / 2;
@@ -416,10 +418,11 @@ final class MatchPage {
             int color = ConsoleScreen.teamColor(team);
             c.fxToken(from[0], from[1], tx, ty, 18, color, () -> {
                 c.fxRing(tx - colW / 2, ty - 10, colW, 20, color, 0);
-                Sfx.play(Sfx.CONFIRM, 0.55F);
+                Sfx.team(true);
             });
             c.mark("row:" + team, (long) (10 * Ui.FRAME_MS));
         } else {
+            Sfx.team(true);
             c.mark("row:" + team);
         }
     }
