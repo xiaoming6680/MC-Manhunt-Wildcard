@@ -1,0 +1,267 @@
+package com.xiaoming.hunterwildcard.client.title;
+
+import com.xiaoming.hunterwildcard.client.console.Backdrop;
+import com.xiaoming.hunterwildcard.client.console.CardFace;
+import com.xiaoming.hunterwildcard.client.console.Ui;
+import com.xiaoming.hunterwildcard.client.intro.IntroLogo;
+import com.xiaoming.hunterwildcard.client.music.Rhythm;
+import com.xiaoming.hunterwildcard.wildcard.WildcardCatalog;
+import java.util.List;
+import net.minecraft.SharedConstants;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+
+/**
+ * The title screen's world, everything but the buttons and the footer. Each element enters on its hit of the entrance
+ * ({@link TitleClock}) and then keeps moving with one layer of the music ({@link Rhythm}):
+ *
+ * <ul>
+ * <li>the floor grid under the horizon comes one row closer every beat, the step taken in the first third of the beat
+ * (fast, then slowing), brighter with the low band;</li>
+ * <li>the chase runs along the horizon: one runner ahead of two hunters, as in the lobby;</li>
+ * <li>wildcards float up on both sides at three depths, turning slowly; one turns face up for eight bars at a time;</li>
+ * <li>the edge spectra follow the three bands and kick out on every kick drum hit;</li>
+ * <li>the logo's letters swell on each kick and settle back, its card sways with the beat and catches a glint every two
+ * bars, and every four bars the letters leave a lime afterimage for three frames.</li>
+ * </ul>
+ *
+ * <p>Without the music the steady clock drives the loops with no kicks; with reduced motion everything stands still.
+ * One instance per title screen, for the running offsets.</p>
+ */
+final class TitleScene {
+    private static final float[] LAND = {1.42F, 1.16F, 1.05F, 1.0F};
+    private static final float[] FLIP_SCALE = {0.75F, 0.42F, 0.12F, 0.12F, 0.42F, 0.75F, 1.0F};
+    /** How much the letters swell on a kick, decaying by {@link #KICK_DECAY} every frame. */
+    private static final float KICK_SWELL = 0.03F;
+    private static final double KICK_DECAY = 0.72;
+    private static final float SWAY = (float) Math.toRadians(2.0);
+    private static final int FLOOR_ROWS = 11;
+    private static final int FLOOR_RAYS = 8;
+    /** Floating cards: depth (scale and brightness) and where in its side each starts, as fractions. */
+    private static final float[][] CARDS = {
+            {0.55F, 0.1F, 0.1F}, {0.75F, 0.75F, 0.45F}, {1.0F, 0.4F, 0.8F},
+            {0.6F, 0.85F, 0.3F}, {0.85F, 0.2F, 0.65F}, {1.0F, 0.55F, 0.0F}};
+
+    private final Backdrop backdrop = new Backdrop();
+    private final List<String> tokens;
+
+    TitleScene() {
+        tokens = List.of("MANHUNT WILDCARD", "HUNTERS", "RUNNERS", "WILDCARDS", "BPM 175",
+                "MINECRAFT " + SharedConstants.getCurrentVersion().name());
+    }
+
+    /** How bright the world is: dimmed for the breath before the drop, full from the drop on. */
+    static float light(TitleClock clock) {
+        double beat = clock.beat();
+        if (beat >= TitleClock.MAIN || beat < clock.hit(TitleClock.BREATH)) {
+            return 1.0F;
+        }
+        return Ui.steps(clock.since(TitleClock.BREATH), 1, 0.7F, 0.45F, 0.35F);
+    }
+
+    /** Everything behind the logo: floor, horizon, chase, cards, spectra, scanlines and the marquee. */
+    void back(GuiGraphicsExtractor g, Font font, TitleClock clock, TitleLayout layout, Rhythm.Beat b) {
+        backdrop.advance(b);
+        float light = light(clock);
+        int w = layout.w();
+        int h = layout.h();
+        double beat = clock.beat();
+        if (beat >= clock.hit(TitleClock.FLOOR)) {
+            floor(g, layout, b, light, Ui.steps(clock.since(TitleClock.FLOOR), 4, 0.25F, 0.5F, 0.75F, 1.0F));
+        }
+        if (beat >= clock.hit(TitleClock.GATHER)) {
+            float grow = Ui.steps(clock.since(TitleClock.GATHER), 1, 0.06F, 0.25F, 0.6F, 1.0F);
+            int half = Math.round(w / 2.0F * grow);
+            float a = beat >= TitleClock.MAIN ? 0.55F : 1.0F;
+            Ui.fill(g, w / 2 - half, layout.horizon(), w / 2 + half, layout.horizon() + 1, Ui.alpha(Ui.LIME, a * light));
+        }
+        if (beat >= clock.hit(TitleClock.CHASE)) {
+            float prev = Ui.fade;
+            Ui.fade = light;
+            backdrop.belt(g, 0, layout.horizon() - 6, w, b);
+            Ui.fade = prev;
+        }
+        if (beat >= TitleClock.MAIN) {
+            long dt = clock.sinceBeat(TitleClock.MAIN);
+            cards(g, font, layout, b, Ui.steps(dt, 2, 0.3F, 0.65F, 1.0F));
+            int top = layout.horizon() + 4;
+            int height = layout.footerY() - 6 - top;
+            backdrop.spectrum(g, 0, top, height, true, Ui.HUNT, b);
+            backdrop.spectrum(g, w, top, height, false, Ui.RUN, b);
+            int drop = Math.round(Ui.steps(dt, 1, -TitleLayout.MARQUEE_H, -4, 0));
+            backdrop.marquee(g, font, 0, drop, w, tokens, b);
+        }
+        if (beat >= clock.hit(TitleClock.RECEDE)) {
+            Ui.scanlines(g, 0, 0, w, h, Ui.alpha(Ui.INK, 0.22F));
+        }
+    }
+
+    /**
+     * The floor: rows that come one closer every beat and rays to the vanishing point on the horizon; {@code reveal}
+     * unfolds it from the horizon down.
+     */
+    private static void floor(GuiGraphicsExtractor g, TitleLayout layout, Rhythm.Beat b, float light, float reveal) {
+        int w = layout.w();
+        int hy = layout.horizon();
+        float depth = layout.h() - hy;
+        double phase;
+        if (Ui.reduce()) {
+            phase = 0.0;
+        } else if (b.live()) {
+            double step = Math.min(1.0, b.frac() * 3.0);
+            phase = b.whole() + 1.0 - (1.0 - step) * (1.0 - step);
+        } else {
+            phase = b.beat() * 0.5;
+        }
+        double f = phase - Math.floor(phase);
+        float base = (0.07F + 0.13F * b.low()) * light;
+        for (int k = 1; k <= FLOOR_ROWS; k++) {
+            double z = k - f;
+            if (z <= 0.0) {
+                continue;
+            }
+            float y = (float) (hy + depth / z);
+            if (y > layout.h() || y - hy > depth * reveal) {
+                continue;
+            }
+            float near = (y - hy) / depth;
+            int iy = Math.round(y);
+            Ui.fill(g, 0, iy, w, iy + 1, Ui.alpha(Ui.PAPER, base * (0.35F + 0.65F * near)));
+        }
+        float cx = w / 2.0F;
+        float spread = w / (float) FLOOR_RAYS * 1.7F;
+        int ray = Ui.alpha(Ui.PAPER, base * 0.8F);
+        for (int i = -FLOOR_RAYS; i <= FLOOR_RAYS; i++) {
+            float dx = i * spread;
+            float len = (float) Math.hypot(dx, depth) * reveal;
+            g.pose().pushMatrix();
+            g.pose().translate(cx, hy);
+            g.pose().rotate((float) Math.atan2(depth, dx));
+            Ui.fill(g, 0, 0, Math.round(len), 1, ray);
+            g.pose().popMatrix();
+        }
+    }
+
+    /** The floating wildcards on both sides of the button column. */
+    private void cards(GuiGraphicsExtractor g, Font font, TitleLayout layout, Rhythm.Beat b, float appear) {
+        int sideW = layout.colX() - 12;
+        if (sideW < 40) {
+            return;
+        }
+        int top = Math.round(layout.logoY());
+        int range = layout.footerY() - 8 - top;
+        double t = Ui.reduce() ? 0.0 : Ui.now() / 1000.0;
+        int bar = Ui.reduce() ? 0 : b.bar();
+        int window = Math.floorDiv(bar, 8);
+        float prev = Ui.fade;
+        for (int i = 0; i < CARDS.length; i++) {
+            float[] spec = CARDS[i];
+            boolean left = i < 3;
+            float scale = spec[0] * 0.8F;
+            float cw = CardFace.W * scale;
+            int x0 = left ? 6 : layout.colX() + layout.colW() + 6;
+            float x = x0 + (sideW - cw) * spec[1];
+            float travel = (float) ((spec[2] * range + t * 6.0 * spec[0]) % range);
+            float y = top + range - travel;
+            // Fade in from the bottom and out at the top instead of popping across the wrap.
+            float edge = Math.min(1.0F, Math.min(travel / 24.0F, (range - travel) / 24.0F));
+            boolean faceWindow = Math.floorMod(window, CARDS.length) == i;
+            Ui.fade = prev * appear * edge * (faceWindow ? 0.85F : 0.25F + 0.35F * spec[0]);
+            float turn = (float) Math.toRadians(6.0 * Math.sin(t * 0.4 + i * 1.3));
+            // One card shows its face for eight bars at a time; it turns over on the bar lines.
+            long sinceTurn = Math.round((b.beat() - window * 8.0 * Rhythm.BEATS_PER_BAR) * b.seconds() * 1000.0);
+            float sx = Ui.reduce() ? 1.0F : Ui.steps(sinceTurn, 1, FLIP_SCALE);
+            boolean face = faceWindow && (sinceTurn >= 3 * Ui.FRAME_MS || Ui.reduce());
+            g.pose().pushMatrix();
+            g.pose().translate(x + cw / 2, y);
+            g.pose().rotate(turn);
+            g.pose().scale(scale * (faceWindow ? sx : 1.0F), scale);
+            g.pose().translate(-CardFace.W / 2.0F, -CardFace.H / 2.0F);
+            if (face) {
+                List<WildcardCatalog.Card> deck = WildcardCatalog.CARDS;
+                CardFace.draw(g, font, deck.get(Math.floorMod(window * 5 + i * 7, deck.size())), false);
+            } else {
+                CardFace.back(g, font, 0, 0, CardFace.W, CardFace.H, 0);
+            }
+            g.pose().popMatrix();
+        }
+        Ui.fade = prev;
+    }
+
+    /** The logo: letters from their landing hit, the card from its flip hit, both moving with the music afterwards. */
+    void logo(GuiGraphicsExtractor g, Font font, TitleClock clock, TitleLayout layout, Rhythm.Beat b) {
+        double beat = clock.beat();
+        if (beat >= clock.hit(TitleClock.LAND)) {
+            letters(g, clock, layout, b);
+        }
+        if (beat >= clock.hit(TitleClock.FLIP)) {
+            card(g, font, clock, layout, b);
+        }
+    }
+
+    private static void letters(GuiGraphicsExtractor g, TitleClock clock, TitleLayout layout, Rhythm.Beat b) {
+        long dt = clock.since(TitleClock.LAND);
+        float scale = Ui.pop(dt, LAND);
+        boolean main = clock.beat() >= TitleClock.MAIN;
+        if (main && !Ui.reduce() && !Double.isInfinite(b.sinceKick())) {
+            scale *= 1.0F + KICK_SWELL * (float) Math.pow(KICK_DECAY, b.sinceKick() * 1000.0 / Ui.FRAME_MS);
+        }
+        float k = layout.k();
+        float cx = layout.w() / 2.0F;
+        float cy = layout.logoY() + IntroLogo.H * k / 2;
+        g.pose().pushMatrix();
+        g.pose().translate(cx, cy);
+        g.pose().scale(scale, scale);
+        g.pose().translate(-cx, -cy);
+        boolean ghost = Ui.first(dt, 3)
+                || main && b.live() && b.whole() % 16 == 0 && Ui.first(b.sinceBeatMs(), 3);
+        if (ghost) {
+            IntroLogo.letters(g, layout.logoX() - 4, layout.logoY(), k, Ui.LIME);
+        }
+        IntroLogo.letters(g, layout.logoX(), layout.logoY(), k, 0xFFFFFFFF);
+        g.pose().popMatrix();
+    }
+
+    /** The card drops onto its place face down, turns face up, and from the drop on sways and catches glints. */
+    private static void card(GuiGraphicsExtractor g, Font font, TitleClock clock, TitleLayout layout, Rhythm.Beat b) {
+        int[] c = layout.card();
+        long dt = clock.since(TitleClock.FLIP);
+        int drop = Math.round(-60 * (1 - Ui.remain(dt)));
+        long flip = dt - Math.round(8 * Ui.FRAME_MS);
+        float sx = flip < 0 ? 1.0F : Ui.steps(flip, 1, FLIP_SCALE);
+        boolean face = flip >= 3 * Ui.FRAME_MS || Ui.reduce();
+        boolean main = clock.beat() >= TitleClock.MAIN;
+        float cx = c[0] + c[2] / 2.0F;
+        float cy = c[1] + c[3] / 2.0F;
+        float sway = main && !Ui.reduce() ? SWAY * (float) Math.sin(b.beat() * Math.PI) : 0.0F;
+        g.pose().pushMatrix();
+        g.pose().translate(cx, cy + drop);
+        g.pose().rotate(sway);
+        g.pose().scale(sx, 1.0F);
+        g.pose().translate(-cx, -cy);
+        if (face) {
+            IntroLogo.card(g, layout.logoX(), layout.logoY(), layout.k(), 0xFFFFFFFF);
+            if (Ui.first(dt - Math.round(10 * Ui.FRAME_MS)) || Ui.first(clock.sinceBeat(TitleClock.MAIN))) {
+                Ui.frame(g, c[0] - 2, c[1] - 2, c[2] + 4, c[3] + 4, Ui.PAPER);
+            }
+        } else {
+            CardFace.back(g, font, c[0], c[1], c[2], c[3], 0);
+        }
+        if (main && b.live() && Ui.flashes() && Math.floorMod(b.whole(), 8) == 0) {
+            glint(g, c, b.sinceBeatMs());
+        }
+        g.pose().popMatrix();
+    }
+
+    /** A paper band sweeping across the card in four one-frame steps. */
+    private static void glint(GuiGraphicsExtractor g, int[] c, long dt) {
+        int step = (int) (dt / Ui.FRAME_MS);
+        if (step > 3) {
+            return;
+        }
+        int bx = c[0] + Math.round(c[2] * (step + 0.5F) / 4.0F);
+        g.enableScissor(c[0], c[1], c[0] + c[2], c[1] + c[3]);
+        Ui.fill(g, bx - 3, c[1], bx + 3, c[1] + c[3], Ui.alpha(Ui.PAPER, 0.55F));
+        g.disableScissor();
+    }
+}

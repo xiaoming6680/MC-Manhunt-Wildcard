@@ -24,7 +24,8 @@
       "com.xiaoming.hunterwildcard.test.MusicClientGameTest",
       "com.xiaoming.hunterwildcard.test.LobbyClientGameTest",
       "com.xiaoming.hunterwildcard.test.IntroClientGameTest",
-      "com.xiaoming.hunterwildcard.test.TrackRailClientGameTest"
+      "com.xiaoming.hunterwildcard.test.TrackRailClientGameTest",
+      "com.xiaoming.hunterwildcard.test.TitleClientGameTest"
     ]
   },
   "depends": {

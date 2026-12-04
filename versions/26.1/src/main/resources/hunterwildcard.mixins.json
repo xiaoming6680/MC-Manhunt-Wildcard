@@ -48,7 +48,8 @@
     "client.MusicChannelMixin",
     "client.MusicEngineMixin",
     "client.MusicManagerMixin",
-    "client.SoundManagerAccessor"
+    "client.SoundManagerAccessor",
+    "client.TitleScreenMixin"
   ],
   "injectors": {
     "defaultRequire": 1

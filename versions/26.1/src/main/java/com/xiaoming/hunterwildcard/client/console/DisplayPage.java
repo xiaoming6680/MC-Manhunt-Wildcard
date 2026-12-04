@@ -111,6 +111,9 @@ final class DisplayPage {
                     (g, x, y, w, h) -> c.toggle(g, "display:music", x, y, w, h,
                             p.modMusic, false, on -> change(() -> p.modMusic = on))));
         }
+        rows.add(new Row(ConsoleScreen.tr("console.display.title"), ConsoleScreen.tr("console.display.title_desc"),
+                (g, x, y, w, h) -> c.toggle(g, "display:title", x, y, w, h,
+                        p.customTitle, false, on -> change(() -> p.customTitle = on))));
         return rows;
     }
 
@@ -241,6 +244,7 @@ final class DisplayPage {
         p.killFlash = d.killFlash;
         p.statusHud = d.statusHud;
         p.modMusic = d.modMusic;
+        p.customTitle = d.customTitle;
         if (p.save()) {
             c.status(ConsoleScreen.tr("console.display.status.reset"), Ui.LIME);
         } else {
@@ -250,6 +254,6 @@ final class DisplayPage {
 
     private static String snapshot(DisplayPreferences p) {
         return p.scale + "|" + p.opacity + "|" + p.inset + "|" + p.feedbackHoldSeconds + "|" + p.reducedMotion + "|" + p.killFlash
-                + "|" + p.statusHud + "|" + p.modMusic;
+                + "|" + p.statusHud + "|" + p.modMusic + "|" + p.customTitle;
     }
 }
