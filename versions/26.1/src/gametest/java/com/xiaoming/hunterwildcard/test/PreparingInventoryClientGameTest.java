@@ -86,6 +86,7 @@ public final class PreparingInventoryClientGameTest implements FabricClientGameT
                     });
                 }
             }
+            AdvancementResetAssertions.runningStart(context, world);
             world.getServer().runOnServer(server -> GameManager.getInstance().stop(server.createCommandSourceStack()));
         }
     }

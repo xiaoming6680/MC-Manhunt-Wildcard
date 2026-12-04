@@ -1,15 +1,18 @@
 package com.xiaoming.hunterwildcard.test;
 
 import com.mojang.authlib.GameProfile;
+import com.xiaoming.hunterwildcard.config.ModConfig;
 import com.xiaoming.hunterwildcard.game.GameManager;
 import com.xiaoming.hunterwildcard.game.GameState;
 import com.xiaoming.hunterwildcard.team.PlayerRole;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.PlayerAdvancements;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.GameType;
 import java.util.UUID;
 
 final class AdvancementResetAssertions {
@@ -51,6 +54,60 @@ final class AdvancementResetAssertions {
                 manager.stop(server.createCommandSourceStack());
             }
         });
+    }
+
+    /**
+     * Advancements pay points only once the round is on, so the round's start clears them again: Stone Age completed
+     * during the preparation pays nothing, is cleared when the countdown ends, and pays when completed again.
+     */
+    static void runningStart(ClientGameTestContext context, TestSingleplayerContext world) {
+        int[] paid = new int[1];
+        ServerPlayer[] hunter = new ServerPlayer[1];
+        world.getServer().runOnServer(server -> {
+            GameManager manager = GameManager.getInstance();
+            manager.stop(server.createCommandSourceStack());
+            ModConfig config = new ModConfig();
+            config.preparingSeconds = 1;
+            config.hunterPrepareBoundaryEnabled = false;
+            manager.applyConfig(config);
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            player.setGameMode(GameType.SURVIVAL);
+            manager.join(player, PlayerRole.RUNNER);
+            // An online hunter, or the round ends at once for want of hunters.
+            hunter[0] = TestBots.add(server, "TestHUNTER", PlayerRole.HUNTER, player.position());
+            manager.start(server.createCommandSourceStack());
+            check(manager.getState() == GameState.PREPARING, "The round enters preparation");
+            paid[0] = manager.getPointsManager().points(player.getUUID());
+            AdvancementHolder stone = stone(server);
+            complete(player.getAdvancements(), stone);
+            check(manager.getPointsManager().points(player.getUUID()) == paid[0],
+                    "An advancement completed during the preparation pays no points");
+        });
+        context.waitTicks(40);
+        world.getServer().runOnServer(server -> {
+            GameManager manager = GameManager.getInstance();
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            check(manager.getState() == GameState.RUNNING, "The round is on: " + manager.getState());
+            AdvancementHolder stone = stone(server);
+            check(!player.getAdvancements().getOrStartProgress(stone).hasProgress(),
+                    "Advancements from the preparation are cleared when the round begins");
+            complete(player.getAdvancements(), stone);
+            check(manager.getPointsManager().points(player.getUUID()) > paid[0],
+                    "Stone Age completed again during the round pays points");
+            manager.stop(server.createCommandSourceStack());
+            TestBots.remove(server, hunter[0]);
+        });
+    }
+
+    private static AdvancementHolder stone(net.minecraft.server.MinecraftServer server) {
+        AdvancementHolder stone = server.getAdvancements().get(Identifier.withDefaultNamespace("story/mine_stone"));
+        check(stone != null, "Stone Age is loaded");
+        return stone;
+    }
+
+    private static void complete(PlayerAdvancements tracker, AdvancementHolder advancement) {
+        for (String criterion : advancement.value().criteria().keySet()) tracker.award(advancement, criterion);
+        check(tracker.getOrStartProgress(advancement).isDone(), "Advancement was completed: " + advancement.id());
     }
 
     private static void grantProgress(PlayerAdvancements tracker, AdvancementHolder completed, AdvancementHolder partial) {

@@ -652,6 +652,9 @@ public class GameManager {
 
     private void startRunning() {
         state = GameState.RUNNING;
+        // Advancements pay points only from here on: clear the ones earned during the preparation so they can be
+        // earned again, and paid for.
+        resetAdvancements(server);
         actionBarTicks = 0;
         runningTicks = 0;
         GameContext context = context();
