@@ -17,7 +17,9 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  * <li>Reveal, when this player joins a fight: a paper cut line crosses the upper third for one frame, then a magenta
  * slab slides in from the left fast-then-slow with the card's icon and name, under an ink tag naming the deck. It holds
  * for a second and a half and folds in three steps. While a situation card's reveal is on screen too, the band runs
- * below that card instead.</li>
+ * below that card instead; it never runs above the top of the centre column (the strip, a duel's bar, the out plate).
+ * A player waiting to respawn keeps the death band: a reveal that comes while it shows is left out, not shown late.
+ * A turning point on screen gives way to the reveal ({@link MomentBanner}).</li>
  * <li>Strip, while the fight runs: centred under the compass rail and its chips, within their width, so it never runs
  * under the situation card beside them; whatever hangs below the rail (the boss bars, the countdown and reveal of a
  * situation card) moves down for it. A magenta head with the icon and the name; the fighters' faces, hunters in red
@@ -44,6 +46,8 @@ public final class EncounterHud {
     private static final float REFILL_SHOWN_TICKS = 30.0F;
 
     private static long revealFor = -100_000L;
+    /** The reveal left out because the death band held the screen when it came. */
+    private static long skippedFor = -100_000L;
     /**
      * Centre of the reveal's band once a situation card's reveal has shared the screen with it (0 until then): the band
      * moves below that card and stays there for the rest of the reveal, so it moves at most once.
@@ -59,6 +63,7 @@ public final class EncounterHud {
 
     public static void reset() {
         revealFor = -100_000L;
+        skippedFor = -100_000L;
         revealLowY = 0;
         endedFor = -100_000L;
         lastCalm = 0.0F;
@@ -102,7 +107,8 @@ public final class EncounterHud {
     /** True while the reveal holds the upper third of the screen, where the round's turning points would run. */
     static boolean revealing(long now) {
         long dt = now - EncounterClient.joinedAt();
-        return !EncounterClient.memberCard().isEmpty() && dt >= 0 && dt <= REVEAL_HOLD_MS + 200;
+        return !EncounterClient.memberCard().isEmpty() && skippedFor != EncounterClient.joinedAt() && dt >= 0
+                && dt <= REVEAL_HOLD_MS + 200;
     }
 
     /**
@@ -111,6 +117,10 @@ public final class EncounterHud {
      */
     static void renderReveal(HudFrame f) {
         if (!revealing(f.now)) {
+            return;
+        }
+        if (DeathWaitOverlay.bandShown(f)) {
+            skippedFor = EncounterClient.joinedAt();
             return;
         }
         String card = EncounterClient.memberCard();
@@ -128,7 +138,8 @@ public final class EncounterHud {
             // Clear of the card's description: the deck tag above the slab, then the slab's upper half.
             revealLowY = Math.max(revealLowY, f.revealBottom + 16 + sh / 2);
         }
-        int bandY = Math.round(f.gh * 0.3F);
+        // The deck tag above the slab stays clear of the top of the centre column.
+        int bandY = Math.max(Math.round(f.gh * 0.3F), f.slotY + 12 + sh / 2);
         if (revealLowY > 0) {
             // Above the hotbar and the status bars even on a short screen.
             bandY = Math.min(Math.max(bandY, revealLowY), f.gh - 70);
@@ -145,6 +156,8 @@ public final class EncounterHud {
         int sx = Math.round(-sw - 12 + (target + sw + 12) * Ui.remain(dt, 0.7));
         int sy = bandY - h / 2;
         Ui.slab(g, sx, sy, sw, h, Ui.MAG);
+        // With the deck tag above the slab, where it lands.
+        f.box("encounter_reveal", target, bandY - sh / 2 - 12, sw, sh + 12);
         if (open < 1.0F) {
             return;
         }

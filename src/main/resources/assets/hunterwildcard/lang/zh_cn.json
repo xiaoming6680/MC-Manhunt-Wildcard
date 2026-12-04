@@ -1351,7 +1351,7 @@
   "hunterwildcard.msg.wildcard.duel.watch_none": "当前没有进行中的决斗。",
   "hunterwildcard.msg.wildcard.duel.watch_respawning": "等待复活期间不可观战。",
   "hunterwildcard.hud2.duel.stake": "败方失去 1 条生命",
-  "hunterwildcard.hud2.duel.slam": "交战",
+  "hunterwildcard.hud2.duel.slam": "决斗",
   "hunterwildcard.hud2.duel.over": "结束",
   "hunterwildcard.hud2.duel.won": "%s 获胜",
   "hunterwildcard.hud2.duel.draw": "平局",

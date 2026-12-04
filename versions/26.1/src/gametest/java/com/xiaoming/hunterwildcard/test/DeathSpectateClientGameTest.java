@@ -333,6 +333,37 @@ public final class DeathSpectateClientGameTest implements FabricClientGameTest {
             check(DeathWaitOverlay.isDocked() && out != null && (top == null || out[1] >= top[1] + top[3])
                     && out[1] < Math.round(gh * 0.3F) - 20 && out[3] < 72, "The out band moved to the top: " + (out == null ? "none" : java.util.Arrays.toString(out)));
         });
+        // A turning point (this round's own, which waited for the out band to move, or this one) shows below the plate.
+        c.runOnClient(client -> com.xiaoming.hunterwildcard.client.hud.MomentBanner.push(com.xiaoming.hunterwildcard.game.RoundMoments.NETHER, ""));
+        for (int i = 0; i < 100 && c.computeOnClient(client -> com.xiaoming.hunterwildcard.client.hud.MomentBanner.showing().isEmpty()); i++) {
+            c.waitTick();
+        }
+        c.runOnClient(client -> com.xiaoming.hunterwildcard.client.hud.MomentBanner.seek(900));
+        c.waitTicks(2);
+        c.runOnClient(client -> {
+            int[] out = GameHud.layoutBoxes().get("out");
+            int[] moment = GameHud.layoutBoxes().get("moment");
+            check(out != null && moment != null && moment[1] >= out[1] + out[3],
+                    "A turning point shows below the out band: " + java.util.Arrays.toString(out) + " " + (moment == null ? "none" : java.util.Arrays.toString(moment)));
+        });
+        c.takeScreenshot("eliminated-out-moment");
+        for (int i = 0; i < 60 && c.computeOnClient(client -> !com.xiaoming.hunterwildcard.client.hud.MomentBanner.showing().isEmpty()
+                || com.xiaoming.hunterwildcard.client.hud.MomentBanner.waiting() > 0); i++) {
+            c.runOnClient(client -> com.xiaoming.hunterwildcard.client.hud.MomentBanner.seek(100_000));
+            c.waitTicks(2);
+        }
+        // A duel elsewhere (played here on the client as the server sends it): its bar at the top, in the fight and while
+        // it holds the winner, keeps above the plate.
+        c.runOnClient(client -> com.xiaoming.hunterwildcard.client.hud.DuelHud.receive(new HunterWildcardPackets.DuelPayload(
+                2, "Hunter", "Runner", 1200, 1200, "", java.util.UUID.randomUUID(), java.util.UUID.randomUUID())));
+        c.waitTicks(20);
+        duelAbove(c, "fight");
+        c.runOnClient(client -> com.xiaoming.hunterwildcard.client.hud.DuelHud.receive(new HunterWildcardPackets.DuelPayload(
+                3, "Hunter", "Runner", 40, 1200, "Hunter", java.util.UUID.randomUUID(), java.util.UUID.randomUUID())));
+        c.waitTicks(2);
+        duelAbove(c, "decided");
+        c.takeScreenshot("eliminated-out-duel");
+        c.runOnClient(client -> com.xiaoming.hunterwildcard.client.hud.DuelHud.reset());
         // This round's deck is empty; a stalemate duel is revealed whatever the deck holds.
         world.getServer().runOnServer(server -> {
             var manager = GameManager.getInstance();
@@ -351,6 +382,15 @@ public final class DeathSpectateClientGameTest implements FabricClientGameTest {
         world.getServer().runOnServer(server -> check(!((DuelRule) GameManager.getInstance().getWildcardManager().registeredRule(WildcardIds.DUEL)).hasPresetPair(),
                 "A stalemate duel cut short by the end of the round leaves no pair for a later Duel! card"));
         c.runOnClient(client -> check(!DeathWaitOverlay.isSpectating()&&client.getCameraEntity()==client.player,"Eliminated free spectator clears on round stop"));
+    }
+
+    private static void duelAbove(ClientGameTestContext c, String phase) {
+        c.runOnClient(client -> {
+            int[] out = GameHud.layoutBoxes().get("out");
+            int[] duel = GameHud.layoutBoxes().get("duel");
+            check(out != null && duel != null && out[1] >= duel[1] + duel[3], "The duel's bar (" + phase + ") keeps above the out band: "
+                    + (out == null ? "none" : java.util.Arrays.toString(out)) + " " + (duel == null ? "none" : java.util.Arrays.toString(duel)));
+        });
     }
 
     private static int teleportId(ServerPlayer player) {

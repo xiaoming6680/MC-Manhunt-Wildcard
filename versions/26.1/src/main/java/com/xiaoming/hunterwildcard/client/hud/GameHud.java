@@ -123,7 +123,9 @@ public final class GameHud {
         g.pose().scale(scale, scale);
         CardEdges.render(f);
         TopRail.render(f);
+        // The encounter strip first: a duel's bar and the out plate keep below it.
         EncounterHud.renderStrip(f);
+        DuelHud.reserve(f);
         DeathWaitOverlay.reserve(f);
         WildcardDrawOverlay.renderCard(f);
         // The card meters hang under the card; the status card goes below both.

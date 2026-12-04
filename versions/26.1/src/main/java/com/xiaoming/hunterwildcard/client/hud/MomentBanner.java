@@ -21,13 +21,19 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  *
  * <p>The heavy moments (late game, a runner out, the last runner, the End) also punch the world in, darken its edges
  * and shake it for a moment ({@link ScreenFx}), without a white flash: the players are in the middle of the chase.
- * Moments wait in turn, and while another band holds that part of the screen (the round start, a duel's countdown, the
- * death band, a wildcard's countdown and reveal, an encounter card's reveal, the result); one that has waited {@value #STALE_MS} ms for those is
- * dropped. With reduced motion the band shows still and nothing moves the world.</p>
+ * Moments wait in turn, and while another band holds that part of the screen (the round start, a duel's countdown and
+ * its bar sliding up, the death band, a wildcard's countdown and reveal, an encounter card's reveal, a drop alert, the
+ * result); one that has waited {@value #STALE_MS} ms for those is dropped. Such a band coming in over a moment takes the
+ * screen from it: the moment folds at once and, when it had shown for less than {@value #REQUEUE_MS} ms, shows again
+ * once the screen is free (only once). The band keeps below what holds the top of the screen for longer: the rail and
+ * its chips, the encounter strip, a duel's bar, the out plate. With reduced motion the band shows still and nothing
+ * moves the world.</p>
  */
 public final class MomentBanner {
     static final long HOLD_MS = 2600L;
     static final long STALE_MS = 15_000L;
+    /** A moment that gives way to another band sooner than this is shown again later. */
+    static final long REQUEUE_MS = HOLD_MS / 2;
     private static final long FOLD_MS = Math.round(4 * Ui.FRAME_MS);
     private static final long FX_MS = 450L;
     private static final int QUEUE_MAX = 8;
@@ -39,6 +45,8 @@ public final class MomentBanner {
     private static final Deque<Entry> QUEUE = new ArrayDeque<>();
     private static final List<String> SHOWN = new ArrayList<>();
     private static Entry current;
+    /** The moment last put back after giving way; it is not put back a second time. */
+    private static Entry requeued;
     private static long shownAt = -100_000L;
     /** When the first entry of the queue began to wait for another band; -1 while it does not. */
     private static long blockedSince = -1L;
@@ -62,6 +70,7 @@ public final class MomentBanner {
     static void clear() {
         QUEUE.clear();
         current = null;
+        requeued = null;
         blockedSince = -1L;
     }
 
@@ -118,6 +127,9 @@ public final class MomentBanner {
         if (current != null && f.now - shownAt > HOLD_MS + FOLD_MS) {
             current = null;
         }
+        if (current != null && f.now - shownAt < HOLD_MS && blocked(f)) {
+            giveWay(f.now);
+        }
         if (current != null || QUEUE.isEmpty()) {
             blockedSince = -1L;
             return;
@@ -142,11 +154,20 @@ public final class MomentBanner {
         Sfx.play(Sfx.IMPACT, heavy ? 1.0F : 1.25F, heavy ? 0.8F : 0.5F);
     }
 
+    /** Another band came in over the moment on screen: it folds now, and one that had only just come in waits again. */
+    private static void giveWay(long now) {
+        if (now - shownAt < REQUEUE_MS && current != requeued) {
+            requeued = current;
+            QUEUE.addFirst(current);
+        }
+        shownAt = now - HOLD_MS;
+    }
+
     /** Another band holds the upper third of the screen. */
     private static boolean blocked(HudFrame f) {
         return Banners.busy(f.now) || DuelHud.bandShown(f.now) || DeathWaitOverlay.bandShown(f)
                 || WildcardDrawOverlay.countingDown(f) || WildcardDrawOverlay.revealing(f.now)
-                || EncounterHud.revealing(f.now);
+                || EncounterHud.revealing(f.now) || TopRail.alertShown(f.now);
     }
 
     /** Adds the world's punch for a heavy moment for {@link ScreenFx}. */
@@ -177,13 +198,23 @@ public final class MomentBanner {
             return;
         }
         GuiGraphicsExtractor g = f.g;
-        int bandY = Math.round(f.gh * 0.28F);
+        int bandY = bandY(f);
         g.pose().pushMatrix();
         g.pose().translate(0.0F, bandY);
         g.pose().scale(1.0F, sy);
         g.pose().translate(0.0F, -bandY);
         band(f, bandY, dt);
         g.pose().popMatrix();
+    }
+
+    /**
+     * Where the round-start band runs, unless what holds the top of the screen for longer (the rail and its chips, the
+     * encounter strip, a duel's bar, the out plate) reaches that far: then just below it, the label above the band
+     * included.
+     */
+    private static int bandY(HudFrame f) {
+        int clear = Math.max(f.slotY, f.topBottom > 0 ? f.topBottom + 4 : 0);
+        return Math.max(Math.round(f.gh * 0.28F), clear + 29);
     }
 
     private static void band(HudFrame f, int bandY, long dt) {

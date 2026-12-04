@@ -32,7 +32,8 @@ public final class EncounterClient {
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> reset());
     }
 
-    static void accept(EncounterPayload payload) {
+    /** Takes a report of the fight from the server; the tests play a fight on the HUD through it too. */
+    public static void accept(EncounterPayload payload) {
         long now = Util.getMillis();
         EncounterPayload before = state;
         if (payload.running() && payload.member() && (payload.serial() != joinedSerial || !before.member())) {

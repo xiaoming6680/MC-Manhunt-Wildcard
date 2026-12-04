@@ -3,6 +3,10 @@ package com.xiaoming.hunterwildcard.test;
 import com.xiaoming.hunterwildcard.HunterWildcardMod;
 import com.xiaoming.hunterwildcard.client.console.Sfx;
 import com.xiaoming.hunterwildcard.client.console.Ui;
+import com.xiaoming.hunterwildcard.client.hud.DeathWaitOverlay;
+import com.xiaoming.hunterwildcard.client.hud.DuelHud;
+import com.xiaoming.hunterwildcard.client.hud.EncounterClient;
+import com.xiaoming.hunterwildcard.client.hud.GameHud;
 import com.xiaoming.hunterwildcard.client.hud.MomentBanner;
 import com.xiaoming.hunterwildcard.client.hud.ScreenFx;
 import com.xiaoming.hunterwildcard.client.hud.WildcardDrawOverlay;
@@ -12,6 +16,7 @@ import com.xiaoming.hunterwildcard.config.ModConfig;
 import com.xiaoming.hunterwildcard.game.GameManager;
 import com.xiaoming.hunterwildcard.game.GameState;
 import com.xiaoming.hunterwildcard.game.RoundMoments;
+import com.xiaoming.hunterwildcard.network.EncounterPayload;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.team.PlayerRole;
 import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
@@ -45,6 +50,13 @@ import net.minecraft.world.phys.Vec3;
  * warning, the first runner in the Nether, the end portal (the opener's side learns where it is), the End, a runner
  * out and the last runner left. Each band is screenshotted once its title has landed; the heavy ones punch the world
  * without a white flash, the light ones leave it alone.</li>
+ * <li>A band that takes the same part of the screen takes it from a moment on screen (here the respawn band): a moment
+ * that had just come in folds away and shows again once the screen is free, one mostly seen folds away for good.</li>
+ * <li>A duel's countdown elsewhere while the player waits to respawn stays out of the death band, and shows after the
+ * revive.</li>
+ * <li>During a fight (the client side of an encounter): a moment shows below the encounter strip; an encounter card's
+ * reveal coming in over a moment takes the screen from it, and the moment shows again after the reveal; a reveal that
+ * comes while the player waits to respawn is left out, and not shown after the revive.</li>
  * <li>The round's music asks for the quieter lobby loop after the late game and for the finale once a runner is in the
  * End, and for nothing once the round is over.</li>
  * </ul>
@@ -97,6 +109,8 @@ public final class MomentsClientGameTest implements FabricClientGameTest {
             reveal(c, world);
             waitsForReveal(c);
             moments(c, world);
+            yields(c);
+            encounterYields(c);
             world.getServer().runOnServer(server -> {
                 GameManager.getInstance().stop(server.createCommandSourceStack());
                 // As /hw stop does: a waiting server sends no status on its own.
@@ -235,6 +249,54 @@ public final class MomentsClientGameTest implements FabricClientGameTest {
      * Waits for the band of {@code kind}, screenshots it once its title and line are in, checks its punch of the world,
      * and closes it.
      */
+    /** The respawn band comes in over a moment on screen (the client side of a death, as the debug page plays it). */
+    private static void yields(ClientGameTestContext c) {
+        c.runOnClient(client -> MomentBanner.push(RoundMoments.NETHER, ""));
+        waitFor(c, "the nether band", client -> RoundMoments.NETHER.equals(MomentBanner.showing()), 20);
+        c.runOnClient(client -> {
+            MomentBanner.seek(300);
+            DeathWaitOverlay.update(true, 20, "", "");
+        });
+        c.waitTicks(3);
+        c.runOnClient(client -> check(MomentBanner.showing().isEmpty() && MomentBanner.waiting() == 1,
+                "A moment that had just come in gives way to the respawn band and waits: showing '" + MomentBanner.showing()
+                        + "', waiting " + MomentBanner.waiting()));
+        c.waitTicks(10);
+        c.takeScreenshot("moments-yield-respawn");
+        c.runOnClient(client -> DeathWaitOverlay.update(false, 0, "", ""));
+        waitFor(c, "the moment to show again after the revive", client -> RoundMoments.NETHER.equals(MomentBanner.showing()), 60);
+        c.runOnClient(client -> MomentBanner.seek(100_000));
+        waitFor(c, "the band to be gone", client -> MomentBanner.showing().isEmpty(), 10);
+
+        c.runOnClient(client -> MomentBanner.push(RoundMoments.END_PORTAL, ""));
+        waitFor(c, "the end portal band", client -> RoundMoments.END_PORTAL.equals(MomentBanner.showing()), 20);
+        c.runOnClient(client -> {
+            MomentBanner.seek(2000);
+            DeathWaitOverlay.update(true, 20, "", "");
+        });
+        c.waitTicks(3);
+        c.runOnClient(client -> check(MomentBanner.showing().isEmpty() && MomentBanner.waiting() == 0,
+                "A moment mostly seen gives way to the respawn band for good: showing '" + MomentBanner.showing()
+                        + "', waiting " + MomentBanner.waiting()));
+        c.runOnClient(client -> DeathWaitOverlay.update(false, 0, "", ""));
+        c.waitTicks(30);
+        c.runOnClient(client -> check(MomentBanner.showing().isEmpty() && MomentBanner.waiting() == 0,
+                "Nothing comes back after the revive: showing '" + MomentBanner.showing() + "'"));
+
+        c.runOnClient(client -> {
+            DeathWaitOverlay.update(true, 20, "", "");
+            DuelHud.receive(new HunterWildcardPackets.DuelPayload(1, "Hunter", "Runner", 100, 1200, "",
+                    UUID.randomUUID(), UUID.randomUUID()));
+        });
+        c.waitTicks(10);
+        c.runOnClient(client -> check(!GameHud.layoutBoxes().containsKey("duel_band"),
+                "A duel's countdown stays out of the death band: " + GameHud.layoutBoxes().keySet()));
+        c.takeScreenshot("moments-duel-respawn");
+        c.runOnClient(client -> DeathWaitOverlay.update(false, 0, "", ""));
+        waitFor(c, "the duel's countdown after the revive", client -> GameHud.layoutBoxes().containsKey("duel_band"), 40);
+        c.runOnClient(client -> DuelHud.reset());
+    }
+
     private static void band(ClientGameTestContext c, String kind, boolean heavy) {
         waitFor(c, "the " + kind + " band", client -> kind.equals(MomentBanner.showing()), 200);
         c.runOnClient(client -> MomentBanner.seek(900));
@@ -299,6 +361,83 @@ public final class MomentsClientGameTest implements FabricClientGameTest {
         });
         c.waitFor(client -> client.getOverlay() == null, 1200);
         c.waitTicks(5);
+    }
+
+    /**
+     * The client side of a fight, played through the reports the server would send: the deck of this round has no
+     * encounter card, so the server starts none of its own.
+     */
+    private static void encounterYields(ClientGameTestContext c) {
+        String card = WildcardIds.WEAPON_OVERHEAT;
+        c.runOnClient(client -> {
+            String self = client.player.getGameProfile().name();
+            EncounterClient.accept(fight(1, card, List.of("Rival"), List.of(self, "Pal")));
+            MomentBanner.push(RoundMoments.NETHER, "");
+        });
+        c.waitTicks(3);
+        c.runOnClient(client -> {
+            int[] strip = GameHud.layoutBoxes().get("encounter");
+            int[] reveal = GameHud.layoutBoxes().get("encounter_reveal");
+            check(strip != null && reveal != null && reveal[1] >= strip[1] + strip[3],
+                    "The encounter card's reveal runs below the strip: " + box(strip) + " " + box(reveal));
+            check(MomentBanner.showing().isEmpty() && MomentBanner.waiting() == 1,
+                    "A moment waits for the encounter card's reveal: showing '" + MomentBanner.showing() + "', waiting "
+                            + MomentBanner.waiting());
+        });
+        waitFor(c, "the moment after the encounter card's reveal", client -> RoundMoments.NETHER.equals(MomentBanner.showing()), 60);
+        c.waitTicks(12);
+        c.runOnClient(client -> {
+            int[] strip = GameHud.layoutBoxes().get("encounter");
+            int[] moment = GameHud.layoutBoxes().get("moment");
+            check(strip != null && moment != null && moment[1] >= strip[1] + strip[3],
+                    "A moment during a fight shows below the encounter strip: " + box(strip) + " " + box(moment));
+        });
+        c.takeScreenshot("moments-encounter-strip");
+
+        // A new fight's reveal comes in over a moment that had just come in: the moment folds and shows again later.
+        c.runOnClient(client -> MomentBanner.seek(300));
+        c.runOnClient(client -> {
+            String self = client.player.getGameProfile().name();
+            EncounterClient.accept(fight(2, card, List.of("Rival"), List.of(self)));
+        });
+        c.waitTicks(3);
+        c.runOnClient(client -> check(MomentBanner.showing().isEmpty() && MomentBanner.waiting() == 1
+                        && GameHud.layoutBoxes().containsKey("encounter_reveal"),
+                "A moment gives way to an encounter card's reveal and waits: showing '" + MomentBanner.showing()
+                        + "', waiting " + MomentBanner.waiting()));
+        c.waitTicks(10);
+        c.takeScreenshot("moments-encounter-reveal");
+        waitFor(c, "the moment to show again after the reveal", client -> RoundMoments.NETHER.equals(MomentBanner.showing()), 60);
+        c.runOnClient(client -> MomentBanner.seek(100_000));
+        waitFor(c, "the band to be gone", client -> MomentBanner.showing().isEmpty(), 10);
+
+        // A fight that reaches the player while the respawn band shows: the reveal is left out, now and after the revive.
+        c.runOnClient(client -> {
+            DeathWaitOverlay.update(true, 20, "", "");
+            String self = client.player.getGameProfile().name();
+            EncounterClient.accept(fight(3, card, List.of("Rival"), List.of(self)));
+        });
+        c.waitTicks(10);
+        c.runOnClient(client -> check(!GameHud.layoutBoxes().containsKey("encounter_reveal"),
+                "An encounter card's reveal stays out of the death band: " + GameHud.layoutBoxes().keySet()));
+        c.takeScreenshot("moments-encounter-respawn");
+        c.runOnClient(client -> DeathWaitOverlay.update(false, 0, "", ""));
+        c.waitTicks(10);
+        c.runOnClient(client -> check(!GameHud.layoutBoxes().containsKey("encounter_reveal")
+                        && GameHud.layoutBoxes().containsKey("encounter"),
+                "The left-out reveal is not shown after the revive, the strip is: " + GameHud.layoutBoxes().keySet()));
+        c.runOnClient(client -> {
+            EncounterClient.accept(new EncounterPayload(3, "", false, 0, 0, List.of(), List.of(), EncounterPayload.STOPPED));
+            EncounterClient.reset();
+        });
+    }
+
+    private static EncounterPayload fight(int serial, String card, List<String> hunters, List<String> runners) {
+        return new EncounterPayload(serial, card, true, 400, 400, hunters, runners, EncounterPayload.RUNNING);
+    }
+
+    private static String box(int[] box) {
+        return box == null ? "none" : java.util.Arrays.toString(box);
     }
 
     private static ServerPlayer player(MinecraftServer server) {
