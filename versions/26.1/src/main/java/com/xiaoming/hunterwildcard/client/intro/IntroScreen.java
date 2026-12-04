@@ -102,10 +102,16 @@ public final class IntroScreen extends Screen {
         return ConsoleScreen.tr(key, args);
     }
 
-    /** Element {@code i} slides in from {@code dx} pixels right, two frames after element i - 1; MIN_VALUE before. */
-    static int enter(long t, int i, int dx) {
+    /**
+     * Element {@code i} slides in from {@code dx} pixels right, two frames after element i - 1; MIN_VALUE before.
+     * With reduced motion every element stands in place from the first frame. Public for the client tests.
+     */
+    public static int enter(long t, int i, int dx) {
+        if (Ui.reduce()) {
+            return 0;
+        }
         long d = t - (long) (i * 2 * Ui.FRAME_MS);
-        if (d < 0 && !Ui.reduce()) {
+        if (d < 0) {
             return Integer.MIN_VALUE;
         }
         return Math.round(dx * (1 - Ui.remain(d)));

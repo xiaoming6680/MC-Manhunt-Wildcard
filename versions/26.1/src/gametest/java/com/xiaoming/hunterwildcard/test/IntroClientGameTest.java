@@ -269,6 +269,10 @@ public final class IntroClientGameTest implements FabricClientGameTest {
             DisplayPreferences.get.reducedMotion = true;
             com.xiaoming.hunterwildcard.client.intro.IntroGate.replay();
         });
+        // Before its turn an element used to wait at its start offset and then jump into place, so step 1's stage
+        // and columns stood off to one side for their first frames.
+        check(c.computeOnClient(client -> IntroScreen.enter(0L, 4, 16)) == 0,
+                "With reduced motion an element stands in place before its turn to slide in");
         c.waitTicks(1);
         c.takeScreenshot("reduced-intro-open");
         c.runOnClient(client -> ((IntroScreen) client.screen).goTo(0));
