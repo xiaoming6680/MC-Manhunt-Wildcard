@@ -1458,7 +1458,7 @@
   "hunterwildcard.console.rules.chip.adaptive_draw_tip": "Weights the wildcard draw by the state of the round: cards that help the trailing side weigh %s×, cards that help the leading side %s×. Once the cards drawn this round favour one side by %s more, that side's cards weigh as the leading side's until the count is even.",
   "hunterwildcard.console.rules.chip.encounter": "Encounter cards",
   "hunterwildcard.console.rules.chip.encounter_unit": "blocks",
-  "hunterwildcard.console.rules.chip.encounter_tip": "When a hunter and a runner see each other within the trigger distance (%s blocks) or hurt each other, an encounter card is drawn for that fight.",
+  "hunterwildcard.console.rules.chip.encounter_tip": "When a hunter and a runner see each other within the trigger distance (%s blocks) or trade hits, an encounter card is drawn.",
   "hunterwildcard.console.rules.chip.encounter_tip_end": "It ends after %s seconds without a hit or sight of each other, or beyond %s blocks apart; no fight follows for %s seconds.",
   "hunterwildcard.console.rules.chip.encounter_tip_sight": "Blocks in the way and invisibility count as not seeing. The arrows set the trigger distance, at most the join distance.",
   "item.hunterwildcard.supply_flare": "Supply Flare",
