@@ -4,6 +4,7 @@ import com.xiaoming.hunterwildcard.client.console.ConsoleFx;
 import com.xiaoming.hunterwildcard.client.console.ConsoleScreen;
 import com.xiaoming.hunterwildcard.client.console.Sfx;
 import com.xiaoming.hunterwildcard.client.console.Ui;
+import com.xiaoming.hunterwildcard.client.music.MusicDirector;
 import com.xiaoming.hunterwildcard.client.ui.DisplayPreferences;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -407,9 +408,17 @@ public final class IntroScreen extends Screen {
         return super.keyPressed(input);
     }
 
+    /** The tutorial has its own music while it is open (the lobby loop, quieter, fading in over two bars). */
+    @Override
+    public void added() {
+        super.added();
+        MusicDirector.cue(MusicDirector.Scene.INTRO);
+    }
+
     @Override
     public void removed() {
         markSeen();
+        MusicDirector.end(MusicDirector.Scene.INTRO);
         super.removed();
     }
 }

@@ -35,6 +35,18 @@ public final class CardFace {
         Ui.textCentered(g, font, Ui.fit(font, leanLabel(lean), W - 8), W / 2, H - 12, Ui.INK, false);
     }
 
+    /**
+     * The back of a card, as the HUD reveal shows it before the flip: ink plate, lime frame, lime hatching and a
+     * "?". Shared by the tutorial and the title screen.
+     */
+    public static void back(GuiGraphicsExtractor g, Font font, int x, int y, int w, int h, int phase) {
+        Ui.plate(g, x, y, w, h, Ui.INK, 5);
+        Ui.frame(g, x + 2, y + 2, w - 4, h - 4, Ui.LIME);
+        Ui.stripes(g, x + 4, y + 4, w - 8, h - 8, Ui.alpha(Ui.LIME, 0.18F), phase);
+        int k = h >= 30 ? 2 : 1;
+        Ui.big(g, font, "?", x + w / 2.0F - 2.5F * k, y + h / 2.0F - 4 * k, k, Ui.LIME, false);
+    }
+
     public static int leanIndex(Lean lean) {
         return switch (lean) {
             case HUNTER -> 0;

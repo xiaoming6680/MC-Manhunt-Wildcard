@@ -2,6 +2,7 @@ package com.xiaoming.hunterwildcard.test;
 
 import com.xiaoming.hunterwildcard.client.console.ConsoleScreen;
 import com.xiaoming.hunterwildcard.client.intro.IntroScreen;
+import com.xiaoming.hunterwildcard.client.music.MusicDirector;
 import com.xiaoming.hunterwildcard.client.ui.DisplayPreferences;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -38,6 +39,10 @@ public final class IntroClientGameTest implements FabricClientGameTest {
             // The gate waits for the world to be drawn; the tutorial then pauses the world, so the test does not wait
             // for the chunks itself (they would never finish loading behind the paused screen).
             c.waitFor(client -> client.screen instanceof IntroScreen, 400);
+            // The music director has its tick before the tutorial's gate, so it takes up the cue on the next tick.
+            c.waitTicks(2);
+            check(c.computeOnClient(client -> MusicDirector.scene() == MusicDirector.Scene.INTRO
+                    || !DisplayPreferences.get.modMusic), "The tutorial cues its music while it is open");
             check(c.computeOnClient(client -> client.levelRenderer.hasRenderedAllSections()),
                     "The tutorial opens once the world has been drawn");
             coldOpen(c, "");

@@ -1,5 +1,6 @@
 package com.xiaoming.hunterwildcard.client.lobby;
 
+import com.xiaoming.hunterwildcard.client.console.Backdrop;
 import com.xiaoming.hunterwildcard.client.console.ConsoleScreen;
 import com.xiaoming.hunterwildcard.client.console.Sfx;
 import com.xiaoming.hunterwildcard.client.console.Ui;
@@ -31,7 +32,7 @@ import org.lwjgl.glfw.GLFW;
 /**
  * The lobby every player sees between the host opening it and the round starting: the step rail, the members, the
  * step's choices in the middle and the actions at the bottom, over a backdrop that moves with the music
- * ({@link LobbyBackdrop}). Everyone sees the same state; members vote, the host decides and moves the steps.
+ * ({@link Backdrop}). Everyone sees the same state; members vote, the host decides and moves the steps.
  *
  * <p>The first screen after the lobby opened starts with the entrance ({@link LobbyEntrance}); input waits for it to
  * end, and a click skips to its parting, behind which the frame is built.</p>
@@ -59,7 +60,7 @@ public final class LobbyScreen extends Screen {
     }
 
     final List<Hit> hits = new ArrayList<>();
-    private final LobbyBackdrop backdrop = new LobbyBackdrop();
+    private final Backdrop backdrop = new Backdrop();
     private final LobbyStage stage = new LobbyStage(this);
     private final LobbyLaunch launch = new LobbyLaunch(this);
     private final LobbyEntrance entrance = new LobbyEntrance(this);
@@ -493,7 +494,7 @@ public final class LobbyScreen extends Screen {
         }
         Ui.big(g, font, title, x0, y + 10, 2, Ui.PAPER, true);
         int tx = x0 + font.width(title) * 2 + 12;
-        LobbyBackdrop.ticker(g, font, tx, y + 16, beat);
+        Backdrop.ticker(g, font, tx, y + 16, beat);
         // Host plate: who decides, at the right end of the header.
         Member host = find(s, s.host());
         String name = host == null ? "-" : host.name();
@@ -626,9 +627,9 @@ public final class LobbyScreen extends Screen {
             return;
         }
         boolean counting = s.countdown() >= 0;
-        LobbyBackdrop.brackets(g, x, y, w, h, Ui.alpha(counting ? Ui.MAG : Ui.PAPER, 0.35F), beat);
+        Backdrop.brackets(g, x, y, w, h, Ui.alpha(counting ? Ui.MAG : Ui.PAPER, 0.35F), beat);
         float pop = Ui.pop(now - revealedAt, Ui.POP_BIG);
-        LobbyBackdrop.numeral(g, font, "0" + (stageStep + 1), x + w - 4, y + h - 4, Math.max(3, Math.min(8, h / 22)), pop, beat);
+        Backdrop.numeral(g, font, "0" + (stageStep + 1), x + w - 4, y + h - 4, Math.max(3, Math.min(8, h / 22)), pop, beat);
         int dx = e + Math.round(12 * (1 - Ui.remain(now - revealedAt)));
         boolean inv = Ui.first(now - revealedAt) && pendingStep < 0;
         g.enableScissor(x, y, x + w, y + h);
