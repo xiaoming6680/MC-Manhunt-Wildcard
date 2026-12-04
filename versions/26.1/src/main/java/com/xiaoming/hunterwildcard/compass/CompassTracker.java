@@ -23,6 +23,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
@@ -45,6 +46,9 @@ public class CompassTracker {
     private static final String LEGACY_COMPASS_NAME = "猎人指南针";
     private static final String COMPASS_DATA_KEY = "hunterwildcard_compass";
 
+    /** How far a compass given back on the ground may be from its hunter before a new one replaces it. */
+    private static final double DROPPED_NEAR_SQR = 16.0 * 16.0;
+
     /** How often the compasses refresh while the hunter radar card runs. */
     public static final int RADAR_UPDATE_TICKS = 20;
 
@@ -54,6 +58,8 @@ public class CompassTracker {
     private final Map<UUID, GlobalPos> lastSeen = new HashMap<>();
     /** runner -> dimension -> last position there before the runner left it. */
     private final Map<UUID, Map<ResourceKey<Level>, BlockPos>> exits = new HashMap<>();
+    /** hunter -> the compass given back at their feet while their backpack was full; at most one each. */
+    private final Map<UUID, ItemEntity> droppedCompasses = new HashMap<>();
     private ShopEffects shopEffects = new ShopEffects();
     private int updateTicks;
 
@@ -63,6 +69,7 @@ public class CompassTracker {
 
     public void reset() {
         updateTicks = 0;
+        discardDroppedCompasses();
         selectedTargets.clear();
         lastSeen.clear();
         exits.clear();
@@ -105,21 +112,53 @@ public class CompassTracker {
         }
     }
 
+    /**
+     * Gives a hunter without a tracking compass a new one. With a full backpack it lands at the hunter's feet, once: while
+     * that compass still lies near the hunter no other is dropped, so compasses do not pile up one per update. A hunter
+     * who moved away or changed dimension gets a new one at their feet and the old one is removed, as it is once the
+     * hunter holds a compass again.
+     */
     public void giveCompass(ServerPlayer hunter) {
         if (ensureSingleHunterCompass(hunter)) {
+            discardDroppedCompass(hunter);
             return;
         }
 
         ItemStack stack = createCompass();
-        if (!hunter.getInventory().add(stack)) {
-            hunter.drop(stack, false);
+        if (hunter.getInventory().add(stack)) {
+            discardDroppedCompass(hunter);
+            return;
         }
+        ItemEntity dropped = droppedCompasses.get(hunter.getUUID());
+        if (dropped != null && dropped.isAlive() && dropped.level() == hunter.level()
+                && dropped.distanceToSqr(hunter) <= DROPPED_NEAR_SQR) {
+            return;
+        }
+        discardDroppedCompass(hunter);
+        droppedCompasses.put(hunter.getUUID(), hunter.drop(stack, false));
+    }
+
+    private void discardDroppedCompass(ServerPlayer hunter) {
+        ItemEntity dropped = droppedCompasses.remove(hunter.getUUID());
+        if (dropped != null && dropped.isAlive()) {
+            dropped.discard();
+        }
+    }
+
+    private void discardDroppedCompasses() {
+        for (ItemEntity dropped : droppedCompasses.values()) {
+            if (dropped != null && dropped.isAlive()) {
+                dropped.discard();
+            }
+        }
+        droppedCompasses.clear();
     }
 
     public void clear(GameContext context) {
         for (ServerPlayer player : context.getParticipants()) {
             removeCompass(player);
         }
+        discardDroppedCompasses();
         selectedTargets.clear();
     }
 
@@ -274,7 +313,10 @@ public class CompassTracker {
             }
             ServerPlayer runner = resolveTarget(context, hunter, runners);
             if (runner == null) {
-                updateCompassStacks(hunter, null, HunterWildcardText.translatable("item.tracking_compass.no_target"));
+                // No runner to track (all waiting to respawn): forget the last target, so the compass spins instead of
+                // pointing at where a runner died.
+                updateCompassStacks(hunter, new LodestoneTracker(Optional.empty(), false),
+                        HunterWildcardText.translatable("item.tracking_compass.no_target"));
                 continue;
             }
 
@@ -312,9 +354,7 @@ public class CompassTracker {
                 }
 
                 markHunterCompass(stack);
-                if (tracker != null) {
-                    stack.set(DataComponents.LODESTONE_TRACKER, tracker);
-                }
+                stack.set(DataComponents.LODESTONE_TRACKER, tracker);
                 MutableComponent name = HunterWildcardText.translatable("item.tracking_compass").withStyle(ChatFormatting.AQUA)
                         .append(Component.literal(" ").withStyle(ChatFormatting.GRAY))
                         .append(targetLine.copy().withStyle(ChatFormatting.YELLOW));

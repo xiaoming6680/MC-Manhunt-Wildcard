@@ -1,5 +1,6 @@
 package com.xiaoming.hunterwildcard.test;
 
+import com.mojang.blaze3d.platform.NativeImage;
 import com.xiaoming.hunterwildcard.client.ClientGameStatus;
 import com.xiaoming.hunterwildcard.client.console.ConsoleScreen;
 import com.xiaoming.hunterwildcard.client.console.ShopScreen;
@@ -8,12 +9,16 @@ import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.game.GameManager;
 import com.xiaoming.hunterwildcard.team.PlayerRole;
 import com.xiaoming.hunterwildcard.wildcard.WildcardCatalog;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.util.List;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
+import net.minecraft.server.packs.resources.Resource;
 import org.lwjgl.glfw.GLFW;
 
 /**
@@ -27,6 +32,8 @@ public final class ConsoleClientGameTest implements FabricClientGameTest {
             return;
         }
         CardTextAssertions.run(c);
+        TextWrapAssertions.run(c);
+        consoleLogo(c);
         c.getInput().resizeWindow(1920, 1080);
         try (TestSingleplayerContext world = c.worldBuilder()
                 .adjustSettings(creator -> {
@@ -72,6 +79,25 @@ public final class ConsoleClientGameTest implements FabricClientGameTest {
             c.waitTicks(5);
             setLanguage(c, "en_us");
         }
+    }
+
+    /**
+     * The logo in the console's top left corner is in the resources at 4 texels per unit of the size it is drawn at,
+     * so a regenerated picture of another size fails here rather than showing stretched.
+     */
+    private static void consoleLogo(ClientGameTestContext c) {
+        c.runOnClient(client -> {
+            Resource logo = client.getResourceManager().getResource(ConsoleScreen.LOGO)
+                    .orElseThrow(() -> new AssertionError("Missing " + ConsoleScreen.LOGO));
+            try (InputStream in = logo.open(); NativeImage image = NativeImage.read(in)) {
+                if (image.getWidth() != ConsoleScreen.LOGO_W * 4 || image.getHeight() != ConsoleScreen.LOGO_H * 4) {
+                    throw new AssertionError("Console logo is " + image.getWidth() + "x" + image.getHeight()
+                            + ", drawn at " + ConsoleScreen.LOGO_W + "x" + ConsoleScreen.LOGO_H + " units");
+                }
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        });
     }
 
     /**

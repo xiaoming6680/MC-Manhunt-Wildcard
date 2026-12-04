@@ -5,8 +5,10 @@ import com.xiaoming.hunterwildcard.client.console.Ui;
 import com.xiaoming.hunterwildcard.client.render.SupplyDropsClient;
 import com.xiaoming.hunterwildcard.game.GameState;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.SyncConfigPayload;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -68,6 +70,9 @@ final class HudFrame {
     int revealBottom;
     /** The main panels drawn this frame as {x, y, w, h}, for the layout checks of the client tests. */
     final Map<String, int[]> boxes = new LinkedHashMap<>();
+    /** The tracking target {@link TopRail} drew this frame (null for none) and its chips' keys, for the client tests. */
+    GameHud.TrackMark track;
+    final Set<String> chips = new HashSet<>();
 
     private HudFrame(GuiGraphicsExtractor g, Minecraft mc, float scale) {
         this.g = g;

@@ -22,6 +22,8 @@ Hunters chase, runners run, and every few minutes a wildcard rewrites the rules 
 
 Players without a side spectate. While waiting to respawn you watch a living teammate; press **Z / X** to switch.
 
+The first time you enter a world with the mod, a short opening animation plays, followed by a five-step tutorial you play rather than read: pick a side, catch a runner (or escape a hunter), draw a wildcard, press the three keys, and see how a round starts. **Esc** skips it at any time; **Replay tutorial** on the Display page shows it again.
+
 ## Console
 
 Press **M**. The left navigation switches between five pages and **Tab** moves to the next one; everyone can look, operators can change things.
@@ -64,7 +66,7 @@ The Display page only affects your own client: HUD scale, background opacity, sc
 | | |
 | --- | --- |
 | ![Wildcard reveal](screenshot/2.0/en/reveal.webp) | **Wildcard reveal**: the card drops in and flips over to show its name, lean and effect, then shrinks to the top left with the time left. |
-| ![Rail and chips](screenshot/2.0/en/rail.webp) | **Compass rail**: marks supply drops, airdrop landing spots, the tracked runner and the reach-location goal. During Deadline the hint chip shows the task; in the last 10 seconds before a wildcard, or while hunters are held during preparation, the hint chip turns into an alert. |
+| ![Rail and chips](screenshot/2.0/en/rail.webp) | **Compass rail**: marks supply drops, airdrop landing spots and the reach-location goal. Hunters also see the tracked runner's name and distance on it, with the tracking compass anywhere in the inventory; it need not be held or kept in the hotbar. While the compass is jammed, the runner is in another dimension or no runner can be tracked, the hint chip says so. During Deadline the hint chip shows the task; in the last 10 seconds before a wildcard, or while hunters are held during preparation, the hint chip turns into an alert. |
 | ![Space Shift](screenshot/2.0/en/swap.webp) | **Swap**: the moment Space Shift swaps everyone, a lightning-like white flash hides the cut; the new spot then shows through, pulled toward the centre with streaks and colour fringes, while two rings sweep out to the corners and the view shakes. It is over in about half a second, and the HUD stays sharp throughout. |
 | ![Spectating a teammate](screenshot/2.0/spectate.webp) | **Waiting to respawn**: the band opens from a magenta line, shows the countdown and lives left, and a fuse along its bottom burns in from both ends; the camera follows a living teammate, or flies free when nobody is left. |
 | ![Respawn](screenshot/2.0/en/revive.webp) | **Respawn**: a lime slab opens from the middle with "Respawned", chevrons rise at both sides, then the band folds away. When the last life is gone, "ELIMINATED" is stamped in. |

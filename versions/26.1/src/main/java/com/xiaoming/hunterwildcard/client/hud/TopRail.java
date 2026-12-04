@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.component.DataComponents;
@@ -33,14 +34,17 @@ import net.minecraft.world.phys.Vec3;
  *
  * <ul>
  * <li>Compass rail (preparation and running only): a dark plate {@link HudLayout#railW} wide with a tick every 15°
- * and the four cardinal points turning with the view. A hunter sees the target of the tracking compass as a blue
- * diamond with its distance (same dimension only); everyone sees supply drops as lime diamonds, but a hunter sees a
- * drop's distance only while it is near the centre so the numbers do not pile up. Targets off the rail become a
- * chevron at its edge. Motion: the plate opens and closes in three width steps two frames apart; a marker appears
- * with one inverted frame; a lime tick under the centre marks the heading once the rail is fully open.</li>
- * <li>Chips under the rail, one line each: waiting for the round, preparation clock, the hunter's tracking target,
- * spectating, the next wildcard within 30 seconds. A new chip drops in from 4 px in two one-frame steps, its first
- * frame inverted.</li>
+ * and the four cardinal points turning with the view. A hunter sees the runner the tracking compass follows as a face
+ * in a blue frame with the runner's name and distance, wherever the compass is kept in the inventory (same dimension
+ * only), and where a runner left this dimension (Rift Tracker, Hunter Radar) as a hollow blue diamond; everyone sees
+ * supply drops as lime diamonds, but a hunter sees a drop's distance only while it is near the centre so the numbers
+ * do not pile up. Targets off the rail become a chevron at its edge. Motion: the plate opens and closes in three width
+ * steps two frames apart; a marker appears with one inverted frame, and so does the tracking target when it changes; a
+ * lime tick under the centre marks the heading once the rail is fully open.</li>
+ * <li>Chips under the rail, one line each: waiting for the round, preparation clock, what the tracking compass cannot
+ * show on the rail (jammed, the target's exit, the target in another dimension, no runner to track), spectating, the
+ * next wildcard within 30 seconds. A new chip drops in from 4 px in two one-frame steps, its first frame
+ * inverted.</li>
  * <li>Supply-drop alert in the centre slot: a striped banner with direction, distance and time to release. It slides
  * down fast-then-slow with one lime band frame and a four-frame lime outline, holds, and leaves by narrowing in
  * three one-frame steps; the drop then takes its place on the rail.</li>
@@ -51,11 +55,15 @@ final class TopRail {
     private static final long ALERT_OUT_MS = 2200L;
     private static final int ALERT_H = 34;
     private static final String COMPASS_TAG = "hunterwildcard_compass";
-    private static final String TARGETING_KEY = HunterWildcardText.key("item.tracking_compass.targeting");
     private static final String COMPASS_KEY = HunterWildcardText.key("item.tracking_compass.");
+    private static final String TARGET_KEY = HunterWildcardText.key("item.tracking_compass.targeting");
+    private static final String ELSEWHERE_KEY = HunterWildcardText.key("item.tracking_compass.targeting_other_dimension");
     private static final String PORTAL_KEY = HunterWildcardText.key("item.tracking_compass.targeting_portal");
     private static final String EXIT_KEY = HunterWildcardText.key("item.tracking_compass.targeting_exit");
+    private static final String NONE_KEY = HunterWildcardText.key("item.tracking_compass.no_target");
     private static final String JAMMED_KEY = HunterWildcardText.key("item.tracking_compass.jammed");
+    /** Widest the tracked runner's name gets on the rail before it is cut. */
+    private static final int TRACK_NAME_W = 56;
     private static final Map<String, Long> CHIP_SEEN = new HashMap<>();
     private static final Set<String> DRAWN = new HashSet<>();
     private static final Set<BlockPos> KNOWN_DROPS = new HashSet<>();
@@ -63,15 +71,34 @@ final class TopRail {
     private static long shownAt = -100_000L;
     private static SupplyDrop alert;
     private static long alertAt = -100_000L;
+    /** The tracking target last drawn on the rail and when it became the target, for its one inverted frame. */
+    private static String trackKey = "";
+    private static long trackAt = -100_000L;
 
     private record Part(String text, int color) {
     }
 
+    /** What the tracking compass says, read from its title. */
+    private enum Mode {
+        /** Pointing at the runner, in this dimension. */
+        TARGET,
+        /** Pointing at where the runner left this dimension (Rift Tracker, Hunter Radar). */
+        EXIT,
+        /** The runner is in another dimension; the compass spins. */
+        ELSEWHERE,
+        /** No runner can be tracked (all waiting to respawn); the compass spins. */
+        NONE,
+        /** A Signal Jammer runs; the compass spins. */
+        JAMMED,
+        /** A title the rail does not know, such as a compass not updated yet. */
+        UNKNOWN
+    }
+
     /**
-     * The tracking compass: the target's name as the compass names it, its last lodestone position, whether it points
-     * at the portal the target left through (Rift Tracker), and the seconds of signal jamming left (-1: not jammed).
+     * The tracking compass: what it says, the runner it names (null when it names none), its lodestone position, and
+     * the seconds of signal jamming left (-1: not jammed).
      */
-    private record Track(String name, GlobalPos target, boolean portal, int jamSeconds) {
+    private record Track(Mode mode, String name, GlobalPos target, int jamSeconds) {
     }
 
     private TopRail() {
@@ -80,6 +107,8 @@ final class TopRail {
     static void reset() {
         shown = false;
         shownAt = -100_000L;
+        trackKey = "";
+        trackAt = -100_000L;
         CHIP_SEEN.clear();
         roundLeft();
     }
@@ -101,6 +130,7 @@ final class TopRail {
         }
         int cy = chips(f, track, HudLayout.RAIL_Y + HudLayout.RAIL_H + 5);
         CHIP_SEEN.keySet().retainAll(DRAWN);
+        f.chips.addAll(DRAWN);
         f.slotY = Math.max(HudLayout.SLOT_MIN, cy + 6);
         f.topBottom = rail || !DRAWN.isEmpty() ? cy : 0;
         if (f.topBottom > 0) {
@@ -158,10 +188,9 @@ final class TopRail {
         dropMarkers(f, track != null, rx, rw, cx, ppd);
         goalMarker(f, rx, rw, cx, ppd);
         cardMarkers(f, rx, rw, cx, ppd);
-        if (track != null && track.target() != null && track.target().dimension().equals(f.dimension)) {
-            BlockPos p = track.target().pos();
-            marker(f, HudLayout.bearing(f.eye, p.getX() + 0.5, p.getZ() + 0.5), Integer.toString(distance(f, p)), Ui.RUN,
-                    rx, rw, cx, ppd, f.now - shownAt);
+        if (track != null && (track.mode() == Mode.TARGET || track.mode() == Mode.EXIT) && track.target() != null
+                && track.target().dimension().equals(f.dimension)) {
+            trackMarker(f, track, rx, rw, cx, ppd);
         }
         g.disableScissor();
         if (open >= 1) {
@@ -266,13 +295,71 @@ final class TopRail {
         Ui.text(g, f.font, label, tx, ry + 2, Ui.PAPER, false);
     }
 
+    /**
+     * The tracked runner: an 8×8 face (the console's name-derived face, so "Who are you?" shows one face for all) in a
+     * blue frame, with the name in blue and the distance; where the runner left this dimension: a hollow blue diamond
+     * with the name in grey, since the runner is not there. Off the rail both become a blue chevron at its edge with the
+     * same label. Inverted for one frame when the rail opens or the target changes.
+     */
+    private static void trackMarker(HudFrame f, Track track, int rx, int rw, int cx, float ppd) {
+        GuiGraphicsExtractor g = f.g;
+        int ry = HudLayout.RAIL_Y;
+        boolean exit = track.mode() == Mode.EXIT;
+        String key = track.mode() + ":" + track.name();
+        if (!key.equals(trackKey)) {
+            trackKey = key;
+            trackAt = f.now;
+        }
+        int color = Ui.first(f.now - shownAt) || Ui.first(f.now - trackAt) ? Ui.PAPER : Ui.RUN;
+        BlockPos p = track.target().pos();
+        float rel = HudLayout.wrap180(HudLayout.bearing(f.eye, p.getX() + 0.5, p.getZ() + 0.5) - f.yaw);
+        String name = track.name() == null ? "" : Ui.fit(f.font, track.name(), TRACK_NAME_W);
+        String dist = Integer.toString(distance(f, p));
+        int nameW = name.isEmpty() ? 0 : f.font.width(name + " ");
+        int lw = nameW + f.font.width(dist);
+        boolean onRail = Math.abs(rel) <= 76;
+        boolean right = rel > 0;
+        int x;
+        int tx;
+        if (onRail) {
+            x = Math.round(cx + rel * ppd);
+            if (exit) {
+                Ui.diamond(g, x, ry + 6, 4, color);
+                Ui.diamond(g, x, ry + 6, 2, Ui.INK);
+            } else {
+                Ui.fill(g, x - 5, ry + 1, x + 5, ry + 11, color);
+                Ui.face(g, track.name() == null ? "" : track.name(), x - 4, ry + 2, 1);
+            }
+            tx = x + 8 + lw < rx + rw - 3 ? x + 8 : x - 8 - lw;
+        } else {
+            int ex = right ? rx + rw - 9 : rx + 4;
+            Ui.chevron(g, ex, ry + 4, right ? 1 : -1, color, 5);
+            x = ex + 2;
+            tx = right ? ex - 4 - lw : ex + 7;
+        }
+        Ui.fill(g, tx - 1, ry + 1, tx + lw + 1, ry + 11, Ui.alpha(Ui.INK, 0.8F));
+        if (!name.isEmpty()) {
+            Ui.text(g, f.font, name, tx, ry + 2, exit ? Ui.MUTED : Ui.RUN, false);
+        }
+        Ui.text(g, f.font, dist, tx + nameW, ry + 2, Ui.PAPER, false);
+        f.track = new GameHud.TrackMark(exit ? "exit" : "target", x, !onRail, name.isEmpty() ? dist : name + " " + dist);
+    }
+
     private static int distance(HudFrame f, BlockPos pos) {
         return (int) Math.round(f.eye.distanceTo(Vec3.atCenterOf(pos)));
     }
 
-    /** The tracking compass in the inventory, recognised by the mod's tag; null when the player carries none. */
+    /**
+     * The tracking compass anywhere in the inventory (hotbar, backpack, armour or offhand slots), recognised by the mod's
+     * tag; null when the player carries none or is a spectator: a hunter waiting to respawn watches a teammate, and the
+     * server does not update a spectator's compass.
+     */
     private static Track track() {
-        Inventory inventory = Minecraft.getInstance().player.getInventory();
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player.isSpectator()) {
+            return null;
+        }
+        Inventory inventory = player.getInventory();
         for (int i = 0; i < inventory.getContainerSize(); i++) {
             ItemStack stack = inventory.getItem(i);
             if (stack.getItem() != Items.COMPASS) {
@@ -285,20 +372,32 @@ final class TopRail {
             LodestoneTracker tracker = stack.get(DataComponents.LODESTONE_TRACKER);
             Component name = stack.get(DataComponents.ITEM_NAME);
             TranslatableContents title = title(name);
-            boolean portal = title != null && (title.getKey().equals(PORTAL_KEY) || title.getKey().equals(EXIT_KEY));
+            String key = title == null ? "" : title.getKey();
+            Mode mode = key.equals(TARGET_KEY) ? Mode.TARGET
+                    : key.equals(PORTAL_KEY) || key.equals(EXIT_KEY) ? Mode.EXIT
+                    : key.equals(ELSEWHERE_KEY) ? Mode.ELSEWHERE
+                    : key.equals(NONE_KEY) ? Mode.NONE
+                    : key.equals(JAMMED_KEY) ? Mode.JAMMED
+                    : Mode.UNKNOWN;
+            String first = title == null || title.getArgs().length == 0 ? null : argText(title.getArgs()[0]);
             int jam = -1;
-            if (title != null && title.getKey().equals(JAMMED_KEY) && title.getArgs().length > 0) {
-                Object arg = title.getArgs()[0];
+            if (mode == Mode.JAMMED) {
                 try {
-                    jam = Integer.parseInt(arg instanceof Component c ? c.getString() : String.valueOf(arg));
+                    jam = first == null ? 0 : Integer.parseInt(first);
                 } catch (NumberFormatException e) {
                     // The countdown is only shown on the chip; an unreadable one still marks the compass as jammed.
                     jam = 0;
                 }
             }
-            return new Track(targetName(name), tracker == null ? null : tracker.target().orElse(null), portal, jam);
+            // The runner is the first argument of the targeting titles; under "Who are you?" it reads "Player".
+            String runner = mode == Mode.TARGET || mode == Mode.EXIT || mode == Mode.ELSEWHERE ? first : null;
+            return new Track(mode, runner, tracker == null ? null : tracker.target().orElse(null), jam);
         }
         return null;
+    }
+
+    private static String argText(Object arg) {
+        return arg instanceof Component c ? c.getString() : String.valueOf(arg);
     }
 
     /** The compass title's own translation: the name itself or its first translated part; null when there is none. */
@@ -311,24 +410,6 @@ final class TopRail {
         }
         for (Component sibling : name.getSiblings()) {
             TranslatableContents found = title(sibling);
-            if (found != null) {
-                return found;
-            }
-        }
-        return null;
-    }
-
-    /** The runner named in the compass title ("tracking compass: target, distance"); null when it names none. */
-    private static String targetName(Component name) {
-        if (name == null) {
-            return null;
-        }
-        if (name.getContents() instanceof TranslatableContents t && t.getKey().startsWith(TARGETING_KEY) && t.getArgs().length > 0) {
-            Object arg = t.getArgs()[0];
-            return arg instanceof Component c ? c.getString() : String.valueOf(arg);
-        }
-        for (Component sibling : name.getSiblings()) {
-            String found = targetName(sibling);
             if (found != null) {
                 return found;
             }
@@ -360,15 +441,7 @@ final class TopRail {
             cy += chip(f, "duel", cy, new Part(HudLayout.tr("hud2.chip.duel"), Ui.LIME),
                     new Part(HudLayout.tr("hud2.chip.duel_watch", HunterWildcardKeyBindings.duelWatchKeyName()), Ui.MUTED));
         }
-        if (track != null && track.jamSeconds() >= 0) {
-            cy += chip(f, "jam", cy, true, new Part(HudLayout.tr("hud2.chip.jammed"), Ui.MAG),
-                    new Part(HudLayout.clock(track.jamSeconds() * 1000L), Ui.PAPER));
-        } else if (track != null && track.name() != null && track.portal()) {
-            cy += chip(f, "track", cy, new Part(HudLayout.tr("hud2.chip.track"), Ui.MUTED), new Part(track.name(), Ui.RUN),
-                    new Part(HudLayout.tr("hud2.chip.track_portal"), Ui.MUTED));
-        } else if (track != null && track.name() != null) {
-            cy += chip(f, "track", cy, new Part(HudLayout.tr("hud2.chip.track"), Ui.MUTED), new Part(track.name(), Ui.RUN));
-        }
+        cy = trackChip(f, track, cy);
         if (!CardHints.task().isEmpty()) {
             cy += chip(f, "card_task", cy, new Part(HudLayout.tr("hud2.chip.card_task"), Ui.MUTED),
                     new Part(HudLayout.spec(CardHints.task()), Ui.LIME));
@@ -383,6 +456,29 @@ final class TopRail {
                     new Part(HudLayout.clock(rem), rem <= 10_000 ? Ui.LIME : Ui.PAPER));
         }
         return cy;
+    }
+
+    /**
+     * What the tracking compass cannot show on the rail: jammed (alert, with the time left), the target's exit (the
+     * rail marks the spot, the chip names the runner), the target in another dimension, no runner to track. A runner
+     * on the rail needs no chip; the marker names them.
+     */
+    private static int trackChip(HudFrame f, Track track, int cy) {
+        if (track == null) {
+            return cy;
+        }
+        Part tracking = new Part(HudLayout.tr("hud2.chip.track"), Ui.MUTED);
+        String runner = track.name() == null ? "" : track.name();
+        return cy + switch (track.mode()) {
+            case JAMMED -> chip(f, "jam", cy, true, new Part(HudLayout.tr("hud2.chip.jammed"), Ui.MAG),
+                    new Part(HudLayout.clock(track.jamSeconds() * 1000L), Ui.PAPER));
+            case EXIT -> chip(f, "track_exit", cy, tracking, new Part(runner, Ui.RUN),
+                    new Part(HudLayout.tr("hud2.chip.track_portal"), Ui.MUTED));
+            case ELSEWHERE -> chip(f, "track_elsewhere", cy, tracking, new Part(runner, Ui.RUN),
+                    new Part(HudLayout.tr("hud2.chip.track_elsewhere"), Ui.MUTED));
+            case NONE -> chip(f, "track_none", cy, new Part(HudLayout.tr("hud2.chip.track_none"), Ui.MUTED));
+            default -> 0;
+        };
     }
 
     static boolean paceOn(ConfigSnapshot config) {

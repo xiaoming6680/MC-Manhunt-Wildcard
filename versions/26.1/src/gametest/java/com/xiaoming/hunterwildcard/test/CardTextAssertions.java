@@ -80,7 +80,11 @@ final class CardTextAssertions {
         return String.join("", lines).replace(" ", "").equals(text.replace(" ", ""));
     }
 
-    private static JsonObject load(String language) {
+    /**
+     * The mod's strings in one language, read from the JAR (not through resource packs); {@link TextWrapAssertions}
+     * reads them too.
+     */
+    static JsonObject load(String language) {
         String path = "/assets/hunterwildcard/lang/" + language + ".json";
         try (InputStream in = CardTextAssertions.class.getResourceAsStream(path)) {
             if (in == null) {

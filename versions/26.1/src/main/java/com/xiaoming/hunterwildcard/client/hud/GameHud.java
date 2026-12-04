@@ -8,6 +8,7 @@ import com.xiaoming.hunterwildcard.client.console.Ui;
 import com.xiaoming.hunterwildcard.game.GameState;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.SyncConfigPayload;
 import java.util.Map;
+import java.util.Set;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.DeltaTracker;
@@ -39,6 +40,16 @@ public final class GameHud {
     /** GUI pixels the vanilla boss bars move down, from the previous frame's rail and chips. */
     private static int bossBarShift;
     private static Map<String, int[]> lastBoxes = Map.of();
+    private static TrackMark lastTrack;
+    private static Set<String> lastChips = Set.of();
+
+    /**
+     * The tracking target as the compass rail showed it in a frame: {@code mode} is "target" (the runner) or "exit" (where
+     * the runner left this dimension), {@code x} the centre of its icon in HUD pixels, {@code edge} whether it sits at
+     * the rail's end because it is off the rail, and {@code label} the text beside it.
+     */
+    public record TrackMark(String mode, int x, boolean edge, String label) {
+    }
 
     private GameHud() {
     }
@@ -111,6 +122,8 @@ public final class GameHud {
         g.pose().popMatrix();
         bossBarShift = f.topBottom > 0 ? Math.round(f.topBottom * scale) : 0;
         lastBoxes = Map.copyOf(f.boxes);
+        lastTrack = f.track;
+        lastChips = Set.copyOf(f.chips);
     }
 
     // ---------------------------------------------------------------- debug page previews
@@ -140,6 +153,16 @@ public final class GameHud {
     /** The main panels of the last drawn frame as {x, y, w, h} in HUD pixels, for the layout checks of the tests. */
     public static Map<String, int[]> layoutBoxes() {
         return lastBoxes;
+    }
+
+    /** The tracking target on the compass rail in the last drawn frame; null when the rail showed none. For the tests. */
+    public static TrackMark trackMark() {
+        return lastTrack;
+    }
+
+    /** Keys of the chips under the compass rail in the last drawn frame, for the tests. */
+    public static Set<String> chips() {
+        return lastChips;
     }
 
     /** Clocks from the latest sync, round state changes, and the events the parts watch for. */

@@ -70,14 +70,26 @@ public class HunterWildcardKeyBindings {
         });
     }
 
-    /** True when {@code input} is the key bound to the panel (it also closes the lobby). */
+    /** True when {@code input} is the key bound to the shop (it also closes the shop). */
+    public static boolean isShopKey(net.minecraft.client.input.KeyEvent input) {
+        return openShopKey != null && openShopKey.matches(input);
+    }
+
+    /**
+     * True when {@code input} is the key bound to the console (the tutorial asks the player to press it; it also
+     * closes the lobby).
+     */
     public static boolean isPanelKey(net.minecraft.client.input.KeyEvent input) {
         return openPanelKey != null && openPanelKey.matches(input);
     }
 
-    /** True when {@code input} is the key bound to the shop (it also closes the shop). */
-    public static boolean isShopKey(net.minecraft.client.input.KeyEvent input) {
-        return openShopKey != null && openShopKey.matches(input);
+    /** True when {@code input} is the key bound to the status card toggle. */
+    public static boolean isHudKey(net.minecraft.client.input.KeyEvent input) {
+        return toggleHudKey != null && toggleHudKey.matches(input);
+    }
+
+    public static String shopKeyName() {
+        return openShopKey == null ? "B" : openShopKey.getTranslatedKeyMessage().getString();
     }
 
     public static String duelWatchKeyName() {
