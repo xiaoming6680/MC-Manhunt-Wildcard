@@ -47,6 +47,10 @@ public final class CardFace {
         return ConsoleScreen.tr("console.wild.lean." + LEAN_IDS[index]);
     }
 
+    public static int leanColor(int index) {
+        return LEAN_COLORS[index];
+    }
+
     public static String name(String id) {
         return HunterWildcardText.wildcardName(id).getString();
     }
