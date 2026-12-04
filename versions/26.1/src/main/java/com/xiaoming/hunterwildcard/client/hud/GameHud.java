@@ -46,9 +46,10 @@ public final class GameHud {
     /**
      * The tracking target as the compass rail showed it in a frame: {@code mode} is "target" (the runner) or "exit" (where
      * the runner left this dimension), {@code x} the centre of its icon in HUD pixels, {@code edge} whether it sits at
-     * the rail's end because it is off the rail, and {@code label} the text beside it.
+     * the rail's end because it is off the rail, and {@code name} the runner it stands for, whose face it shows; no text
+     * is drawn beside it.
      */
-    public record TrackMark(String mode, int x, boolean edge, String label) {
+    public record TrackMark(String mode, int x, boolean edge, String name) {
     }
 
     private GameHud() {

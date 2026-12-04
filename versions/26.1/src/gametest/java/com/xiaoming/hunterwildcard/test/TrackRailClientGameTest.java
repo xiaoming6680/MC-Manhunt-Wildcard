@@ -37,7 +37,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * The hunter's tracking target on the compass rail, with the tracking compass kept in the backpack instead of the
- * hotbar: the runner's direction, name and distance; a target behind the hunter at the rail's end; the chosen runner
+ * hotbar: the runner's face in the runner's direction, without name or distance; a target behind the hunter at the rail's end; the chosen runner
  * and the fallback to the nearest one when the chosen runner leaves; nothing but a chip when there is no runner to
  * track, when the runner is in another dimension and when the compass is jammed; the exit marker of the Rift Tracker;
  * the anonymous name during "Who are you?"; nothing while the hunter is a spectator. On the server: a full backpack gets
@@ -105,7 +105,7 @@ public final class TrackRailClientGameTest implements FabricClientGameTest {
             ahead(c, base.get());
             fullBackpack(c, world);
             noTarget(c, world, runnerA.get(), runnerB.get());
-            named(c, world, base.get(), runnerA.get(), runnerB.get());
+            named(c, world, runnerA.get(), runnerB.get());
             elsewhere(c, world, runnerA.get());
             exit(c, world, base.get());
             jammed(c, world, runnerA.get(), base.get());
@@ -168,7 +168,7 @@ public final class TrackRailClientGameTest implements FabricClientGameTest {
                 }
             }
         });
-        waitLabel(c, "Runner_A ");
+        waitTarget(c, "Runner_A");
     }
 
     private static List<ItemEntity> droppedCompasses(ServerPlayer hunter) {
@@ -199,23 +199,19 @@ public final class TrackRailClientGameTest implements FabricClientGameTest {
     }
 
     /**
-     * The icon names the runner and the distance; no chip repeats it. Choosing runner B puts B at the rail's right end;
-     * when B leaves the server the compass goes back to the nearest runner, A.
+     * The icon is the runner's face, with no name or distance beside it; no chip names the target either. Choosing
+     * runner B puts B at the rail's right end; when B leaves the server the compass goes back to the nearest runner, A.
      */
-    private static void named(ClientGameTestContext c, TestSingleplayerContext world, BlockPos base, ServerPlayer runnerA,
+    private static void named(ClientGameTestContext c, TestSingleplayerContext world, ServerPlayer runnerA,
                               ServerPlayer runnerB) {
-        waitLabel(c, "Runner_A ");
+        waitTarget(c, "Runner_A");
         c.waitTicks(10);
         c.runOnClient(client -> {
-            GameHud.TrackMark mark = GameHud.trackMark();
-            int distance = (int) Math.round(client.player.position().distanceTo(Vec3.atCenterOf(base.offset(20, 0, 40))));
-            String number = mark.label().substring("Runner_A ".length());
-            check(Math.abs(Integer.parseInt(number) - distance) <= 1, "The label gives the distance: " + mark.label() + " vs " + distance);
             check(!GameHud.chips().contains("track"), "No chip repeats the target: " + GameHud.chips());
         });
         shot(c, "track-ahead");
         world.getServer().runOnServer(server -> GameManager.getInstance().selectCompassTarget(player(server), runnerB.getUUID()));
-        waitLabel(c, "Runner_B ");
+        waitTarget(c, "Runner_B");
         c.waitTicks(10);
         c.runOnClient(client -> {
             GameHud.TrackMark mark = GameHud.trackMark();
@@ -223,7 +219,7 @@ public final class TrackRailClientGameTest implements FabricClientGameTest {
         });
         shot(c, "track-edge");
         world.getServer().runOnServer(server -> TestBots.remove(server, runnerB));
-        waitLabel(c, "Runner_A ");
+        waitTarget(c, "Runner_A");
     }
 
     /** The chosen runner in the Nether: no icon (the compass only spins), a chip says where the runner is. */
@@ -282,19 +278,19 @@ public final class TrackRailClientGameTest implements FabricClientGameTest {
             manager.getShopEffects().reset();
             manager.getCompassTracker().refreshSoon();
         });
-        waitLabel(c, "Runner_A ");
+        waitTarget(c, "Runner_A");
     }
 
     /** "Who are you?": the rail names the target as the compass does, anonymously. */
     private static void anonymous(ClientGameTestContext c, TestSingleplayerContext world) {
         WildcardHudClientGameTest.testWildcard(world, WildcardIds.WHO_ARE_YOU);
         AtomicReference<String> anonymous = new AtomicReference<>();
-        c.runOnClient(client -> anonymous.set(I18n.get("hunterwildcard.common.anonymous_player") + " "));
-        waitLabel(c, anonymous.get());
+        c.runOnClient(client -> anonymous.set(I18n.get("hunterwildcard.common.anonymous_player")));
+        waitTarget(c, anonymous.get());
         c.waitTicks(10);
         shot(c, "track-anonymous");
         WildcardHudClientGameTest.stopWildcard(world);
-        waitLabel(c, "Runner_A ");
+        waitTarget(c, "Runner_A");
     }
 
     /** A hunter waiting to respawn watches as a spectator; the compass is not updated then, so the rail shows nothing. */
@@ -380,8 +376,9 @@ public final class TrackRailClientGameTest implements FabricClientGameTest {
         return line != null && line.getContents() instanceof TranslatableContents t ? t.getKey() : "";
     }
 
-    private static void waitLabel(ClientGameTestContext c, String prefix) {
-        c.waitFor(client -> GameHud.trackMark() != null && GameHud.trackMark().label().startsWith(prefix), 100);
+    /** Waits until the rail's tracking mark stands for {@code name}. */
+    private static void waitTarget(ClientGameTestContext c, String name) {
+        c.waitFor(client -> GameHud.trackMark() != null && name.equals(GameHud.trackMark().name()), 100);
     }
 
     private static int gw(Minecraft client) {

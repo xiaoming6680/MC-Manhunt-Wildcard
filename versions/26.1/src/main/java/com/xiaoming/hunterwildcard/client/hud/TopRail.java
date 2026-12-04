@@ -36,8 +36,8 @@ import net.minecraft.world.phys.Vec3;
  * <ul>
  * <li>Compass rail (preparation and running only): a dark plate {@link HudLayout#railW} wide with a tick every 15°
  * and the four cardinal points turning with the view. A hunter sees the runner the tracking compass follows as a face
- * in a blue frame with the runner's name and distance, wherever the compass is kept in the inventory (same dimension
- * only), and where a runner left this dimension (Rift Tracker, Hunter Radar) as a hollow blue diamond; everyone sees
+ * in a blue frame, without name or distance, wherever the compass is kept in the inventory (same dimension only), and
+ * where a runner left this dimension (Rift Tracker, Hunter Radar) as a hollow blue diamond; everyone sees
  * supply drops as lime diamonds, but a hunter sees a drop's distance only while it is near the centre so the numbers
  * do not pile up. Targets off the rail become a chevron at its edge. Motion: the plate opens and closes in three width
  * steps two frames apart; a marker appears with one inverted frame, and so does the tracking target when it changes; a
@@ -64,7 +64,6 @@ final class TopRail {
     private static final String NONE_KEY = HunterWildcardText.key("item.tracking_compass.no_target");
     private static final String JAMMED_KEY = HunterWildcardText.key("item.tracking_compass.jammed");
     /** Widest the tracked runner's name gets on the rail before it is cut. */
-    private static final int TRACK_NAME_W = 56;
     private static final Map<String, Long> CHIP_SEEN = new HashMap<>();
     private static final Set<String> DRAWN = new HashSet<>();
     private static final Set<BlockPos> KNOWN_DROPS = new HashSet<>();
@@ -298,15 +297,16 @@ final class TopRail {
 
     /**
      * The tracked runner: an 8×8 face (the console's name-derived face, so "Who are you?" shows one face for all) in a
-     * blue frame, with the name in blue and the distance; where the runner left this dimension: a hollow blue diamond
-     * with the name in grey, since the runner is not there. Off the rail both become a blue chevron at its edge with the
-     * same label. Inverted for one frame when the rail opens or the target changes.
+     * blue frame; where the runner left this dimension: a hollow blue diamond. Off the rail both become a blue chevron at
+     * its edge. Like the compass itself, the mark gives the direction only: no name, since it is always the runner being
+     * tracked, and no distance. Inverted for one frame when the rail opens or the target changes.
      */
     private static void trackMarker(HudFrame f, Track track, int rx, int rw, int cx, float ppd) {
         GuiGraphicsExtractor g = f.g;
         int ry = HudLayout.RAIL_Y;
         boolean exit = track.mode() == Mode.EXIT;
-        String key = track.mode() + ":" + track.name();
+        String name = track.name() == null ? "" : track.name();
+        String key = track.mode() + ":" + name;
         if (!key.equals(trackKey)) {
             trackKey = key;
             trackAt = f.now;
@@ -314,14 +314,8 @@ final class TopRail {
         int color = Ui.first(f.now - shownAt) || Ui.first(f.now - trackAt) ? Ui.PAPER : Ui.RUN;
         BlockPos p = track.target().pos();
         float rel = HudLayout.wrap180(HudLayout.bearing(f.eye, p.getX() + 0.5, p.getZ() + 0.5) - f.yaw);
-        String name = track.name() == null ? "" : Ui.fit(f.font, track.name(), TRACK_NAME_W);
-        String dist = Integer.toString(distance(f, p));
-        int nameW = name.isEmpty() ? 0 : f.font.width(name + " ");
-        int lw = nameW + f.font.width(dist);
         boolean onRail = Math.abs(rel) <= 76;
-        boolean right = rel > 0;
         int x;
-        int tx;
         if (onRail) {
             x = Math.round(cx + rel * ppd);
             if (exit) {
@@ -329,21 +323,15 @@ final class TopRail {
                 Ui.diamond(g, x, ry + 6, 2, Ui.INK);
             } else {
                 Ui.fill(g, x - 5, ry + 1, x + 5, ry + 11, color);
-                Ui.face(g, track.name() == null ? "" : track.name(), x - 4, ry + 2, 1);
+                Ui.face(g, name, x - 4, ry + 2, 1);
             }
-            tx = x + 8 + lw < rx + rw - 3 ? x + 8 : x - 8 - lw;
         } else {
+            boolean right = rel > 0;
             int ex = right ? rx + rw - 9 : rx + 4;
             Ui.chevron(g, ex, ry + 4, right ? 1 : -1, color, 5);
             x = ex + 2;
-            tx = right ? ex - 4 - lw : ex + 7;
         }
-        Ui.fill(g, tx - 1, ry + 1, tx + lw + 1, ry + 11, Ui.alpha(Ui.INK, 0.8F));
-        if (!name.isEmpty()) {
-            Ui.text(g, f.font, name, tx, ry + 2, exit ? Ui.MUTED : Ui.RUN, false);
-        }
-        Ui.text(g, f.font, dist, tx + nameW, ry + 2, Ui.PAPER, false);
-        f.track = new GameHud.TrackMark(exit ? "exit" : "target", x, !onRail, name.isEmpty() ? dist : name + " " + dist);
+        f.track = new GameHud.TrackMark(exit ? "exit" : "target", x, !onRail, name);
     }
 
     private static int distance(HudFrame f, BlockPos pos) {
