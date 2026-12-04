@@ -20,6 +20,11 @@ Writes:
                                                         smaller block grid rather than scaled down, which would
                                                         lose the joints and outlines
 
+The look follows the vanilla title, which is drawn as if looking up at big stone letters from below their middle:
+the letters' sides close in towards a vanishing point below the title, so every letter shows its underside and the
+sides that face the middle, and the camera tilted up makes the letter faces narrower at the top than at the bottom.
+The WILDCARD card, like vanilla's JAVA EDITION strip, is not tilted.
+
 The vanilla LogoRenderer draws minecraft.png as 256x44 GUI units out of a 256x64 UV space and edition.png as
 128x14 units out of 128x16, centred, the strip 7 units over the bottom of the title. The textures are 4 texels per
 unit, like vanilla's. The title is drawn on one canvas of 256x51 units and cut into the two textures; the part of
@@ -42,11 +47,17 @@ import sys
 import numpy as np
 from PIL import Image
 
-U = 4  # texels per GUI unit; every picture keeps to this pixel grid
+U = 4  # texels per GUI unit; the pictures are laid out on this grid before the letters are tilted
 CANVAS_W, CANVAS_H = 256 * U, 51 * U
 LOGO_H = 44 * U  # rows of minecraft.png that are drawn
 STRIP_X, STRIP_Y, STRIP_W, STRIP_H = 64 * U, 37 * U, 128 * U, 14 * U
 CONSOLE_LOGO_W, CONSOLE_LOGO_H = 90 * U, 23 * U  # ConsoleScreen.LOGO_W and LOGO_H
+# The title's perspective (see extrude and keystone): the vanishing point of the sides below the title, how big the
+# back of the letters and of the card is against the face, and the vanishing point of the tilt far above it. At the
+# outer letters the faces lean about 15 degrees and the sides close in about 30 degrees, near the vanilla title.
+TITLE_VP_Y = 200 * U
+TITLE_BACK, TITLE_CARD_BACK = 0.953, 0.9837
+TITLE_TILT_Y = -385 * U
 
 INK = np.array((10, 10, 16))
 PANEL = np.array((21, 21, 28))
@@ -282,6 +293,30 @@ def extrude(face, vp, back, near, low, far):
     return cover & ~face, color
 
 
+def keystone(cx, vy, y0):
+    """A warp that scales each row of a layer about x = cx by (y - vy) / (y0 - vy): with vy far above, upright edges
+    lean in towards it, as when the camera is tilted up at the letters. Row y0 keeps its width."""
+    def warp(layer):
+        h, w = layer.shape[:2]
+        yy, xx = np.mgrid[0:h, 0:w]
+        k = (yy - vy) / (y0 - vy)
+        sx = np.floor(cx + (xx + 0.5 - cx) / k).astype(int)
+        inside = (sx >= 0) & (sx < w)
+        out = np.zeros_like(layer)
+        out[inside] = layer[yy[inside], sx[inside]]
+        return out
+    return warp
+
+
+def outlined(canvas, layer, outline, warp=None):
+    """Draws a layer over the canvas, warped first if a warp is given, with an ink outline round what it covers."""
+    if warp:
+        layer = warp(layer)
+    cover = layer[..., 3] > 0
+    paint(canvas, dilate(cover, outline) & ~cover, INK)
+    canvas[cover] = layer[cover]
+
+
 def seams(face, origin, cell, joint, rng, share):
     """Dark joints along some of the cell edges inside the letters, each with a lit edge under or beside it, so the
     letters read as laid from blocks."""
@@ -305,8 +340,8 @@ def seams(face, origin, cell, joint, rng, share):
     return dark & face, lit & face & ~dark
 
 
-def block_letters(canvas, parts, origin, cell, vp, back, outline, rng, grain=U):
-    """Paints letters as stone blocks: outline, perspective sides, then faces.
+def block_letters(canvas, parts, origin, cell, vp, back, outline, rng, grain=U, warp=None):
+    """Paints letters as stone blocks: perspective sides and faces, tilted by warp if given, then the outline.
 
     parts: (mask, sides) pairs on the canvas; origin: the top left of the cell grid, for the joints; grain: the
     size in pixels of the stone's speckles and the least depth of the lit and shaded edges.
@@ -320,9 +355,8 @@ def block_letters(canvas, parts, origin, cell, vp, back, outline, rng, grain=U):
         cov &= ~face
         side_color[cov] = col[cov]
         sides |= cov
-    silhouette = face | sides
-    paint(canvas, dilate(silhouette, outline) & ~silhouette, INK)
-    paint(canvas, sides, side_color)
+    layer = np.zeros_like(canvas)
+    paint(layer, sides, side_color)
 
     bevel = max(grain, cell // 3)
     shade = 1.0 + blocky_noise(shape, cell, rng, 0.02) + blocky_noise(shape, grain, rng, 0.012)
@@ -331,7 +365,8 @@ def block_letters(canvas, parts, origin, cell, vp, back, outline, rng, grain=U):
     dark, lit = seams(face, origin, cell, max(2, cell // 6), rng, 0.12)
     shade = np.where(dark, shade - 0.22, shade)
     shade = np.where(lit, shade + 0.04, shade)
-    paint(canvas, face, np.clip(PAPER[None, None, :] * shade[..., None], 0, 255))
+    paint(layer, face, np.clip(PAPER[None, None, :] * shade[..., None], 0, 255))
+    outlined(canvas, layer, outline, warp)
 
 
 def lime_card(canvas, centre_x, top, cell, pad, vp, back, outline, rng, grain=U):
@@ -344,11 +379,11 @@ def lime_card(canvas, centre_x, top, cell, pad, vp, back, outline, rng, grain=U)
     card = stamp(shape, np.ones((card_h, card_w), dtype=bool), left, top)
     text = np.logical_or.reduce([stamp(shape, m, left + pad_x + x, top + pad_y) for m, x in zip(masks, xs)])
     sides, side_color = extrude(card, vp, back, *SIDES_CARD)
-    silhouette = card | sides
-    paint(canvas, dilate(silhouette, outline) & ~silhouette, INK)
-    paint(canvas, sides, side_color)
-    paint(canvas, card, np.clip(LIME[None, None, :] * (1 + blocky_noise(shape, grain, rng, 0.02))[..., None], 0, 255))
-    paint(canvas, text, INK)
+    layer = np.zeros_like(canvas)
+    paint(layer, sides, side_color)
+    paint(layer, card, np.clip(LIME[None, None, :] * (1 + blocky_noise(shape, grain, rng, 0.02))[..., None], 0, 255))
+    paint(layer, text, INK)
+    outlined(canvas, layer, outline)
 
 
 def manhunt_parts(shape, lines, cell):
@@ -371,17 +406,19 @@ def render_title(rng):
     cell = 3 * U  # letters 9 cells tall: 27 units
     width = word(BIG, "MANHUNT", cell)[2]
     left, top = snap((CANVAS_W - width) / 2), 2 * U
-    vp = (CANVAS_W / 2, 300 * U)
+    vp = (CANVAS_W / 2, TITLE_VP_Y)
     parts = manhunt_parts(canvas.shape[:2], [("MANHUNT", left, top)], cell)
-    block_letters(canvas, parts, (left, top), cell, vp, 0.97, 6, rng)
-    # Card text: 7 cells of 1.5 units. The card ends 3 units above the strip's bottom, leaving room for its sides.
+    tilt = keystone(CANVAS_W / 2, TITLE_TILT_Y, top + 9 * cell)
+    block_letters(canvas, parts, (left, top), cell, vp, TITLE_BACK, 6, rng, warp=tilt)
+    # Card text: 7 cells of 1.5 units. The card ends 4 units above the strip's bottom, leaving room for its underside
+    # and its outline, which the strip would otherwise cut off.
     card_h = 7 * 6 + 2 * 3 * U
     letters = canvas.copy()
     card = np.zeros_like(canvas)
     card_rng = np.random.Generator(type(rng.bit_generator)())
     card_rng.bit_generator.state = rng.bit_generator.state
     for target, r in ((canvas, rng), (card, card_rng)):
-        lime_card(target, CANVAS_W / 2, CANVAS_H - 3 * U - card_h, 6, (4 * U, 3 * U), vp, 0.988, 6, r)
+        lime_card(target, CANVAS_W / 2, CANVAS_H - 4 * U - card_h, 6, (4 * U, 3 * U), vp, TITLE_CARD_BACK, 6, r)
     return canvas, letters, card
 
 
@@ -422,13 +459,14 @@ def render_cover(rng, size=1024):
 
     cell = 5 * U
     height = 9 * cell
-    top, gap = 60 * U, 14 * U  # the gap takes MAN's underside and both outlines
+    top, gap = 58 * U, 14 * U  # the gap takes MAN's underside and both outlines
     lines = [(text, snap((size - word(BIG, text, cell)[2]) / 2), top + i * (height + gap))
              for i, text in enumerate(("MAN", "HUNT"))]
     vp = (size / 2, size + 100 * U)
-    block_letters(canvas, manhunt_parts(shape, lines, cell), (lines[1][1], top), cell, vp, 0.965, 10, rng)
-    # the card covers only the feet of HUNT, as the strip does on the title screen
-    lime_card(canvas, size / 2, top + 2 * height + gap - 4 * U, 10, (10 * U, 6 * U), vp, 0.975, 10, rng)
+    tilt = keystone(size / 2, -650 * U, top + 2 * height + gap)
+    block_letters(canvas, manhunt_parts(shape, lines, cell), (lines[1][1], top), cell, vp, 0.965, 10, rng, warp=tilt)
+    # the card starts just under HUNT's face and covers only its underside
+    lime_card(canvas, size / 2, top + 2 * height + gap + U, 10, (10 * U, 6 * U), vp, 0.975, 10, rng)
     return canvas
 
 
@@ -444,11 +482,12 @@ def render_console_logo(rng):
     w, h = width + 8 * outline + 40, 9 * cell + 7 * card_cell + 200
     canvas = np.zeros((h, w, 4), dtype=np.uint8)
     left, top = (w - width) // 2, outline + 2
-    vp = (w / 2, top + (300 * U - 2 * U) * s)
+    vp = (w / 2, top + (TITLE_VP_Y - 2 * U) * s)
     parts = manhunt_parts(canvas.shape[:2], [("MANHUNT", left, top)], cell)
-    block_letters(canvas, parts, (left, top), cell, vp, 0.97, outline, rng, grain)
+    tilt = keystone(w / 2, top + (TITLE_TILT_Y - 2 * U) * s, top + 9 * cell)
+    block_letters(canvas, parts, (left, top), cell, vp, TITLE_BACK, outline, rng, grain, warp=tilt)
     pad = (round(4 * U * s), round(3 * U * s))
-    lime_card(canvas, w / 2, top + 9 * cell + round(10 * s), card_cell, pad, vp, 0.988, outline, rng, grain)
+    lime_card(canvas, w / 2, top + 9 * cell + round(6 * s), card_cell, pad, vp, TITLE_CARD_BACK, outline, rng, grain)
     ys, xs = np.nonzero(canvas[..., 3])
     used = canvas[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
     out = np.zeros((CONSOLE_LOGO_H, CONSOLE_LOGO_W, 4), dtype=np.uint8)

@@ -14,9 +14,12 @@ import net.minecraft.resources.Identifier;
 final class IntroLogo {
     static final int W = 256;
     static final int H = 51;
-    /** The card's lime face on the canvas, in units (its outline and sides reach half a unit further out). */
+    /**
+     * The card's lime face on the canvas, in units. Its outline reaches 1.5 units further out; below the face, the
+     * underside and the outline take 4 units.
+     */
     static final float CARD_X = 77.0F;
-    static final float CARD_Y = 31.5F;
+    static final float CARD_Y = 30.5F;
     static final float CARD_W = 101.0F;
     static final float CARD_FACE_H = 16.5F;
 
