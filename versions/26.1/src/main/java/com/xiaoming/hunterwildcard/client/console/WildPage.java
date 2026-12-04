@@ -1,6 +1,5 @@
 package com.xiaoming.hunterwildcard.client.console;
 
-import com.xiaoming.hunterwildcard.config.ModConfig;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
 import com.xiaoming.hunterwildcard.wildcard.WildcardCatalog;
 import com.xiaoming.hunterwildcard.wildcard.WildcardCatalog.Card;
@@ -115,9 +114,7 @@ final class WildPage {
         hover = null;
         cardCenter.clear();
         boolean ready = RulesDraft.ready();
-        ModConfig cfg = RulesDraft.d();
-        String right = ready ? tr("console.wild.pace", paceName(cfg.wildcardPace)) : null;
-        c.pageHeader(g, "03", tr("console.tab.wild"), "WILDCARDS", right, ready && cfg.wildcardsOff() ? Ui.MAG : Ui.MUTED);
+        c.pageHeader(g, "03", tr("console.tab.wild"), "WILDCARDS", null, 0);
         int x0 = c.cx0();
         int cw = c.cw();
         if (!ready) {
@@ -125,7 +122,6 @@ final class WildPage {
             c.draftBar(g);
             return;
         }
-        paceTip(right, cfg);
         int y = 31;
         int[] deck = {x0 + 60, y + 20};
         ConsoleScreen.Enter e1 = c.enter(1);
@@ -166,15 +162,7 @@ final class WildPage {
         c.clearFx();
     }
 
-    // ---------------------------------------------------------------- header: pace, lean bar, deck count
-
-    /** The pace in the header explains its timings on hover. */
-    private void paceTip(String right, ModConfig cfg) {
-        int rx = c.cx0() + c.cw();
-        if (c.enter(0).vis() && c.mouseIn(rx - c.font().width(right), 12, rx, 24)) {
-            c.tipAtMouse(paceText(cfg));
-        }
-    }
+    // ---------------------------------------------------------------- header: lean bar, deck count
 
     /**
      * Lean bar: three segments sized by card count, the count written inside; a pointer above marks the overall
@@ -787,27 +775,6 @@ final class WildPage {
 
     private static String name(String id) {
         return HunterWildcardText.wildcardName(id).getString();
-    }
-
-    private static String paceName(String pace) {
-        return tr("console.wild.pace." + pace.toLowerCase(Locale.ROOT));
-    }
-
-    /** "Standard, every 3:00, each lasting 2:00"; a custom pace shows its own timings (ranges when random). */
-    private static String paceText(ModConfig cfg) {
-        if (cfg.wildcardsOff()) {
-            return tr("console.wild.pace.off_detail");
-        }
-        int[] preset = ModConfig.WILDCARD_PACES.get(cfg.wildcardPace);
-        String interval = preset != null ? Ui.mmss(preset[0]) : timingText(cfg.wildcardIntervalMode,
-                cfg.wildcardIntervalSeconds, cfg.wildcardIntervalMinSeconds, cfg.wildcardIntervalMaxSeconds);
-        String duration = preset != null ? Ui.mmss(preset[1]) : timingText(cfg.wildcardDurationMode,
-                cfg.wildcardDurationSeconds, cfg.wildcardDurationMinSeconds, cfg.wildcardDurationMaxSeconds);
-        return tr("console.wild.pace.detail", paceName(cfg.wildcardPace), interval, duration);
-    }
-
-    private static String timingText(String mode, int fixed, int min, int max) {
-        return "RANDOM".equals(mode) ? tr("console.wild.range", Ui.mmss(min), Ui.mmss(max)) : Ui.mmss(fixed);
     }
 
     private static String tr(String key, Object... args) {
