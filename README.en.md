@@ -140,6 +140,13 @@ The Duel! wildcard picks a random hunter and a random runner and takes them to a
 | --- | --- |
 | ![Duel countdown](screenshot/2.0/duel-countdown.webp) | ![Duel fight](screenshot/2.0/duel-fight.webp) |
 
+## Against stalling
+
+- **Stalemate duel**: when the nearest hunter and runner stay within 200 blocks of each other in the Overworld or the Nether for 180 seconds without hurting each other (a runner circling in a boat, for example), the two go to a duel under the rules above; both are warned 30 seconds before. The count starts again when they fight, when they are more than 200 blocks apart or when someone is in the End; while a wildcard is being revealed or runs, the duel waits until it ends.
+- **Late stage**: 45 minutes into a round, the round enters its late stage until it ends: blazes and endermen killed by runners always drop a blaze rod or an ender pearl, the hunters' tracking compasses update every second, and wildcards come twice as often.
+
+The seconds, blocks and minutes can be changed in `config/hunterwildcard.json` (`stalemateDuelSeconds`, `stalemateDuelBlocks`, `lateGameMinutes`); 0 seconds or 0 minutes switches that part off.
+
 ## Wildcards
 
 2.0 has 30 wildcards in four categories: combat, mobility, vision, and world & items. World Tilt, Backrooms! and Duel! are big events: they are drawn less often, at most once per round, and never while someone is in the End.

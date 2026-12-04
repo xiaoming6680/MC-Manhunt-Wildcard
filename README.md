@@ -140,6 +140,13 @@ The Duel! wildcard picks a random hunter and a random runner and takes them to a
 | --- | --- |
 | ![Duel countdown](screenshot/2.0/duel-countdown.webp) | ![Duel fight](screenshot/2.0/duel-fight.webp) |
 
+## Against stalling
+
+- **Stalemate duel**: when the nearest hunter and runner stay within 200 blocks of each other in the Overworld or the Nether for 180 seconds without hurting each other (a runner circling in a boat, for example), the two go to a duel under the rules above; both are warned 30 seconds before. The count starts again when they fight, when they are more than 200 blocks apart or when someone is in the End; while a wildcard is being revealed or runs, the duel waits until it ends.
+- **Late stage**: 45 minutes into a round, the round enters its late stage until it ends: blazes and endermen killed by runners always drop a blaze rod or an ender pearl, the hunters' tracking compasses update every second, and wildcards come twice as often.
+
+The seconds, blocks and minutes can be changed in `config/hunterwildcard.json` (`stalemateDuelSeconds`, `stalemateDuelBlocks`, `lateGameMinutes`); 0 seconds or 0 minutes switches that part off.
+
 ## Wildcards
 
 2.0 has 30 wildcards in four categories: combat, mobility, vision, and world & items. World Tilt, Backrooms! and Duel! are big events: they are drawn less often, at most once per round, and never while someone is in the End.
@@ -382,6 +389,13 @@ Minecraft `26.1–26.2`（2.0）· `1.21.1–1.21.11`（1.4.6）· Fabric · 30 
 | 倒计时 | 交战 |
 | --- | --- |
 | ![决斗倒计时](screenshot/2.0/duel-countdown.webp) | ![决斗交战](screenshot/2.0/duel-fight.webp) |
+
+## 防止拖延
+
+- **僵持决斗**：最近的猎人与逃亡者在主世界或下界相距 200 格以内、连续 180 秒互不造成伤害时（例如逃亡者乘船绕圈），二人进入决斗，规则同上；结束前 30 秒双方收到提醒。双方交手、相距超过 200 格或有人进入末地时重新计时；有外卡正在揭晓或生效时，决斗推迟到其结束后。
+- **收束阶段**：对局进行 45 分钟后进入收束阶段，持续至本局结束：逃亡者击杀的烈焰人必定掉落烈焰棒、末影人必定掉落末影珍珠，猎人的追踪指南针每秒刷新，外卡间隔减半。
+
+秒数、距离与分钟数可在 `config/hunterwildcard.json` 中调整（`stalemateDuelSeconds`、`stalemateDuelBlocks`、`lateGameMinutes`），秒数或分钟数设为 0 即关闭该项。
 
 ## 外卡
 

@@ -59,6 +59,8 @@ public class CompassTracker {
     private final Map<UUID, GlobalPos> lastSeen = new HashMap<>();
     /** runner -> dimension -> last position there before the runner left it. */
     private final Map<UUID, Map<ResourceKey<Level>, BlockPos>> exits = new HashMap<>();
+    /** Set in the late game. */
+    private boolean everySecond;
     /** hunter -> the compass given back at their feet while their backpack was full; at most one each. */
     private final Map<UUID, ItemEntity> droppedCompasses = new HashMap<>();
     private ShopEffects shopEffects = new ShopEffects();
@@ -74,6 +76,7 @@ public class CompassTracker {
         selectedTargets.clear();
         lastSeen.clear();
         exits.clear();
+        everySecond = false;
     }
 
     /** Updates the compasses on the next tick, e.g. after a jammer started or a tracker was bought. */
@@ -93,7 +96,21 @@ public class CompassTracker {
         }
 
         updateTicks = interval(context.getConfig(), activeRule);
+        if (everySecond) {
+            updateTicks = Math.min(updateTicks, 20);
+        }
         updateHunterCompasses(context, activeRule);
+    }
+
+    /** The late game began: every hunter's compass updates every second from now on. */
+    public void updateEverySecond() {
+        everySecond = true;
+        refreshSoon();
+    }
+
+    /** True from the late game on; for tests. */
+    public boolean updatesEverySecond() {
+        return everySecond;
     }
 
     public static int interval(ModConfig config, WildcardRule activeRule) {

@@ -82,6 +82,8 @@ public class GameManager {
     private final BossBarManager bossBarManager = new BossBarManager();
     private final MessageManager messageManager = new MessageManager();
     private final CompassTracker compassTracker = new CompassTracker();
+    private final StalemateWatch stalemateWatch = new StalemateWatch();
+    private final LateGame lateGame = new LateGame();
     private final RespawnManager respawnManager = new RespawnManager();
     private final HunterBoundaryManager hunterBoundaryManager = new HunterBoundaryManager();
     private final WinConditionManager winConditionManager = new WinConditionManager();
@@ -280,6 +282,8 @@ public class GameManager {
         winConditionManager.clear();
         WinConditionManager.pickRandomReachTarget(server, config, context().getRandom());
         compassTracker.reset();
+        stalemateWatch.reset();
+        lateGame.reset();
         hunterBoundaryManager.start(context(), origin);
         bossBarManager.updatePrepareBar(context(), preparingTicks, config.getPreparingTicks());
 
@@ -423,6 +427,15 @@ public class GameManager {
         return compassTracker;
     }
 
+    public StalemateWatch getStalemateWatch() {
+        return stalemateWatch;
+    }
+
+    /** True from {@link ModConfig#lateGameMinutes} into the running round until it ends ({@link LateGame}). */
+    public boolean isLateGame() {
+        return state == GameState.RUNNING && lateGame.on();
+    }
+
     public int getPhaseRemainingTicks() {
         return switch (state) {
             case PREPARING -> Math.max(0, preparingTicks);
@@ -434,6 +447,13 @@ public class GameManager {
     /** Ticks since the round left the preparation phase; 0 outside a running round. */
     public int getRoundElapsedTicks() {
         return state == GameState.RUNNING ? runningTicks : 0;
+    }
+
+    /** For the client tests: the running round counts {@code ticks} further on, as if they had passed uneventfully. */
+    public void skipRunningTicks(int ticks) {
+        if (state == GameState.RUNNING && ticks > 0) {
+            runningTicks += ticks;
+        }
     }
 
     public int getActiveWildcardRemainingTicks() {
@@ -687,6 +707,14 @@ public class GameManager {
         }
 
         runningTicks++;
+        if (lateGame.begins(config, runningTicks)) {
+            beginLateGame();
+        }
+        StalemateWatch.Pair stalemate = stalemateWatch.tick(context, wildcardManager.hasRuleInProgress());
+        if (stalemate != null && wildcardManager.startStalemateDuel(context, stalemate.hunter(), stalemate.runner())) {
+            messageManager.toParticipants(context, HunterWildcardText.translatable("msg.stalemate.duel",
+                    stalemate.hunter().getDisplayName(), stalemate.runner().getDisplayName(), config.stalemateDuelSeconds));
+        }
         if (runningTicks % ShopCatalog.SURVIVE_INTERVAL_TICKS == 0) {
             for (ServerPlayer runner : context.getActiveRunners()) {
                 pointsManager.award(teamManager, runner, ShopCatalog.SURVIVE);
@@ -706,6 +734,13 @@ public class GameManager {
                 messageManager.actionBar(player, HunterWildcardText.translatable("hud.actionbar.running_role", roleName));
             }
         }
+    }
+
+    /** See {@link LateGame}: wildcards twice as often, compasses every second, and everyone is told. */
+    private void beginLateGame() {
+        wildcardManager.doublePace();
+        compassTracker.updateEverySecond();
+        messageManager.broadcast(server, HunterWildcardText.translatable("msg.game.late_game", config.lateGameMinutes));
     }
 
     private void tickEnding() {
@@ -815,6 +850,10 @@ public class GameManager {
         if (state == GameState.RUNNING && teamManager.isRunner(player)
                 && source.getEntity() instanceof ServerPlayer attacker && teamManager.isHunter(attacker)) {
             respawnManager.recordHunterHit(player, attacker);
+        }
+        if (state == GameState.RUNNING && source.getEntity() instanceof ServerPlayer attacker
+                && (teamManager.isRunner(player) && teamManager.isHunter(attacker) || teamManager.isHunter(player) && teamManager.isRunner(attacker))) {
+            stalemateWatch.fought();
         }
 
         GameContext eventContext = wildcardEventContext(player);
@@ -1337,6 +1376,8 @@ public class GameManager {
             teamManager.clearScoreboardTeams(targetServer);
             HunterWildcardPackets.clearObjective(targetServer);
         }
+        stalemateWatch.reset();
+        lateGame.reset();
 
         teamManager.clear();
         forcedSpectators.clear();

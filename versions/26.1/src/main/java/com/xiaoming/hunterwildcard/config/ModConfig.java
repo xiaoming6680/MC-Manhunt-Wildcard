@@ -187,6 +187,17 @@ public class ModConfig {
     public int drawBehindWeightPercent = 300;
     public int drawAheadWeightPercent = 25;
     /**
+     * Stalemate duel: once the nearest hunter and runner have stayed within {@link #stalemateDuelBlocks} of each other
+     * this many seconds without either hurting the other, the two go to a duel; 0 turns it off.
+     */
+    public int stalemateDuelSeconds = 180;
+    public int stalemateDuelBlocks = 200;
+    /**
+     * Late game: this many minutes into the running round, blazes and endermen killed by runners always drop their rod
+     * or pearl, the tracking compasses update every second and wildcards come twice as often; 0 turns it off.
+     */
+    public int lateGameMinutes = 45;
+    /**
      * Shop price per offer id (for example {@code "bread": 3}); offers not listed keep their default price. Set in
      * the config file only: the console does not edit or send it.
      */

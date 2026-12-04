@@ -39,6 +39,12 @@ For Minecraft **26.1–26.2** only; 1.21.x stays on 1.4.6.
 - **Points shop.** Press **B** to spend points earned during the round from kills, advancements, opened supply drops and duels; runners also earn points for every 5 minutes alive. Advancement progress is cleared again when the round begins after preparation, so advancements completed during preparation can be completed again for points. A hunter's runner kills pay 5, 4, then 3 points, and the side with fewer players earns 1.5 times the points. Weapons and armour stop at iron, so diamonds still have to be found. Side-only potions and the shop's own items (Supply Flare, Signal Jammer, Rift Tracker, Wildcard Foresight, Wildcard Reroll and Wildcard Hasten) are also on sale. Every item has a per-round limit, and the shop's own items only work in the round they were bought in. Prices and categories can be changed in `config/hunterwildcard.json` and applied with `/hw config reload`.
 - **Duel!** This new wildcard takes a random hunter and a random runner to a floating arena with the same kit (full iron armour, iron sword, shield, bow with 16 arrows and 8 steak). After a 5-second countdown on start pads at opposite sides, they fight for up to 90 seconds, and time running out is a draw. The floor collapses ring by ring, and falling off loses the duel. The loser loses a life but keeps their items and respawns where they stood before the duel; a winning runner gains a life. Both get their own items back when they leave the arena. Everyone else can press **V** to watch from the stands. A win pays 5 points and a loss 2.
 
+### Against stalling
+
+- **Stalemate duel.** When the nearest hunter and runner stay within 200 blocks of each other in the Overworld or the Nether for 180 seconds without hurting each other, the two go to a duel under the rules of Duel!; both are warned 30 seconds before. The count starts again when they fight, when they are more than 200 blocks apart or when someone is in the End; while a wildcard is being revealed or runs, the duel waits until it ends.
+- **Late stage.** 45 minutes into a round, the round enters its late stage until it ends: blazes and endermen killed by runners always drop a blaze rod or an ender pearl, the hunters' tracking compasses update every second, and wildcards come twice as often.
+- The seconds, blocks and minutes can be changed in `config/hunterwildcard.json` (`stalemateDuelSeconds`, `stalemateDuelBlocks`, `lateGameMinutes`); 0 seconds or 0 minutes switches that part off.
+
 ### Wildcards
 
 - The deck now holds 30 wildcards in four categories. Backstab, Vampire, Fragile, Explosive Death, Key Scramble and Light Load are removed, and Hurt Teleport is folded into Shadow Step. New are Duel! and eight cards that help the side that is behind catch up without winning for it: Rubber Band, Airdrop, Signpost, Loaner Gear, Safety Net, Underdog, Deadline and Harvest.
@@ -87,6 +93,12 @@ Install the 2.0 file for your exact Minecraft version on both the client and the
 
 - **积分商城**：按 **B** 打开。积分在对局中通过击杀、完成进度、开启补给空投与决斗获得，逃亡者每存活 5 分钟另得积分。准备阶段结束、对局正式开始时再次清空成就进度，准备阶段完成的成就可在对局中重新完成并获得积分。同一名猎人在一局内击杀逃亡者，所得积分依次为 5、4、3；人数较少的一方获得的积分乘以 1.5。武器与护甲最高为铁制，钻石须自行获取。另有限定阵营的药水与专属道具（空投信号弹、信号干扰器、跨维度追踪器、预知外卡、重抽外卡、提前触发外卡）。每件商品每局有购买上限，专属道具只在购买当局有效。价格与分类可在 `config/hunterwildcard.json` 中修改，执行 `/hw config reload` 后生效。
 - **决斗！**：新外卡，随机一名猎人与一名逃亡者换上同一套装备（全套铁甲、铁剑、盾、弓与 16 支箭、8 块牛排）进入悬浮擂台。两人在两侧出生台上倒计时 5 秒，随后最多交战 90 秒，超时为平局。擂台地面逐圈塌落，掉下即判负。败者失去 1 条生命，但保留物品并在决斗前的位置复活；逃亡者获胜时增加 1 条生命。离开擂台时两人取回原有物品。其他玩家可按 **V** 进入看台观战。胜者得 5 分，败者得 2 分。
+
+### 防止拖延
+
+- **僵持决斗**：最近的猎人与逃亡者在主世界或下界相距 200 格以内、连续 180 秒互不造成伤害时，二人进入决斗，规则同「决斗！」；结束前 30 秒双方收到提醒。双方交手、相距超过 200 格或有人进入末地时重新计时；有外卡正在揭晓或生效时，决斗推迟到其结束后。
+- **收束阶段**：对局进行 45 分钟后进入收束阶段，持续至本局结束：逃亡者击杀的烈焰人必定掉落烈焰棒、末影人必定掉落末影珍珠，猎人的追踪指南针每秒刷新，外卡间隔减半。
+- 秒数、距离与分钟数可在 `config/hunterwildcard.json` 中调整（`stalemateDuelSeconds`、`stalemateDuelBlocks`、`lateGameMinutes`），秒数或分钟数设为 0 即关闭该项。
 
 ### 外卡
 

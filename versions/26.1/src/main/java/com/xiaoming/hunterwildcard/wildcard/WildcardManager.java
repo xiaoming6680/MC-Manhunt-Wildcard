@@ -1,6 +1,7 @@
 package com.xiaoming.hunterwildcard.wildcard;
 
 import com.xiaoming.hunterwildcard.config.ModConfig;
+import com.xiaoming.hunterwildcard.duel.DuelRule;
 import com.xiaoming.hunterwildcard.game.GameContext;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.ui.BossBarManager;
@@ -41,6 +42,10 @@ public class WildcardManager {
     private final java.util.Set<Class<?>> drawnThisCycle = new java.util.HashSet<>();
     /** Leaning cards drawn this round, for the weighted draw to keep the round even. */
     private final DrawWeighting.Tally tally = new DrawWeighting.Tally();
+    /** 2 in the late game (wildcards come twice as often), 1 otherwise. */
+    private int paceDivisor = 1;
+    /** False while the card being revealed is a stalemate duel, which does not count as a draw. */
+    private boolean pendingCounted;
     private int activeRuleRemainingTicks;
     private int activeRuleDurationTicks;
     private int pendingRuleDrawTicks;
@@ -91,8 +96,10 @@ public class WildcardManager {
         drawCounts.clear();
         drawnThisCycle.clear();
         tally.reset();
+        paceDivisor = 1;
         lastDrawnRuleClass = null;
         activeRule = null;
+        forgetStalematePair();
         pendingRule = null;
         activeRuleRemainingTicks = 0;
         pendingRuleDrawTicks = 0;
@@ -243,6 +250,7 @@ public class WildcardManager {
         CardItems.endSession();
 
         activeRule = null;
+        forgetStalematePair();
         pendingRule = null;
         activeRuleRemainingTicks = 0;
         pendingRuleDrawTicks = 0;
@@ -378,10 +386,13 @@ public class WildcardManager {
             return new Reroll(RerollOutcome.NO_OTHER_CARD, old.getName(), "");
         }
         rerolledCards.add(old.getName());
-        // The replaced card was never played, so it does not count as drawn.
-        drawCounts.computeIfPresent(old.getClass(), (k, n) -> n > 1 ? n - 1 : null);
-        drawnThisCycle.remove(old.getClass());
-        tally.count(leanOf(old), -1);
+        // The replaced card was never played, so it does not count as drawn (a stalemate duel never counted).
+        if (pendingCounted) {
+            drawCounts.computeIfPresent(old.getClass(), (k, n) -> n > 1 ? n - 1 : null);
+            drawnThisCycle.remove(old.getClass());
+            tally.count(leanOf(old), -1);
+        }
+        forgetStalematePair();
         DrawWeighting.Situation situation = currentSituation(context);
         List<WildcardRule> fresh = new ArrayList<>(others);
         fresh.removeIf(rule -> drawnThisCycle.contains(rule.getClass()));
@@ -553,16 +564,52 @@ public class WildcardManager {
         return null;
     }
 
-    private static int rollInterval(GameContext context) {
-        return context.getConfig().rollWildcardIntervalTicks(context.getRandom());
+    private int rollInterval(GameContext context) {
+        return Math.max(20, context.getConfig().rollWildcardIntervalTicks(context.getRandom()) / paceDivisor);
+    }
+
+    /** The late game began: wildcards come twice as often from now on, the wait for the next one included. */
+    public void doublePace() {
+        if (paceDivisor == 1) {
+            paceDivisor = 2;
+            if (ticksUntilNextWildcard > 0) {
+                ticksUntilNextWildcard = Math.max(20, ticksUntilNextWildcard / 2);
+            }
+        }
+    }
+
+    /**
+     * Reveals the Duel card for a stalemate between {@code hunter} and {@code runner}, whether or not the card is in the
+     * deck, without counting it as a draw; false while another card is being drawn or runs.
+     */
+    public boolean startStalemateDuel(GameContext context, ServerPlayer hunter, ServerPlayer runner) {
+        if (hasRuleInProgress() || !(registeredRule(WildcardIds.DUEL) instanceof DuelRule duel)) {
+            return false;
+        }
+        duel.presetPair(hunter.getUUID(), runner.getUUID());
+        pendingCounted = false;
+        return reveal(context, duel);
+    }
+
+    /** A stalemate duel that is not going to start forgets its pair, so a later Duel! card picks at random again. */
+    private void forgetStalematePair() {
+        if (pendingRule instanceof DuelRule duel) {
+            duel.presetPair(null, null);
+        }
     }
 
     private boolean startRule(GameContext context, WildcardRule rule) {
-        pendingRule = rule;
-        lastDrawnRuleClass = pendingRule.getClass();
+        lastDrawnRuleClass = rule.getClass();
         drawCounts.merge(lastDrawnRuleClass, 1, Integer::sum);
         drawnThisCycle.add(lastDrawnRuleClass);
         tally.count(leanOf(rule), 1);
+        pendingCounted = true;
+        return reveal(context, rule);
+    }
+
+    /** The card's reveal starts; it runs once the reveal delay is over. */
+    private boolean reveal(GameContext context, WildcardRule rule) {
+        pendingRule = rule;
         pendingRuleDrawTicks = WILDCARD_DRAW_DELAY_TICKS;
         ticksUntilNextWildcard = -1;
 
@@ -595,6 +642,7 @@ public class WildcardManager {
             messageManager.toParticipants(context, HunterWildcardText.translatable("msg.wildcard.draw_cancelled", pendingRule.getDisplayName()));
         }
 
+        forgetStalematePair();
         pendingRule = null;
         pendingRuleDrawTicks = 0;
         ticksUntilNextWildcard = resetInterval ? rollInterval(context) : -1;
