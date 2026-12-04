@@ -7,6 +7,9 @@ import com.xiaoming.hunterwildcard.game.GameManager;
 import com.xiaoming.hunterwildcard.game.GameState;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.*;
+import com.xiaoming.hunterwildcard.config.RulePresets;
+import com.xiaoming.hunterwildcard.network.LobbyActionPayload;
+import com.xiaoming.hunterwildcard.network.LobbyStatePayload;
 import io.netty.buffer.Unpooled;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -60,6 +63,15 @@ public final class PacketProtocolClientGameTest implements FabricClientGameTest 
                         "minecraft:the_nether", -120, 340, "Runner")), "hunterwildcard.hud.card_task.blaze_rods12"));
         roundTripS2C(com.xiaoming.hunterwildcard.network.CardHintsPayload.EMPTY);
         roundTrip(CycleDeathSpectatePayload.CODEC, new CycleDeathSpectatePayload(true));
+        roundTrip(GameActionPayload.CODEC, new GameActionPayload(GameAction.OPEN_LOBBY));
+        java.util.UUID host = java.util.UUID.randomUUID();
+        roundTripS2C(new LobbyStatePayload(true, "", host, 2, 3, List.of(
+                new LobbyStatePayload.Member(host, "QIAN996", "hunter", true, true, 1, List.of("backrooms", "world_tilt"), List.of(2, -1, 3)),
+                new LobbyStatePayload.Member(java.util.UUID.randomUUID(), "Runner", "none", false, false, -1, List.of(), LobbyStatePayload.NO_PARAMS)),
+                RulePresets.KEEP, List.of("backrooms"), List.of(-1, 0, 3), "hunterwildcard.msg.lobby.host_changed\u001fQIAN996"));
+        roundTripS2C(LobbyStatePayload.closed("hunterwildcard.msg.lobby.closed.cancelled"));
+        roundTrip(LobbyActionPayload.CODEC, new LobbyActionPayload(LobbyActionPayload.Kind.ASSIGN, 0, "runner", host));
+        roundTrip(LobbyActionPayload.CODEC, new LobbyActionPayload(LobbyActionPayload.Kind.VOTE_PARAM, "pace", -1));
 
         // Old channels must never select the new codecs, even if an old peer sends without canSend().
         for (String name : List.of("sync_config", "operation_result", "world_tilt", "v2/sync_config", "v2/update_config")) {

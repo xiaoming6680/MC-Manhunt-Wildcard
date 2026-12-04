@@ -241,10 +241,17 @@ final class MatchPage {
             int bw = (cw - 8) / 3;
             int bx = x0 + e4.dx();
             boolean waiting = phase == GameState.WAITING;
-            c.btn(g, "start", bx, by, bw, 14, ConsoleScreen.tr("console.match.start"), waiting, !waiting, false, 0, () -> {
-                c.send(new HunterWildcardPackets.GameActionPayload(HunterWildcardPackets.GameAction.START_GAME));
-                c.status(ConsoleScreen.tr("console.status.start_sent"), Ui.LIME);
-            });
+            // A round starts from the lobby: the button opens it for everyone, or goes back to the one already open.
+            boolean lobby = com.xiaoming.hunterwildcard.client.lobby.LobbyClient.isOpen();
+            c.btn(g, "start", bx, by, bw, 14, ConsoleScreen.tr(lobby ? "console.match.back_to_lobby" : "console.match.open_lobby"),
+                    waiting, !waiting, false, 0, () -> {
+                        if (lobby) {
+                            com.xiaoming.hunterwildcard.client.lobby.LobbyClient.reopen(net.minecraft.client.Minecraft.getInstance());
+                        } else {
+                            c.send(new HunterWildcardPackets.GameActionPayload(HunterWildcardPackets.GameAction.OPEN_LOBBY));
+                            c.status(ConsoleScreen.tr("console.status.lobby_sent"), Ui.LIME);
+                        }
+                    });
             c.btn(g, "roll", bx + bw + 4, by, bw, 14, ConsoleScreen.tr("console.match.roll"), false,
                     phase != GameState.RUNNING || (cfg != null && cfg.wildcardsOff()), false, 0, () -> {
                         c.send(new HunterWildcardPackets.GameActionPayload(HunterWildcardPackets.GameAction.ROLL_WILDCARD));

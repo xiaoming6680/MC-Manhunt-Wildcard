@@ -4,6 +4,7 @@ import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.xiaoming.hunterwildcard.game.GameManager;
+import com.xiaoming.hunterwildcard.lobby.LobbyManager;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.team.PlayerRole;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
@@ -42,6 +43,25 @@ public class HunterWildcardCommand {
                             HunterWildcardPackets.syncAll(context.getSource().getServer());
                             return 1;
                         }))
+                .then(Commands.literal("lobby")
+                        .requires(HunterWildcardCommand::canManageGame)
+                        .then(Commands.literal("open")
+                                .executes(context -> {
+                                    String error = LobbyManager.getInstance().open(context.getSource().getPlayerOrException());
+                                    if (error != null) {
+                                        context.getSource().sendFailure(HunterWildcardText.fromSpec(error));
+                                        return 0;
+                                    }
+                                    return 1;
+                                }))
+                        .then(Commands.literal("cancel")
+                                .executes(context -> {
+                                    if (!LobbyManager.getInstance().cancel(context.getSource().getServer())) {
+                                        context.getSource().sendFailure(HunterWildcardText.translatable("msg.lobby.none"));
+                                        return 0;
+                                    }
+                                    return 1;
+                                })))
                 .then(Commands.literal("config")
                         .then(Commands.literal("reload")
                                 .requires(HunterWildcardCommand::canManageGame)

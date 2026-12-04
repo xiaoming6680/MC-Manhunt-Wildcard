@@ -2,8 +2,8 @@ package com.xiaoming.hunterwildcard.client.console;
 
 import com.xiaoming.hunterwildcard.client.ui.ConfigDraft;
 import com.xiaoming.hunterwildcard.config.ModConfig;
+import com.xiaoming.hunterwildcard.config.RulePresets;
 import com.xiaoming.hunterwildcard.game.HunterVictoryType;
-import com.xiaoming.hunterwildcard.game.RunnerVictoryType;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.ConfigSnapshot;
 import com.xiaoming.hunterwildcard.respawn.RespawnMode;
@@ -202,13 +202,7 @@ public final class RulesDraft {
     }
 
     public static void setRunnerWin(String v) {
-        draft.runnerVictoryType = switch (v) {
-            case "SURVIVE" -> RunnerVictoryType.SURVIVE_TIME.name();
-            case "COLLECT" -> RunnerVictoryType.COLLECT_ITEM.name();
-            case "REACH" -> RunnerVictoryType.REACH_LOCATION.name();
-            default -> RunnerVictoryType.DRAGON.name();
-        };
-        draft.validate();
+        RulePresets.setRunnerWin(draft, v);
     }
 
     public static String hunterWin(ModConfig c) {
@@ -219,17 +213,7 @@ public final class RulesDraft {
     }
 
     public static void setHunterWin(String v) {
-        if ("KILLS".equals(v)) {
-            draft.hunterVictoryType = HunterVictoryType.RUNNER_KILL_COUNT.name();
-        } else {
-            draft.hunterVictoryType = HunterVictoryType.RUNNERS_OUT.name();
-            draft.runnerTeamLossMode = ("ANY".equals(v) ? RunnerTeamLossMode.ANY_RUNNER_OUT : RunnerTeamLossMode.ALL_RUNNERS_OUT).name();
-            // Kill-count rounds force runners to infinite respawns; coming back gives them their lives again.
-            if (draft.getRunnerRespawnMode() == RespawnMode.INFINITE) {
-                draft.runnerRespawnMode = RespawnMode.LIMITED_LIVES.name();
-            }
-        }
-        draft.validate();
+        RulePresets.setHunterWin(draft, v);
     }
 
     /** Runner lives 1–99; kill-count rounds have unlimited runner lives (shown as 0 here). */
@@ -241,9 +225,7 @@ public final class RulesDraft {
     }
 
     public static void setRunnerLives(int n) {
-        draft.runnerRespawnMode = RespawnMode.LIMITED_LIVES.name();
-        draft.runnerLives = Math.max(1, Math.min(99, n));
-        draft.validate();
+        RulePresets.setRunnerLives(draft, n);
     }
 
     public static String hunterResp(ModConfig c) {
@@ -251,11 +233,7 @@ public final class RulesDraft {
     }
 
     public static void setHunterResp(String v) {
-        draft.hunterRespawnMode = ("INF".equals(v) ? RespawnMode.INFINITE : RespawnMode.LIMITED_LIVES).name();
-        if (!"INF".equals(v) && draft.hunterLives < 1) {
-            draft.hunterLives = 5;
-        }
-        draft.validate();
+        RulePresets.setHunterResp(draft, v);
     }
 
     public static int hunterLives(ModConfig c) {
@@ -263,9 +241,7 @@ public final class RulesDraft {
     }
 
     public static void setHunterLives(int n) {
-        draft.hunterRespawnMode = RespawnMode.LIMITED_LIVES.name();
-        draft.hunterLives = Math.max(1, Math.min(99, n));
-        draft.validate();
+        RulePresets.setHunterLives(draft, n);
     }
 
     public static boolean speedrunBoost(ModConfig c) {
@@ -273,17 +249,11 @@ public final class RulesDraft {
     }
 
     public static void setSpeedrunBoost(boolean on) {
-        draft.piglinPearlBoostEnabled = on;
-        draft.blazeRodChanceEnabled = on;
+        RulePresets.setSpeedrunBoost(draft, on);
     }
 
     public static void setDrop(String team, String v) {
-        boolean keep = "KEEP".equals(v);
-        if ("hunter".equals(team)) {
-            draft.hunterDeathNoDrops = keep;
-        } else {
-            draft.runnerDeathNoDrops = keep;
-        }
+        RulePresets.setDrop(draft, team, v);
     }
 
     public static void setCard(String id, boolean on) {
@@ -305,44 +275,7 @@ public final class RulesDraft {
 
     /** Presets of the rules page: they change only the simplified rules, never the deck. */
     public static void applyPreset(int index) {
-        switch (index) {
-            case 0 -> {
-                setRunnerWin("DRAGON");
-                setHunterWin("ALL");
-                setRunnerLives(1);
-                setHunterResp("INF");
-                draft.wildcardPace = "OFF";
-                setDrop("hunter", "DROP");
-                setDrop("runner", "DROP");
-                setSpeedrunBoost(false);
-                draft.shopEnabled = false;
-            }
-            case 1 -> {
-                setRunnerWin("DRAGON");
-                common();
-                setSpeedrunBoost(true);
-            }
-            case 2 -> {
-                setRunnerWin("SURVIVE");
-                draft.surviveTimeSeconds = 900;
-                common();
-            }
-            default -> {
-                setRunnerWin("COLLECT");
-                draft.targetItemId = "minecraft:diamond";
-                draft.targetItemCount = 16;
-                common();
-            }
-        }
-        draft.validate();
-    }
-
-    private static void common() {
-        setHunterWin("ALL");
-        setRunnerLives(3);
-        setHunterResp("INF");
-        draft.wildcardPace = "STANDARD";
-        draft.shopEnabled = true;
+        RulePresets.apply(draft, index);
     }
 
     /** True when applying preset {@code index} to the draft would change none of the simplified rules. */

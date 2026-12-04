@@ -49,6 +49,7 @@ public class WildcardManager {
     /** Reports the match situation for the weighted draw; the game manager installs the real one. */
     private java.util.function.Function<GameContext, DrawWeighting.Situation> situationSource = context -> DrawWeighting.Situation.EVEN;
     private DrawWeighting.Situation lastSituation = DrawWeighting.Situation.EVEN;
+    private java.util.function.Supplier<java.util.Set<String>> roundBans = java.util.Set::of;
 
     public WildcardManager(BossBarManager bossBarManager, MessageManager messageManager) {
         this.bossBarManager = bossBarManager;
@@ -61,6 +62,16 @@ public class WildcardManager {
 
     public void drawSituationSource(java.util.function.Function<GameContext, DrawWeighting.Situation> source) {
         situationSource = source;
+    }
+
+    /** Where the cards banned for this round only come from (the lobby's bans, kept by the game). */
+    public void roundBansSource(java.util.function.Supplier<java.util.Set<String>> source) {
+        roundBans = source;
+    }
+
+    /** Enabled in the config and not banned for this round. */
+    private boolean allowed(ModConfig config, String ruleName) {
+        return config.isWildcardEnabled(ruleName) && !roundBans.get().contains(ruleName);
     }
 
     /** The situation the last draw was weighted by ({@link DrawWeighting.Situation#EVEN} when weighting was off). */
@@ -267,7 +278,7 @@ public class WildcardManager {
         }
 
         for (WildcardRule rule : registeredRules) {
-            if (rule.getName().equals(ruleName) && context.getConfig().isWildcardEnabled(rule.getName())) {
+            if (rule.getName().equals(ruleName) && allowed(context.getConfig(), rule.getName())) {
                 return startRule(context, rule);
             }
         }
@@ -383,7 +394,7 @@ public class WildcardManager {
     }
 
     private boolean canDraw(GameContext context, WildcardRule rule) {
-        return context.getConfig().isWildcardEnabled(rule.getName()) && drawable(context, rule);
+        return allowed(context.getConfig(), rule.getName()) && drawable(context, rule);
     }
 
     /** Enabled, drawable cards, without the card drawn last when there is another choice. */
@@ -557,7 +568,7 @@ public class WildcardManager {
     private List<WildcardRule> getEnabledRules(ModConfig config) {
         List<WildcardRule> enabledRules = new ArrayList<>();
         for (WildcardRule rule : registeredRules) {
-            if (config.isWildcardEnabled(rule.getName())) {
+            if (allowed(config, rule.getName())) {
                 enabledRules.add(rule);
             }
         }

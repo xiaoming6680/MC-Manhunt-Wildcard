@@ -1,6 +1,5 @@
 package com.xiaoming.hunterwildcard.client.console;
 
-import com.xiaoming.hunterwildcard.util.HunterWildcardText;
 import com.xiaoming.hunterwildcard.wildcard.WildcardCatalog;
 import com.xiaoming.hunterwildcard.wildcard.WildcardCatalog.Card;
 import com.xiaoming.hunterwildcard.wildcard.WildcardCatalog.Lean;
@@ -32,14 +31,13 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  * places and squashes the leaving ones flat in three frames.</p>
  */
 final class WildPage {
-    private static final int CARD_W = 48;
-    private static final int CARD_H = 54;
+    private static final int CARD_W = CardFace.W;
+    private static final int CARD_H = CardFace.H;
     private static final int GAP = 5;
     private static final int PREVIEW_W = 124;
     private static final String[] TABS = {"all", "combat", "mobility", "vision", "world"};
-    /** Lean order of the bar, the counts and the colours: hunter, neutral, runner. */
-    private static final String[] LEAN_IDS = {"hunter", "neutral", "runner"};
-    private static final int[] LEAN_COLORS = {Ui.HUNT, Ui.MUTED, Ui.RUN};
+    private static final String[] LEAN_IDS = CardFace.LEAN_IDS;
+    private static final int[] LEAN_COLORS = CardFace.LEAN_COLORS;
     private static final float[] FLIP = {0.75F, 0.42F, 0.12F, 0.12F, 0.42F, 0.75F, 1.0F};
     private static final float[] TAP = {1.16F, 1.08F, 1.03F, 1.0F};
     private static final float[] SQUASH = {0.66F, 0.33F, 0.08F};
@@ -493,18 +491,7 @@ final class WildPage {
     }
 
     private void cardFace(GuiGraphicsExtractor g, Card card, boolean inv) {
-        Font font = c.font();
-        int lean = leanIndex(card.lean());
-        Ui.plate(g, 0, 0, CARD_W, CARD_H, inv ? Ui.PAPER : Ui.PANEL2, 4);
-        if (card.event()) {
-            Ui.frame(g, 0, 0, CARD_W, CARD_H, Ui.LIME);
-            Ui.diamond(g, CARD_W - 6, 6, 2, Ui.LIME);
-        }
-        Ui.fill(g, CARD_W / 2 - 12, 5, CARD_W / 2 + 12, 27, 0xFF1A1A22);
-        Icons.draw(g, Icons.forWildcard(card.id()), CARD_W / 2 - 8, 8, 2);
-        Ui.textCentered(g, font, Ui.fit(font, name(card.id()), CARD_W - 4), CARD_W / 2, 31, inv ? Ui.INK : Ui.PAPER, false);
-        Ui.fill(g, 3, CARD_H - 12, CARD_W - 3, CARD_H - 3, LEAN_COLORS[lean]);
-        Ui.textCentered(g, font, Ui.fit(font, leanLabel(lean), CARD_W - 8), CARD_W / 2, CARD_H - 12, Ui.INK, false);
+        CardFace.draw(g, c.font(), card, inv);
     }
 
     private void cardBack(GuiGraphicsExtractor g, Card card, boolean isLanded) {
@@ -758,15 +745,11 @@ final class WildPage {
     }
 
     private static int leanIndex(Lean lean) {
-        return switch (lean) {
-            case HUNTER -> 0;
-            case NEUTRAL -> 1;
-            case RUNNER -> 2;
-        };
+        return CardFace.leanIndex(lean);
     }
 
     private static String leanLabel(int index) {
-        return tr("console.wild.lean." + LEAN_IDS[index]);
+        return CardFace.leanLabel(index);
     }
 
     private static String categoryId(Card card) {
@@ -774,7 +757,7 @@ final class WildPage {
     }
 
     private static String name(String id) {
-        return HunterWildcardText.wildcardName(id).getString();
+        return CardFace.name(id);
     }
 
     private static String tr(String key, Object... args) {

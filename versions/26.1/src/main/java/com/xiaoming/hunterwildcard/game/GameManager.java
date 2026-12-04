@@ -107,11 +107,14 @@ public class GameManager {
     private Boolean previousKeepInventoryRule;
     /** Players without a side who were put into spectator mode for the round, with the mode to restore. */
     private final Map<UUID, GameType> forcedSpectators = new HashMap<>();
+    /** Cards the lobby banned for this round only; they stay enabled in the config and come back with the next round. */
+    private final Set<String> roundBans = new java.util.LinkedHashSet<>();
     private int ruleEnforceTicks;
 
     private GameManager() {
         pointsManager.setConfig(config);
         compassTracker.setShopEffects(shopEffects);
+        wildcardManager.roundBansSource(() -> roundBans);
         wildcardManager.onRuleStarted(id -> {
             if (state == GameState.RUNNING) {
                 roundLog.event(runningTicks / 20, "wildcard", "", HunterWildcardText.spec("console.event.wildcard", HunterWildcardText.wildcardNameKey(id)));
@@ -325,6 +328,32 @@ public class GameManager {
             return;
         }
 
+        PlayerRole oldRole = removeFromSide(player);
+        if (oldRole == null) {
+            messageManager.direct(player, HunterWildcardText.translatable("msg.team.not_in_team"));
+            return;
+        }
+
+        messageManager.direct(player, HunterWildcardText.translatable("msg.team.left", oldRole.getDisplayText()));
+        checkWinConditions();
+    }
+
+    /**
+     * Puts a player on a side, or on none, between rounds without the chat lines of {@link #join} and {@link #leave}:
+     * the lobby shows the sides itself.
+     */
+    public void setSide(ServerPlayer player, PlayerRole role) {
+        if (state != GameState.WAITING) {
+            return;
+        }
+        if (role == null) {
+            removeFromSide(player);
+        } else {
+            teamManager.join(player, role);
+        }
+    }
+
+    private PlayerRole removeFromSide(ServerPlayer player) {
         GameContext leaveContext = wildcardEventContext(player);
         if (leaveContext != null) {
             wildcardManager.onPlayerLeave(leaveContext, player);
@@ -334,13 +363,17 @@ public class GameManager {
         respawnManager.remove(player);
         hunterBoundaryManager.remove(player);
         compassTracker.removeCompass(player);
-        if (oldRole == null) {
-            messageManager.direct(player, HunterWildcardText.translatable("msg.team.not_in_team"));
-            return;
-        }
+        return oldRole;
+    }
 
-        messageManager.direct(player, HunterWildcardText.translatable("msg.team.left", oldRole.getDisplayText()));
-        checkWinConditions();
+    /** Bans these cards for the next round only (the lobby calls this right before {@link #start}). */
+    public void setRoundBans(java.util.Collection<String> ids) {
+        roundBans.clear();
+        roundBans.addAll(ids);
+    }
+
+    public Set<String> getRoundBans() {
+        return java.util.Collections.unmodifiableSet(roundBans);
     }
 
     public Component getStatusText() {
@@ -1311,6 +1344,7 @@ public class GameManager {
         winConditionManager.clear();
         preservedDeathInventories.clear();
         previousLocatorBarRule = null;
+        roundBans.clear();
     }
 
     private void clearRoundEffects(GameContext context) {

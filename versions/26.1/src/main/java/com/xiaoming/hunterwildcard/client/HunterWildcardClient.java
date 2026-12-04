@@ -32,6 +32,7 @@ public class HunterWildcardClient implements ClientModInitializer {
         com.xiaoming.hunterwildcard.client.render.BoundaryFenceClient.register();
         com.xiaoming.hunterwildcard.client.hud.CardHints.register();
         com.xiaoming.hunterwildcard.client.console.ShopScreen.register();
+        com.xiaoming.hunterwildcard.client.lobby.LobbyClient.register();
         com.xiaoming.hunterwildcard.client.console.DebugPreviews.register();
         net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(com.xiaoming.hunterwildcard.block.RiftGate.ENTITY, com.xiaoming.hunterwildcard.client.render.RiftGateRenderer::new);
         ClientPlayNetworking.registerGlobalReceiver(HunterWildcardPackets.S2C_ROUND_DETAILS, (payload, context) ->
@@ -45,6 +46,7 @@ public class HunterWildcardClient implements ClientModInitializer {
             ClientGameStatus.clear();
             com.xiaoming.hunterwildcard.client.console.ClientPoints.reset();
             com.xiaoming.hunterwildcard.client.console.ShopScreen.reset();
+            com.xiaoming.hunterwildcard.client.lobby.LobbyClient.reset();
             com.xiaoming.hunterwildcard.client.ui.ConfigDraft.clear();
             GameHud.reset();
         });
@@ -56,6 +58,7 @@ public class HunterWildcardClient implements ClientModInitializer {
                     if (payload.requestId() == 0) {
                         com.xiaoming.hunterwildcard.client.console.ConsoleScreen.receiveOperationResult(payload);
                         com.xiaoming.hunterwildcard.client.console.ShopScreen.receiveOperationResult(payload);
+                        com.xiaoming.hunterwildcard.client.lobby.LobbyScreen.receiveOperationResult(payload);
                     }
                 }));
         ClientPlayNetworking.registerGlobalReceiver(HunterWildcardPackets.S2C_CLOSE_CONFIG_SCREEN, (payload, context) ->

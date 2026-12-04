@@ -7,6 +7,7 @@ import com.xiaoming.hunterwildcard.config.ModConfig;
 import com.xiaoming.hunterwildcard.game.GameContext;
 import com.xiaoming.hunterwildcard.game.GameManager;
 import com.xiaoming.hunterwildcard.game.GameState;
+import com.xiaoming.hunterwildcard.lobby.LobbyManager;
 import com.xiaoming.hunterwildcard.team.PlayerRole;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
 import com.xiaoming.hunterwildcard.util.PlayerUtil;
@@ -29,7 +30,7 @@ import java.util.UUID;
 
 public class HunterWildcardPackets {
     // Bump this whenever a payload layout changes incompatibly, even within a mod release.
-    public static final int PROTOCOL_VERSION = 5;
+    public static final int PROTOCOL_VERSION = 6;
 
     private static Identifier protocolId(String name) {
         return Identifier.fromNamespaceAndPath(HunterWildcardMod.MOD_ID, "v" + PROTOCOL_VERSION + "/" + name);
@@ -678,6 +679,14 @@ public class HunterWildcardPackets {
                 manager.stop(player.createCommandSourceStack());
                 syncAllAndResult(player, hadGame, hadGame ? HunterWildcardText.spec("msg.game.stopped") : HunterWildcardText.spec("msg.game.none_running"));
             }
+            case OPEN_LOBBY -> {
+                String error = LobbyManager.getInstance().open(player);
+                if (error != null) {
+                    fail(player, error);
+                    return;
+                }
+                sendSyncAndResult(player, true, HunterWildcardText.spec("msg.lobby.opened_short"));
+            }
             case ROLL_WILDCARD -> {
                 if (manager.getState() != GameState.RUNNING) {
                     fail(player, HunterWildcardText.spec("msg.wildcard.roll_requires_running"));
@@ -696,7 +705,8 @@ public class HunterWildcardPackets {
         fail(player, HunterWildcardText.spec("msg.permission.denied"));
     }
 
-    private static void fail(ServerPlayer player, String messageSpec) {
+    /** Tells the player in chat and in the console's result line that what they asked for did not happen. */
+    public static void fail(ServerPlayer player, String messageSpec) {
         GameManager.getInstance().getMessageManager().directSpec(player, messageSpec);
         sendSyncAndResult(player, false, messageSpec);
     }
@@ -739,7 +749,9 @@ public class HunterWildcardPackets {
     public enum GameAction {
         START_GAME,
         STOP_GAME,
-        ROLL_WILDCARD
+        ROLL_WILDCARD,
+        /** Open the lobby for everyone online; the round starts from there. */
+        OPEN_LOBBY
     }
 
     public enum BackroomsPhase {

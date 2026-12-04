@@ -1,0 +1,586 @@
+package com.xiaoming.hunterwildcard.client.lobby;
+
+import com.xiaoming.hunterwildcard.client.ClientGameStatus;
+import com.xiaoming.hunterwildcard.client.console.CardFace;
+import com.xiaoming.hunterwildcard.client.console.ConsoleScreen;
+import com.xiaoming.hunterwildcard.client.console.Ui;
+import com.xiaoming.hunterwildcard.config.ModConfig;
+import com.xiaoming.hunterwildcard.config.RulePresets;
+import com.xiaoming.hunterwildcard.lobby.LobbyManager;
+import com.xiaoming.hunterwildcard.lobby.LobbyParam;
+import com.xiaoming.hunterwildcard.lobby.LobbyStep;
+import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.SyncConfigPayload;
+import com.xiaoming.hunterwildcard.network.LobbyActionPayload;
+import com.xiaoming.hunterwildcard.network.LobbyActionPayload.Kind;
+import com.xiaoming.hunterwildcard.network.LobbyStatePayload;
+import com.xiaoming.hunterwildcard.network.LobbyStatePayload.Member;
+import com.xiaoming.hunterwildcard.wildcard.WildcardCatalog;
+import com.xiaoming.hunterwildcard.wildcard.WildcardCatalog.Card;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+
+/**
+ * What the lobby's stage shows for each step: the three side columns, the format cards, the card grid with its ban
+ * votes, the parameter tiers and the summary with the ready list. Members' clicks are votes, the host's clicks are
+ * decisions; both go to the server, and everyone sees the result in the next state. A vote shows as the voter's face
+ * dropping into the option (6, 2, then 0 pixels), the clicked option inverts for one frame, the host's decision is
+ * framed in lime.
+ */
+final class LobbyStage {
+    private static final String[] SIDES = {"hunter", "runner", "none"};
+    private static final int GAP = 6;
+    private static final int FORMAT_CARD_MIN = 86;
+
+    private final LobbyScreen c;
+    private int scroll;
+    private int maxScroll;
+    private int listY0;
+    private int listY1;
+    private static SyncConfigPayload cardsFor;
+    private static List<Card> cards = List.of();
+
+    LobbyStage(LobbyScreen c) {
+        this.c = c;
+    }
+
+    // ---------------------------------------------------------------- queries
+
+    /** Whether a member has done what the step asks: picked a side, voted, or is ready. */
+    static boolean acted(Member m, int step) {
+        return switch (LobbyStep.of(step)) {
+            case SIDES -> !"none".equals(m.role());
+            case FORMAT -> m.format() >= 0;
+            case CARDS -> !m.bans().isEmpty();
+            case PARAMS -> m.params().stream().anyMatch(p -> p >= 0);
+            case READY -> m.ready();
+        };
+    }
+
+    /** Members on a side who are not ready yet. */
+    static int notReady(LobbyStatePayload s) {
+        int n = 0;
+        for (Member m : s.members()) {
+            if (!"none".equals(m.role()) && !m.ready()) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /** The bottom bar's line when there is no message: what this player can do now. */
+    static String hint(LobbyScreen c, LobbyStatePayload s, Member me) {
+        LobbyStep step = LobbyStep.of(s.step());
+        String id = step.name().toLowerCase(Locale.ROOT);
+        if (s.countdown() >= 0) {
+            return tr("lobby.hint.countdown");
+        }
+        if (c.host(s)) {
+            return tr("lobby.hint.host." + id);
+        }
+        if (me == null) {
+            return "";
+        }
+        if (step == LobbyStep.SIDES) {
+            return "none".equals(me.role()) ? tr("lobby.hint.member.sides") : tr("lobby.hint.side_chosen", tr("lobby.side." + me.role()));
+        }
+        if (step == LobbyStep.READY) {
+            return "none".equals(me.role()) ? tr("lobby.hint.spectator") : me.ready() ? tr("lobby.hint.ready_done") : tr("lobby.hint.member.ready");
+        }
+        return acted(me, s.step()) ? tr("lobby.hint.voted") : tr("lobby.hint.member." + id);
+    }
+
+    void resetScroll() {
+        scroll = 0;
+    }
+
+    boolean scroll(double mx, double my, double vertical) {
+        if (maxScroll > 0 && my >= listY0 && my < listY1) {
+            scroll = Math.max(0, Math.min(maxScroll, scroll - (int) Math.round(vertical * 16)));
+            return true;
+        }
+        return false;
+    }
+
+    // ---------------------------------------------------------------- drawing
+
+    void draw(GuiGraphicsExtractor g, LobbyStatePayload s, int step, int x, int y, int w, int h, boolean inv) {
+        maxScroll = 0;
+        int top = head(g, s, step, x, y, w, inv);
+        int ch = y + h - top;
+        switch (LobbyStep.of(step)) {
+            case SIDES -> sides(g, s, x, top, w, ch);
+            case FORMAT -> formats(g, s, x, top, w, ch);
+            case CARDS -> cards(g, s, x, top, w, ch);
+            case PARAMS -> params(g, s, x, top, w, ch);
+            case READY -> ready(g, s, x, top, w, ch);
+        }
+    }
+
+    /** Step number, title (inverted for one frame when the step is uncovered), the step's count and its line. */
+    private int head(GuiGraphicsExtractor g, LobbyStatePayload s, int step, int x, int y, int w, boolean inv) {
+        Font font = c.font();
+        String id = LobbyStep.of(step).name().toLowerCase(Locale.ROOT);
+        Ui.spaced(g, font, "STEP 0" + (step + 1) + " / 0" + LobbyStep.values().length, x, y, Ui.DIM, 1);
+        String title = tr("lobby.step." + id + ".title");
+        if (inv) {
+            Ui.plate(g, x - 3, y + 8, font.width(title) * 2 + 6, 20, Ui.PAPER, 3);
+        }
+        Ui.big(g, font, title, x, y + 10, 2, inv ? Ui.INK : Ui.PAPER, !inv);
+        int done = 0;
+        int total = 0;
+        for (Member m : s.members()) {
+            if (step == LobbyStep.READY.ordinal() && "none".equals(m.role())) {
+                continue;
+            }
+            total++;
+            if (acted(m, step)) {
+                done++;
+            }
+        }
+        String count = tr(step == LobbyStep.SIDES.ordinal() ? "lobby.count.sides" : step == LobbyStep.READY.ordinal()
+                ? "lobby.count.ready" : "lobby.count.voted", done, total);
+        Ui.textRight(g, font, count, x + w, y + 16, Ui.MUTED, false);
+        Ui.textFit(g, font, tr("lobby.step." + id + ".desc"), x, y + 30, w, Ui.MUTED, false);
+        return y + 44;
+    }
+
+    // ---------------------------------------------------------------- sides
+
+    private void sides(GuiGraphicsExtractor g, LobbyStatePayload s, int x, int y, int w, int h) {
+        Font font = c.font();
+        int cw = (w - 2 * GAP) / 3;
+        boolean isHost = c.host(s);
+        int phase = Ui.reduce() ? 0 : (int) Math.floor(c.beat.beat() * 2);
+        for (int i = 0; i < SIDES.length; i++) {
+            String side = SIDES[i];
+            int cx = x + i * (cw + GAP);
+            int color = "none".equals(side) ? Ui.MUTED : ConsoleScreen.teamColor(side);
+            List<Member> in = new ArrayList<>();
+            for (Member m : s.members()) {
+                if (m.role().equals(side)) {
+                    in.add(m);
+                }
+            }
+            boolean hov = c.hover(cx, y, cw, h);
+            boolean mine = in.stream().anyMatch(m -> m.id().equals(c.self()));
+            boolean inv = Ui.first(c.since("side:" + side));
+            Ui.plate(g, cx, y, cw, 15, inv ? Ui.PAPER : color, 3);
+            // Hatching in the side's header steps along every eighth note: the side columns breathe with the music.
+            Ui.stripes(g, cx + cw - 34, y + 2, 30, 11, Ui.alpha(Ui.INK, 0.3F), phase);
+            Ui.text(g, font, tr("lobby.side." + side), cx + 6, y + 4, Ui.INK, false);
+            Ui.text(g, font, String.valueOf(in.size()), cx + 10 + font.width(tr("lobby.side." + side)), y + 4,
+                    Ui.alpha(Ui.INK, 0.6F), false);
+            Ui.plate(g, cx, y + 17, cw, h - 17, hov ? Ui.PANEL2 : Ui.PANEL, 4);
+            int rows = Math.max(1, (h - 24) / 12);
+            for (int j = 0; j < Math.min(in.size(), rows); j++) {
+                Member m = in.get(j);
+                int drop = Math.round(Ui.steps(c.since("member:" + m.id()), 1, 6.0F, 2.0F, 0.0F));
+                int ry = y + 21 + j * 12 - drop;
+                if (m.id().equals(c.self())) {
+                    Ui.fill(g, cx + 3, ry, cx + 5, ry + 9, c.acc(Ui.LIME));
+                }
+                Ui.face(g, m.name(), cx + 8, ry + 1, 1);
+                Ui.textFit(g, font, m.name(), cx + 19, ry + 1, cw - 24, Ui.PAPER, false);
+                if (m.id().equals(c.selected)) {
+                    Ui.frame(g, cx + 2, ry - 1, cw - 4, 11, Ui.LIME);
+                }
+                if (isHost) {
+                    c.hit(cx + 2, ry - 1, cx + cw - 2, ry + 10, () -> c.pick(m.id()));
+                }
+            }
+            if (in.size() > rows) {
+                Ui.text(g, font, "+" + (in.size() - rows), cx + 8, y + h - 11, Ui.DIM, false);
+            }
+            if (mine) {
+                Ui.textRight(g, font, tr("lobby.side.mine"), cx + cw - 6, y + h - 11, c.acc(Ui.LIME), false);
+            }
+            if (hov) {
+                Ui.frame(g, cx, y + 17, cw, h - 17, Ui.alpha(Ui.LIME, 0.7F));
+            }
+            c.hit(cx, y, cx + cw, y + h, () -> chooseSide(s, side));
+        }
+    }
+
+    private void chooseSide(LobbyStatePayload s, String side) {
+        c.mark("side:" + side);
+        if (c.host(s) && c.selected != null) {
+            LobbyScreen.send(new LobbyActionPayload(Kind.ASSIGN, 0, side, c.selected));
+            c.selected = null;
+        } else {
+            LobbyScreen.send(new LobbyActionPayload(Kind.SIDE, side, 0));
+        }
+        com.xiaoming.hunterwildcard.client.console.Sfx.team(!"none".equals(side));
+    }
+
+    // ---------------------------------------------------------------- format
+
+    private void formats(GuiGraphicsExtractor g, LobbyStatePayload s, int x, int y, int w, int h) {
+        int n = RulePresets.KEEP + 1;
+        int[] counts = new int[n];
+        for (Member m : s.members()) {
+            if (m.format() >= 0 && m.format() < n) {
+                counts[m.format()]++;
+            }
+        }
+        int max = 0;
+        for (int v : counts) {
+            max = Math.max(max, v);
+        }
+        boolean wide = w >= n * FORMAT_CARD_MIN + (n - 1) * GAP;
+        int cw = wide ? (w - (n - 1) * GAP) / n : w;
+        int chh = wide ? Math.min(h, 86) : Math.max(18, Math.min(24, (h - (n - 1) * 3) / n));
+        for (int i = 0; i < n; i++) {
+            int ox = wide ? x + i * (cw + GAP) : x;
+            int oy = wide ? y : y + i * (chh + 3);
+            formatOption(g, s, i, ox, oy, cw, chh, counts[i], max > 0 && counts[i] == max, wide);
+        }
+    }
+
+    private void formatOption(GuiGraphicsExtractor g, LobbyStatePayload s, int i, int x, int y, int w, int h, int votes,
+                              boolean most, boolean card) {
+        Font font = c.font();
+        boolean decided = s.format() == i;
+        Member me = LobbyScreen.find(s, c.self());
+        boolean mine = me != null && me.format() == i;
+        boolean hov = c.hover(x, y, w, h);
+        boolean inv = Ui.first(c.since("format:" + i));
+        Ui.plate(g, x, y, w, h, inv ? Ui.PAPER : hov ? Ui.PANEL2 : Ui.PANEL, 4);
+        if (mine) {
+            Ui.fill(g, x, y + 3, x + 2, y + h - 3, c.acc(Ui.LIME));
+        }
+        String name = i == RulePresets.KEEP ? tr("lobby.format.keep") : tr("console.rules.preset." + i);
+        int ink = inv ? Ui.INK : Ui.PAPER;
+        List<Member> voters = new ArrayList<>();
+        for (Member m : s.members()) {
+            if (m.format() == i) {
+                voters.add(m);
+            }
+        }
+        String tally = tr("lobby.votes", votes);
+        if (card) {
+            Ui.textFit(g, font, name, x + 7, y + 6, w - 12, ink, false);
+            List<String> lines = Ui.wrap(font, formatDesc(i), w - 12, Math.max(1, (h - 44) / 10));
+            for (int l = 0; l < lines.size(); l++) {
+                Ui.text(g, font, lines.get(l), x + 7, y + 18 + l * 10, inv ? Ui.INK : Ui.MUTED, false);
+            }
+            Ui.text(g, font, tally, x + 7, y + h - 22, most ? Ui.PAPER : Ui.DIM, false);
+            faces(g, voters, x + 7, y + h - 12, w - 12);
+        } else {
+            int tw = font.width(tally);
+            int nameW = Math.min(font.width(name), w / 3);
+            Ui.textFit(g, font, name, x + 7, y + (h - 8) / 2, nameW, ink, false);
+            int facesW = Math.min(voters.size() * 9, w / 4);
+            Ui.textFit(g, font, formatDesc(i), x + 14 + nameW, y + (h - 8) / 2, w - nameW - facesW - tw - 34,
+                    inv ? Ui.INK : Ui.DIM, false);
+            Ui.text(g, font, tally, x + w - 7 - tw, y + (h - 8) / 2, most ? Ui.PAPER : Ui.DIM, false);
+            faces(g, voters, x + w - 12 - tw - facesW, y + (h - 8) / 2, facesW);
+        }
+        if (decided) {
+            Ui.frame(g, x, y, w, h, Ui.LIME);
+            Ui.frame(g, x + 1, y + 1, w - 2, h - 2, Ui.LIME);
+            decidedTag(g, x + w - 4, y - 4);
+        } else if (hov) {
+            Ui.frame(g, x, y, w, h, Ui.alpha(Ui.LIME, 0.7F));
+        }
+        c.hit(x, y, x + w, y + h, () -> {
+            c.mark("format:" + i);
+            if (c.host(s)) {
+                LobbyScreen.send(new LobbyActionPayload(Kind.DECIDE_FORMAT, i));
+            } else {
+                LobbyScreen.send(new LobbyActionPayload(Kind.VOTE_FORMAT, mine ? -1 : i));
+            }
+        });
+    }
+
+    private static String formatDesc(int i) {
+        if (i == RulePresets.KEEP) {
+            return tr("lobby.format.keep.desc");
+        }
+        if (i == 2) {
+            SyncConfigPayload sync = ClientGameStatus.latest();
+            return tr("console.rules.preset.2.desc", sync == null ? 0 : sync.config().surviveBorderRadius());
+        }
+        return tr("console.rules.preset." + i + ".desc");
+    }
+
+    /** The "host decided" tag hanging over an option's top-right corner, its right edge at {@code right}. */
+    private void decidedTag(GuiGraphicsExtractor g, int right, int y) {
+        Font font = c.font();
+        String tag = tr("lobby.tag.decided");
+        int tw = font.width(tag) + 10;
+        Ui.slab(g, right - tw, y, tw, 11, Ui.LIME);
+        Ui.text(g, font, tag, Ui.slabCenterX(font, tag, right - tw, y, tw, 11, y + 2, 1), y + 2, Ui.INK, false);
+    }
+
+    /** Voters' faces in a row, each dropping in when its vote arrives; "+n" when they do not fit. */
+    private void faces(GuiGraphicsExtractor g, List<Member> voters, int x, int y, int maxW) {
+        int fit = Math.max(0, maxW / 9);
+        boolean more = voters.size() > fit;
+        int shown = more ? Math.max(0, fit - 2) : voters.size();
+        for (int i = 0; i < shown; i++) {
+            Member m = voters.get(i);
+            int drop = Math.round(Ui.steps(c.since("member:" + m.id()), 1, 6.0F, 2.0F, 0.0F));
+            Ui.face(g, m.name(), x + i * 9, y - drop, 1);
+        }
+        if (more) {
+            Ui.text(g, c.font(), "+" + (voters.size() - shown), x + shown * 9 + 1, y, Ui.DIM, false);
+        }
+    }
+
+    // ---------------------------------------------------------------- cards
+
+    /** The cards enabled in the config the server last sent, in catalog order; recomputed when a new sync arrives. */
+    private static List<Card> enabledCards() {
+        SyncConfigPayload sync = ClientGameStatus.latest();
+        if (sync != cardsFor) {
+            cardsFor = sync;
+            ModConfig config = sync == null ? null : sync.config().toConfig();
+            cards = WildcardCatalog.CARDS.stream().filter(card -> config == null || config.isWildcardEnabled(card.id())).toList();
+        }
+        return cards;
+    }
+
+    private void cards(GuiGraphicsExtractor g, LobbyStatePayload s, int x, int y, int w, int h) {
+        Font font = c.font();
+        Member me = LobbyScreen.find(s, c.self());
+        List<String> mine = me == null ? List.of() : me.bans();
+        Ui.text(g, font, tr("lobby.cards.count", mine.size(), LobbyManager.MAX_BAN_VOTES, s.bans().size(), LobbyManager.MAX_BANS),
+                x, y - 2, Ui.DIM, false);
+        int top = y + 10;
+        int areaH = h - 10;
+        List<Card> list = enabledCards();
+        int gap = 5;
+        int cols = Math.max(1, (w + gap) / (CardFace.W + gap));
+        int gx = x + Math.floorDiv(w - (cols * (CardFace.W + gap) - gap), 2);
+        int rows = (list.size() + cols - 1) / cols;
+        int contentH = rows * (CardFace.H + gap) - gap + 6;
+        maxScroll = Math.max(0, contentH - areaH);
+        scroll = Math.max(0, Math.min(maxScroll, scroll));
+        listY0 = top;
+        listY1 = top + areaH;
+        if (list.isEmpty()) {
+            Ui.text(g, font, tr("lobby.cards.empty"), x, top + 4, Ui.DIM, false);
+            return;
+        }
+        boolean isHost = c.host(s);
+        g.enableScissor(x - 2, top, x + w + 2, top + areaH);
+        for (int i = 0; i < list.size(); i++) {
+            Card card = list.get(i);
+            int cx = gx + (i % cols) * (CardFace.W + gap);
+            int cy = top + 4 + (i / cols) * (CardFace.H + gap) - scroll;
+            if (cy + CardFace.H < top || cy > top + areaH) {
+                continue;
+            }
+            int votes = 0;
+            for (Member m : s.members()) {
+                if (m.bans().contains(card.id())) {
+                    votes++;
+                }
+            }
+            boolean banned = s.bans().contains(card.id());
+            boolean voted = mine.contains(card.id());
+            boolean hov = c.hover(cx, Math.max(cy, top), CardFace.W, Math.min(cy + CardFace.H, top + areaH) - Math.max(cy, top));
+            boolean inv = Ui.first(c.since("card:" + card.id()));
+            g.pose().pushMatrix();
+            g.pose().translate(cx, cy - (hov ? 2 : 0));
+            float fade = Ui.fade;
+            if (banned) {
+                Ui.fade = fade * 0.55F;
+            }
+            CardFace.draw(g, font, card, inv);
+            Ui.fade = fade;
+            if (banned) {
+                Ui.stripes(g, 1, 1, CardFace.W - 2, CardFace.H - 14, Ui.alpha(Ui.MAG, 0.35F), 0);
+                Ui.fill(g, 0, CardFace.H - 13, CardFace.W, CardFace.H, Ui.MAG);
+                Ui.textCentered(g, font, Ui.fit(font, tr("lobby.cards.banned"), CardFace.W - 4), CardFace.W / 2, CardFace.H - 11, Ui.INK, false);
+            }
+            if (votes > 0) {
+                String v = "×" + votes;
+                Ui.plate(g, -2, -2, font.width(v) + 6, 11, Ui.MAG, 2);
+                Ui.text(g, font, v, 1, 0, Ui.INK, false);
+            }
+            if (voted) {
+                Ui.frame(g, -1, -1, CardFace.W + 2, CardFace.H + 2, c.acc(Ui.LIME));
+                Ui.diamond(g, CardFace.W - 5, 5, 3, c.acc(Ui.LIME));
+            } else if (hov) {
+                Ui.frame(g, -1, -1, CardFace.W + 2, CardFace.H + 2, Ui.alpha(Ui.LIME, 0.7F));
+            }
+            g.pose().popMatrix();
+            int hy0 = Math.max(cy, top);
+            int hy1 = Math.min(cy + CardFace.H, top + areaH);
+            if (hy1 > hy0) {
+                c.hit(cx, hy0, cx + CardFace.W, hy1, () -> {
+                    c.mark("card:" + card.id());
+                    if (isHost) {
+                        LobbyScreen.send(new LobbyActionPayload(Kind.DECIDE_BAN, card.id(), banned ? 0 : 1));
+                    } else {
+                        LobbyScreen.send(new LobbyActionPayload(Kind.VOTE_BAN, card.id(), voted ? 0 : 1));
+                    }
+                });
+            }
+        }
+        g.disableScissor();
+        if (maxScroll > 0) {
+            int th = Math.max(10, Math.round(areaH * (float) areaH / contentH));
+            int ty = top + Math.round((areaH - th) * scroll / (float) maxScroll);
+            Ui.fill(g, x + w + 1, top, x + w + 2, top + areaH, Ui.alpha(Ui.PAPER, 0.08F));
+            Ui.fill(g, x + w, ty, x + w + 3, ty + th, c.acc(Ui.LIME));
+        }
+    }
+
+    // ---------------------------------------------------------------- parameters
+
+    private void params(GuiGraphicsExtractor g, LobbyStatePayload s, int x, int y, int w, int h) {
+        Font font = c.font();
+        Member me = LobbyScreen.find(s, c.self());
+        SyncConfigPayload sync = ClientGameStatus.latest();
+        LobbyParam[] all = LobbyParam.values();
+        int rowH = Math.max(24, Math.min(34, (h - (all.length - 1) * 4) / all.length));
+        int labelW = Math.min(86, w / 4);
+        int chips = LobbyParam.TIERS + 1;
+        int chipW = (w - labelW - (chips - 1) * 4) / chips;
+        for (int r = 0; r < all.length; r++) {
+            LobbyParam p = all[r];
+            int ry = y + r * (rowH + 4);
+            String id = p.name().toLowerCase(Locale.ROOT);
+            Ui.textFit(g, font, tr("lobby.param." + id), x, ry + 3, labelW - 6, Ui.PAPER, false);
+            Ui.textFit(g, font, tr("lobby.param.current", currentLabel(p, sync)), x, ry + 14, labelW - 6, Ui.DIM, false);
+            int decided = s.params().get(p.ordinal());
+            int mine = me == null ? -1 : me.params().get(p.ordinal());
+            for (int t = -1; t < LobbyParam.TIERS; t++) {
+                int tier = t;
+                int cx = x + labelW + (t + 1) * (chipW + 4);
+                List<Member> voters = new ArrayList<>();
+                if (tier >= 0) {
+                    for (Member m : s.members()) {
+                        if (m.params().get(p.ordinal()) == tier) {
+                            voters.add(m);
+                        }
+                    }
+                }
+                boolean isDecided = decided == tier;
+                boolean isMine = tier >= 0 && mine == tier;
+                boolean hov = c.hover(cx, ry, chipW, rowH);
+                boolean inv = Ui.first(c.since("param:" + id + ":" + tier));
+                int fill = inv ? Ui.PAPER : isDecided ? c.acc(Ui.LIME) : hov ? Ui.PANEL2 : Ui.PANEL;
+                Ui.plate(g, cx, ry, chipW, rowH, fill, 3);
+                int ink = inv || isDecided ? Ui.INK : Ui.PAPER;
+                String label = tier < 0 ? tr("lobby.param.keep") : tierLabel(p, tier);
+                Ui.textFit(g, font, label, cx + 5, ry + 3, chipW - 8, ink, false);
+                if (tier >= 0) {
+                    Ui.text(g, font, String.valueOf(voters.size()), cx + 5, ry + rowH - 11, isDecided ? Ui.INK : Ui.DIM, false);
+                    faces(g, voters, cx + 13, ry + rowH - 11, chipW - 16);
+                }
+                if (isMine) {
+                    Ui.frame(g, cx, ry, chipW, rowH, isDecided ? Ui.INK : c.acc(Ui.LIME));
+                } else if (hov && !isDecided) {
+                    Ui.frame(g, cx, ry, chipW, rowH, Ui.alpha(Ui.LIME, 0.7F));
+                }
+                c.hit(cx, ry, cx + chipW, ry + rowH, () -> {
+                    c.mark("param:" + id + ":" + tier);
+                    if (c.host(s)) {
+                        LobbyScreen.send(new LobbyActionPayload(Kind.DECIDE_PARAM, p.name(), tier));
+                    } else {
+                        LobbyScreen.send(new LobbyActionPayload(Kind.VOTE_PARAM, p.name(), isMine ? -1 : tier));
+                    }
+                });
+            }
+        }
+    }
+
+    static String tierLabel(LobbyParam p, int tier) {
+        return switch (p) {
+            case PREPARING -> tr("lobby.param.seconds", p.value(tier));
+            case RUNNER_LIVES -> tr("lobby.param.lives", p.value(tier));
+            case PACE -> tr("console.rules.pace." + LobbyParam.PACES[tier]);
+        };
+    }
+
+    /** The setting as the config the server last sent has it. */
+    static String currentLabel(LobbyParam p, SyncConfigPayload sync) {
+        if (sync == null) {
+            return "-";
+        }
+        return switch (p) {
+            case PREPARING -> tr("lobby.param.seconds", sync.config().preparingSeconds());
+            case RUNNER_LIVES -> tr("lobby.param.lives", sync.config().runnerLives());
+            case PACE -> tr("console.rules.pace." + sync.config().wildcardPace());
+        };
+    }
+
+    // ---------------------------------------------------------------- ready
+
+    private void ready(GuiGraphicsExtractor g, LobbyStatePayload s, int x, int y, int w, int h) {
+        Font font = c.font();
+        int lw = w * 11 / 20;
+        Ui.plate(g, x, y, lw - 4, h, Ui.PANEL, 4);
+        SyncConfigPayload sync = ClientGameStatus.latest();
+        List<String[]> rows = new ArrayList<>();
+        rows.add(new String[]{tr("lobby.summary.format"),
+                s.format() >= RulePresets.KEEP ? tr("lobby.format.keep") : tr("console.rules.preset." + s.format())});
+        List<String> bans = new ArrayList<>();
+        for (String id : s.bans()) {
+            bans.add(CardFace.name(id));
+        }
+        rows.add(new String[]{tr("lobby.summary.bans"), bans.isEmpty() ? tr("lobby.summary.none") : String.join(tr("common.list_separator"), bans)});
+        for (LobbyParam p : LobbyParam.values()) {
+            int tier = s.params().get(p.ordinal());
+            rows.add(new String[]{tr("lobby.param." + p.name().toLowerCase(Locale.ROOT)),
+                    tier >= 0 ? tierLabel(p, tier) : tr("lobby.summary.unchanged", currentLabel(p, sync))});
+        }
+        int[] sides = new int[3];
+        for (Member m : s.members()) {
+            sides["hunter".equals(m.role()) ? 0 : "runner".equals(m.role()) ? 1 : 2]++;
+        }
+        rows.add(new String[]{tr("lobby.summary.sides"), tr("lobby.summary.sides.value", sides[0], sides[1], sides[2])});
+        int keyW = 0;
+        for (String[] row : rows) {
+            keyW = Math.max(keyW, font.width(row[0]));
+        }
+        keyW = Math.min(keyW, (lw - 20) / 2);
+        int ly = y + 6;
+        for (int i = 0; i < rows.size() && ly + 9 <= y + h; i++) {
+            // The summary lines arrive one frame apart after the step is uncovered, each 6, 2, then 0 pixels right.
+            int e = Math.round(Ui.steps(c.sinceReveal() - (long) (i * Ui.FRAME_MS), 1, 6.0F, 2.0F, 0.0F));
+            Ui.textFit(g, font, rows.get(i)[0], x + 8, ly, keyW, Ui.DIM, false);
+            Ui.textFit(g, font, rows.get(i)[1], x + 14 + keyW + e, ly, lw - keyW - 30, Ui.PAPER, false);
+            ly += 12;
+        }
+        int rx = x + lw + 2;
+        int rw = w - lw - 2;
+        Ui.plate(g, rx, y, rw, h, Ui.PANEL, 4);
+        int ready = 0;
+        int total = 0;
+        for (Member m : s.members()) {
+            if (!"none".equals(m.role())) {
+                total++;
+                if (m.ready()) {
+                    ready++;
+                }
+            }
+        }
+        Ui.text(g, font, tr("lobby.ready.count", ready, total), rx + 8, y + 6, ready == total && total > 0 ? c.acc(Ui.LIME) : Ui.PAPER, false);
+        int my = y + 19;
+        for (Member m : s.members()) {
+            if (my + 10 > y + h) {
+                break;
+            }
+            boolean spectator = "none".equals(m.role());
+            int drop = Math.round(Ui.steps(c.since("member:" + m.id()), 1, 6.0F, 2.0F, 0.0F));
+            Ui.fill(g, rx + 4, my - drop, rx + 6, my + 9 - drop, spectator ? Ui.DIM : ConsoleScreen.teamColor(m.role()));
+            Ui.face(g, m.name(), rx + 9, my + 1 - drop, 1);
+            String tag = spectator ? tr("lobby.side.none") : tr(m.ready() ? "lobby.tag.ready" : "lobby.tag.waiting");
+            int tw = font.width(tag);
+            Ui.textFit(g, font, m.name(), rx + 20, my + 1, rw - 30 - tw, spectator ? Ui.MUTED : Ui.PAPER, false);
+            Ui.text(g, font, tag, rx + rw - 6 - tw, my + 1, m.ready() ? c.acc(Ui.LIME) : Ui.DIM, false);
+            my += 12;
+        }
+    }
+
+    private static String tr(String key, Object... args) {
+        return LobbyScreen.tr(key, args);
+    }
+}

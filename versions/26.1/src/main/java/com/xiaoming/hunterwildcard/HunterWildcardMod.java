@@ -30,6 +30,8 @@ public class HunterWildcardMod implements ModInitializer {
         com.xiaoming.hunterwildcard.network.CardHintsPayload.registerType();
         com.xiaoming.hunterwildcard.network.FxBurstPayload.registerType();
         com.xiaoming.hunterwildcard.network.FxMarksPayload.registerType();
+        com.xiaoming.hunterwildcard.network.LobbyStatePayload.registerType();
+        com.xiaoming.hunterwildcard.network.LobbyActionPayload.registerType();
         com.xiaoming.hunterwildcard.fx.FxMarks.register();
         HunterWildcardPackets.registerServerReceivers();
         com.xiaoming.hunterwildcard.wildcard.rules.PearlFrenzyRule.registerEvents();
@@ -40,6 +42,8 @@ public class HunterWildcardMod implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(com.xiaoming.hunterwildcard.wildcard.rules.WorldTiltPhysics::tick);
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> com.xiaoming.hunterwildcard.wildcard.rules.WorldTiltPhysics.clear());
         GameManager.getInstance().registerEvents();
+        // After the game manager: the lobby's tick sees the state the game's tick left.
+        com.xiaoming.hunterwildcard.lobby.LobbyManager.getInstance().register();
         // After the game manager: the signpost blocks the vanilla eye only once the card has handled the use.
         com.xiaoming.hunterwildcard.wildcard.rules.SignpostRule.registerEvents();
         com.xiaoming.hunterwildcard.wildcard.rules.SafetyNetRule.registerEvents();

@@ -58,11 +58,21 @@ public class HunterWildcardKeyBindings {
                     continue;
                 }
 
-                // The key always opens the panel; the status HUD toggle lives on the panel's GAME page.
-                client.setScreen(com.xiaoming.hunterwildcard.client.console.ConsoleScreen.open());
+                // The key opens the lobby while one is open, the panel otherwise; the status HUD toggle lives on the
+                // panel's GAME page.
+                if (com.xiaoming.hunterwildcard.client.lobby.LobbyClient.isOpen()) {
+                    com.xiaoming.hunterwildcard.client.lobby.LobbyClient.reopen(client);
+                } else {
+                    client.setScreen(com.xiaoming.hunterwildcard.client.console.ConsoleScreen.open());
+                }
                 com.xiaoming.hunterwildcard.client.console.Sfx.open();
             }
         });
+    }
+
+    /** True when {@code input} is the key bound to the panel (it also closes the lobby). */
+    public static boolean isPanelKey(net.minecraft.client.input.KeyEvent input) {
+        return openPanelKey != null && openPanelKey.matches(input);
     }
 
     /** True when {@code input} is the key bound to the shop (it also closes the shop). */
@@ -72,6 +82,10 @@ public class HunterWildcardKeyBindings {
 
     public static String duelWatchKeyName() {
         return duelWatchKey == null ? "V" : duelWatchKey.getTranslatedKeyMessage().getString();
+    }
+
+    public static String panelKeyName() {
+        return openPanelKey == null ? "M" : openPanelKey.getTranslatedKeyMessage().getString();
     }
 
     public static String hudKeyName(){return toggleHudKey==null?"H":toggleHudKey.getTranslatedKeyMessage().getString();}
