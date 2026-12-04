@@ -88,7 +88,7 @@ final class StartAct implements Act {
             Ui.text(g, font, lines.get(l), tx, y + 7 + l * 10, Ui.PAPER, false);
         }
         String side = s.side();
-        if (i == 0 && side != null && row) {
+        if (i == 1 && side != null && row) {
             String team = IntroScreen.tr("console.team." + side);
             String note = IntroScreen.tr("intro.start.side_note", team);
             int ny = y + h - 13;
