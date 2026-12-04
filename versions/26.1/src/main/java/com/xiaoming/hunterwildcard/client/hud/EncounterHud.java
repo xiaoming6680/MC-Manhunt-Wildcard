@@ -16,7 +16,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  * <ul>
  * <li>Reveal, when this player joins a fight: a paper cut line crosses the upper third for one frame, then a magenta
  * slab slides in from the left fast-then-slow with the card's icon and name, under an ink tag naming the deck. It holds
- * for a second and a half and folds in three steps.</li>
+ * for a second and a half and folds in three steps. While a situation card's reveal is on screen too, the band runs
+ * below that card instead.</li>
  * <li>Strip, while the fight runs: centred under the compass rail and its chips, within their width, so it never runs
  * under the situation card beside them; whatever hangs below the rail (the boss bars, the countdown and reveal of a
  * situation card) moves down for it. A magenta head with the icon and the name; the fighters' faces, hunters in red
@@ -37,6 +38,11 @@ public final class EncounterHud {
     private static final float FUSE_WARN_TICKS = 100.0F;
 
     private static long revealFor = -100_000L;
+    /**
+     * Centre of the reveal's band once a situation card's reveal has shared the screen with it (0 until then): the band
+     * moves below that card and stays there for the rest of the reveal, so it moves at most once.
+     */
+    private static int revealLowY;
     private static long endedFor = -100_000L;
     private static float lastCalm;
     private static long refillAt = -100_000L;
@@ -47,6 +53,7 @@ public final class EncounterHud {
 
     public static void reset() {
         revealFor = -100_000L;
+        revealLowY = 0;
         endedFor = -100_000L;
         lastCalm = 0.0F;
         refillAt = -100_000L;
@@ -92,7 +99,10 @@ public final class EncounterHud {
         return !EncounterClient.memberCard().isEmpty() && dt >= 0 && dt <= REVEAL_HOLD_MS + 200;
     }
 
-    /** The reveal, over the play area; drawn after the round's own bands. */
+    /**
+     * The reveal, over the play area; drawn after the round's own bands and after a situation card's reveal, whose
+     * bottom {@link HudFrame#revealBottom} then holds: while that card is on screen the band runs below it.
+     */
     static void renderReveal(HudFrame f) {
         if (!revealing(f.now)) {
             return;
@@ -101,16 +111,25 @@ public final class EncounterHud {
         long dt = f.now - EncounterClient.joinedAt();
         if (revealFor != EncounterClient.joinedAt()) {
             revealFor = EncounterClient.joinedAt();
+            revealLowY = 0;
             Sfx.play(Sfx.FIGHT, 0.6F);
         }
         GuiGraphicsExtractor g = f.g;
         Font font = f.font;
+        int sw = Math.round(Math.min(f.gw * 0.5F, 190.0F));
+        int sh = 22;
+        if (f.revealBottom > 0) {
+            // Clear of the card's description: the deck tag above the slab, then the slab's upper half.
+            revealLowY = Math.max(revealLowY, f.revealBottom + 16 + sh / 2);
+        }
         int bandY = Math.round(f.gh * 0.3F);
+        if (revealLowY > 0) {
+            // Above the hotbar and the status bars even on a short screen.
+            bandY = Math.min(Math.max(bandY, revealLowY), f.gh - 70);
+        }
         if (Ui.first(dt)) {
             Ui.fill(g, 0, bandY - 1, f.gw, bandY + 1, Ui.PAPER);
         }
-        int sw = Math.round(Math.min(f.gw * 0.5F, 190.0F));
-        int sh = 22;
         float open = dt < REVEAL_HOLD_MS ? 1.0F : Ui.steps(dt - REVEAL_HOLD_MS, 2, 0.6F, 0.25F, 0.0F);
         int h = Math.round(sh * open);
         if (h <= 0) {
