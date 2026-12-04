@@ -1,25 +1,40 @@
 package com.xiaoming.hunterwildcard.prepare;
 
 import com.xiaoming.hunterwildcard.game.GameContext;
+import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Relative;
 import net.minecraft.world.level.Level;
 
+/**
+ * Keeps every hunter inside a circle around the spot where the preparation began.
+ *
+ * <p>Clients with this mod draw the circle as a fence ({@code BoundaryFenceClient}); the boundaries are sent at the
+ * start, again every second (players who join mid-countdown, a changed radius) and as an empty list when they end.
+ * Players whose client cannot receive them still see the old ring of particles.</p>
+ */
 public class HunterBoundaryManager {
     private static final int PARTICLE_INTERVAL_TICKS = 10;
+    private static final int SYNC_INTERVAL_TICKS = 20;
     private static final int BOUNDARY_PARTICLE_POINTS = 32;
 
     private final Map<UUID, BoundaryPosition> centers = new HashMap<>();
     private final Map<UUID, BoundaryPosition> lastLegalPositions = new HashMap<>();
     private int visualTicks;
+    private int syncTicks;
+    /** The server the fences were sent on, while clients may still show them. */
+    private MinecraftServer syncedServer;
 
     public void start(GameContext context) {
         clear();
@@ -31,10 +46,13 @@ public class HunterBoundaryManager {
             recordCenter(hunter);
             hunter.sendSystemMessage(HunterWildcardText.translatable("msg.prepare.boundary_created"), false);
         }
+        sync(context);
     }
 
     public void tick(GameContext context) {
         if (!context.getConfig().hunterPrepareBoundaryEnabled) {
+            // Switched off during the countdown: take the fences down once.
+            removeFences();
             return;
         }
 
@@ -65,17 +83,51 @@ public class HunterBoundaryManager {
         if (showBoundary) {
             visualTicks = PARTICLE_INTERVAL_TICKS;
         }
+        if (--syncTicks <= 0) {
+            sync(context);
+        }
     }
 
     public void remove(ServerPlayer player) {
         centers.remove(player.getUUID());
         lastLegalPositions.remove(player.getUUID());
+        // The next tick sends the list without this hunter.
+        syncTicks = 0;
     }
 
     public void clear() {
+        removeFences();
         centers.clear();
         lastLegalPositions.clear();
         visualTicks = 0;
+        syncTicks = 0;
+    }
+
+    /** Sends every hunter's boundary to every player, so runners and spectators see where the hunters are held. */
+    private void sync(GameContext context) {
+        syncTicks = SYNC_INTERVAL_TICKS;
+        int radius = Math.max(1, context.getConfig().hunterPrepareBoundaryRadius);
+        List<HunterWildcardPackets.PrepareBoundary> boundaries = new ArrayList<>(centers.size());
+        for (Map.Entry<UUID, BoundaryPosition> entry : centers.entrySet()) {
+            BoundaryPosition center = entry.getValue();
+            boundaries.add(new HunterWildcardPackets.PrepareBoundary(entry.getKey(),
+                    center.worldKey.identifier().toString(), center.x, center.y, center.z, radius));
+        }
+        MinecraftServer server = context.getServer();
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            HunterWildcardPackets.sendPrepareBoundaries(player, boundaries);
+        }
+        syncedServer = server;
+    }
+
+    private void removeFences() {
+        if (syncedServer == null) {
+            return;
+        }
+        for (ServerPlayer player : syncedServer.getPlayerList().getPlayers()) {
+            HunterWildcardPackets.sendPrepareBoundaries(player, List.of());
+        }
+        syncedServer = null;
     }
 
     private void recordCenter(ServerPlayer hunter) {
@@ -107,19 +159,31 @@ public class HunterBoundaryManager {
         }
     }
 
+    /** The old ring of particles at the hunter's height, only for players whose client does not draw the fence. */
     private void spawnBoundaryParticles(ServerPlayer hunter, BoundaryPosition center, double radius) {
         if (!hunter.level().dimension().equals(center.worldKey)) {
             return;
         }
 
         ServerLevel world = hunter.level();
+        List<ServerPlayer> viewers = new ArrayList<>();
+        for (ServerPlayer viewer : world.players()) {
+            if (!HunterWildcardPackets.canReceivePrepareBoundaries(viewer)) {
+                viewers.add(viewer);
+            }
+        }
+        if (viewers.isEmpty()) {
+            return;
+        }
         double y = hunter.getY() + 0.15;
         int points = radius <= 12.0 ? 20 : BOUNDARY_PARTICLE_POINTS;
         for (int i = 0; i < points; i++) {
             double angle = (Math.PI * 2.0 * i) / points;
             double x = center.x + Math.cos(angle) * radius;
             double z = center.z + Math.sin(angle) * radius;
-            world.sendParticles(ParticleTypes.END_ROD, x, y, z, 1, 0.0, 0.02, 0.0, 0.0);
+            for (ServerPlayer viewer : viewers) {
+                world.sendParticles(viewer, ParticleTypes.END_ROD, false, false, x, y, z, 1, 0.0, 0.02, 0.0, 0.0);
+            }
         }
     }
 
