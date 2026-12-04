@@ -730,11 +730,12 @@ public final class NewWildcardsClientGameTest implements FabricClientGameTest {
 
     // ---------------------------------------------------------------- rules page
 
-    /** The new switch on the rules page, at a small and a large GUI. */
+    /** The adaptive draw and encounter card switches on the rules page, at a small and a large GUI. */
     private static void rulesPage(ClientGameTestContext c) {
         int scale = c.computeOnClient(client -> client.options.guiScale().get());
-        // Width, height, GUI scale, and where the adaptive draw chip sits on that screen (so its tooltip is captured).
-        for (int[] size : new int[][]{{854, 480, 0, 790, 395}, {1920, 1080, 3, 1780, 592}}) {
+        // Width, height, GUI scale, then where the adaptive draw chip and the encounter card chip sit on that screen
+        // (so their tooltips are captured).
+        for (int[] size : new int[][]{{854, 480, 0, 690, 395, 790, 395}, {1920, 1080, 3, 1360, 592, 1780, 592}}) {
             c.getInput().resizeWindow(size[0], size[1]);
             c.runOnClient(client -> {
                 client.options.guiScale().set(size[2]);
@@ -745,6 +746,9 @@ public final class NewWildcardsClientGameTest implements FabricClientGameTest {
             c.getInput().setCursorPos(size[3], size[4]);
             c.waitTicks(40);
             c.takeScreenshot("rules-adaptive-draw-" + size[0]);
+            c.getInput().setCursorPos(size[5], size[6]);
+            c.waitTicks(40);
+            c.takeScreenshot("rules-encounter-cards-" + size[0]);
             c.runOnClient(client -> client.setScreen(null));
         }
         c.runOnClient(client -> client.options.guiScale().set(scale));
