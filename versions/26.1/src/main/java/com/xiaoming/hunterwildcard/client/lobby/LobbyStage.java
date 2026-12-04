@@ -548,6 +548,17 @@ final class LobbyStage {
         };
     }
 
+    /** The format the host picked, as the summary and the countdown show it. */
+    static String formatLabel(LobbyStatePayload s) {
+        return s.format() >= RulePresets.KEEP ? tr("lobby.format.keep") : tr("console.rules.preset." + s.format());
+    }
+
+    /** The tier the host picked for a parameter, or the setting as it stays when none was picked. */
+    static String paramLabel(LobbyParam p, LobbyStatePayload s, SyncConfigPayload sync) {
+        int tier = s.params().get(p.ordinal());
+        return tier >= 0 ? tierLabel(p, tier) : tr("lobby.summary.unchanged", currentLabel(p, sync));
+    }
+
     /** The setting as the config the server last sent has it. */
     static String currentLabel(LobbyParam p, SyncConfigPayload sync) {
         if (sync == null) {
@@ -568,17 +579,14 @@ final class LobbyStage {
         Ui.plate(g, x, y, lw - 4, h, Ui.PANEL, 4);
         SyncConfigPayload sync = ClientGameStatus.latest();
         List<String[]> rows = new ArrayList<>();
-        rows.add(new String[]{tr("lobby.summary.format"),
-                s.format() >= RulePresets.KEEP ? tr("lobby.format.keep") : tr("console.rules.preset." + s.format())});
+        rows.add(new String[]{tr("lobby.summary.format"), formatLabel(s)});
         List<String> bans = new ArrayList<>();
         for (String id : s.bans()) {
             bans.add(CardFace.name(id));
         }
         rows.add(new String[]{tr("lobby.summary.bans"), bans.isEmpty() ? tr("lobby.summary.none") : String.join(tr("common.list_separator"), bans)});
         for (LobbyParam p : LobbyParam.values()) {
-            int tier = s.params().get(p.ordinal());
-            rows.add(new String[]{tr("lobby.param." + p.name().toLowerCase(Locale.ROOT)),
-                    tier >= 0 ? tierLabel(p, tier) : tr("lobby.summary.unchanged", currentLabel(p, sync))});
+            rows.add(new String[]{tr("lobby.param." + p.name().toLowerCase(Locale.ROOT)), paramLabel(p, s, sync)});
         }
         int[] sides = new int[3];
         for (Member m : s.members()) {
