@@ -32,6 +32,8 @@
     "CardItemBundleMixin",
     "CardItemMenuMixin",
     "CardItemAdvancementMixin",
+    "CardItemRecipeMixin",
+    "DragonShrunkPlayerMixin",
     "StayAwaySwordDragonMixin",
     "DisplayInvoker",
     "BlockDisplayInvoker"
