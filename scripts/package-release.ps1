@@ -26,6 +26,9 @@ foreach ($target in $targets) {
         if ($zip.Entries.FullName -match '^com/xiaoming/hunterwildcard/test/') {
             throw "Test classes must not be included in $source"
         }
+        if ($zip.Entries.FullName -match '^assets/hunterwildcard_bgm/') {
+            throw "Private background music must not be included in $source; rebuild it with -PnoBgm"
+        }
     } finally { $zip.Dispose() }
 }
 $destination = Join-Path $repo "dist/$Version"

@@ -70,3 +70,6 @@ serverGameTest/
 debug/
 screenshots/
 !screenshot/
+
+# Private background music (third-party, never committed or published; see scripts/make_music_assets.py)
+private/

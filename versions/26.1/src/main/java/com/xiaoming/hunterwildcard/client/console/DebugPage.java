@@ -1,6 +1,8 @@
 package com.xiaoming.hunterwildcard.client.console;
 
 import com.xiaoming.hunterwildcard.client.ClientGameStatus;
+import com.xiaoming.hunterwildcard.client.music.MusicDirector;
+import com.xiaoming.hunterwildcard.client.music.Track;
 import com.xiaoming.hunterwildcard.game.GameState;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
@@ -277,11 +279,33 @@ final class DebugPage {
             int bw = Math.max(84, c.font().width(stop) + 16);
             c.btn(c.g(), "debug:stopSounds", p[0] + cw - 8 - bw, p[1], bw, CELL_H, stop, false, false, false, Ui.MAG,
                     DebugPreviews::stopSounds);
+            String stopMusic = ConsoleScreen.tr("console.debug.stop_music");
+            int mw = Math.max(84, c.font().width(stopMusic) + 16);
+            c.btn(c.g(), "debug:stopMusic", p[0] + cw - 8 - bw - GAP - mw, p[1], mw, CELL_H, stopMusic, false,
+                    !MusicDirector.available(), false, Ui.MAG, MusicDirector::silence);
         }));
         soundGroup(items, cw, "ui", DebugPreviews.UI_SOUNDS);
         soundGroup(items, cw, "world", DebugPreviews.WORLD_SOUNDS);
         soundGroup(items, cw, "ambient", DebugPreviews.AMBIENT_SOUNDS);
+        musicGroup(items, cw);
         return items;
+    }
+
+    /** The mod's music, each track on its own; builds without the music say so and keep the buttons off. */
+    private void musicGroup(List<Item> items, int cw) {
+        Track[] tracks = Track.values();
+        boolean available = MusicDirector.available();
+        items.add(group(ConsoleScreen.tr("console.debug.sounds.music"), tracks.length));
+        if (!available) {
+            items.add(new Item(CELL_H, p -> Ui.textFit(c.g(), c.font(), ConsoleScreen.tr("console.debug.music.missing"),
+                    p[0], p[1] + 3, cw - 8, Ui.DIM, false)));
+        }
+        rows(items, cw, tracks.length, (i, x, y, w) -> {
+            Track track = tracks[i];
+            c.btn(c.g(), "debug:music:" + track.key(), x, y, w, CELL_H,
+                    Ui.fit(c.font(), ConsoleScreen.tr("console.debug.music." + track.key()), w - 10), false, !available,
+                    false, 0, () -> MusicDirector.preview(track));
+        });
     }
 
     private void soundGroup(List<Item> items, int cw, String group, List<String> sounds) {

@@ -44,7 +44,11 @@
     "client.TiltEscapeMixin",
     "client.TiltOverlayMixin",
     "client.TiltModelMixin",
-    "client.ScreenFxMixin"
+    "client.ScreenFxMixin",
+    "client.MusicChannelMixin",
+    "client.MusicEngineMixin",
+    "client.MusicManagerMixin",
+    "client.SoundManagerAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

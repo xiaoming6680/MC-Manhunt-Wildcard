@@ -26,6 +26,8 @@ public final class DisplayPreferences {
 
     public int version;
     public boolean compact = true, reducedMotion = false, killFlash = true, statusHud = true;
+    /** The mod's own music in the menus, the lobby and the round result (only builds that carry the music have it). */
+    public boolean modMusic = true;
     public float scale = 1.0F;
     public int opacity = 85, inset = 6, feedbackHoldSeconds = 4;
 

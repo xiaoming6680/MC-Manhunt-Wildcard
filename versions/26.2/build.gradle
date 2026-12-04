@@ -16,6 +16,9 @@ dependencies {
     implementation "net.fabricmc.fabric-api:fabric-api:${apiVersions[minecraft_version]}"
 }
 sourceSets.main.resources.setSrcDirs(['../26.1/src/main/resources', '../../src/main/resources'])
+// Private background music, as in versions/26.1/build.gradle.
+def bgmDir = file('../../private/bgm')
+if (bgmDir.isDirectory() && !project.hasProperty('noBgm')) sourceSets.main.resources.srcDir bgmDir
 processResources {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     inputs.property 'version', project.version

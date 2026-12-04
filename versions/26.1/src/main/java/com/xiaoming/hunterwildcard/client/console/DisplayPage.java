@@ -1,7 +1,9 @@
 package com.xiaoming.hunterwildcard.client.console;
 
 import com.xiaoming.hunterwildcard.client.key.HunterWildcardKeyBindings;
+import com.xiaoming.hunterwildcard.client.music.MusicDirector;
 import com.xiaoming.hunterwildcard.client.ui.DisplayPreferences;
+import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -78,7 +80,7 @@ final class DisplayPage {
         ConsoleScreen.NumSpec holdSpec = new ConsoleScreen.NumSpec(holdLabel, true, null,
                 DisplayPreferences.HOLD_MIN, DisplayPreferences.HOLD_MAX);
         String px = ConsoleScreen.tr("console.display.unit_px");
-        return List.of(
+        List<Row> rows = new ArrayList<>(List.of(
                 new Row(ConsoleScreen.tr("console.display.hud_scale"), null, (g, x, y, w, h) -> c.slider(g, "display:hudScale", x, y, w, h,
                         Math.round(p.scale * 100), DisplayPreferences.SCALE_MIN, DisplayPreferences.SCALE_MAX, "%",
                         v -> change(() -> p.scale = v / 100.0F))),
@@ -98,7 +100,14 @@ final class DisplayPage {
                 new Row(ConsoleScreen.tr("console.display.status_hud"),
                         ConsoleScreen.tr("console.display.status_hud_desc", HunterWildcardKeyBindings.hudKeyName()),
                         (g, x, y, w, h) -> c.toggle(g, "display:statusHud", x, y, w, h,
-                                p.statusHud, false, on -> change(() -> p.statusHud = on))));
+                                p.statusHud, false, on -> change(() -> p.statusHud = on)))));
+        // Only builds that carry the music have something to switch.
+        if (MusicDirector.available()) {
+            rows.add(new Row(ConsoleScreen.tr("console.display.music"), ConsoleScreen.tr("console.display.music_desc"),
+                    (g, x, y, w, h) -> c.toggle(g, "display:music", x, y, w, h,
+                            p.modMusic, false, on -> change(() -> p.modMusic = on))));
+        }
+        return rows;
     }
 
     /** Scrollable form: group titles and field rows, the fields sliding in one after another. */
@@ -227,6 +236,7 @@ final class DisplayPage {
         p.reducedMotion = d.reducedMotion;
         p.killFlash = d.killFlash;
         p.statusHud = d.statusHud;
+        p.modMusic = d.modMusic;
         if (p.save()) {
             c.status(ConsoleScreen.tr("console.display.status.reset"), Ui.LIME);
         } else {
@@ -236,6 +246,6 @@ final class DisplayPage {
 
     private static String snapshot(DisplayPreferences p) {
         return p.scale + "|" + p.opacity + "|" + p.inset + "|" + p.feedbackHoldSeconds + "|" + p.reducedMotion + "|" + p.killFlash
-                + "|" + p.statusHud;
+                + "|" + p.statusHud + "|" + p.modMusic;
     }
 }

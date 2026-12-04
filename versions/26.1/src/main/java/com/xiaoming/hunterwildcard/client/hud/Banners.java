@@ -1,7 +1,9 @@
 package com.xiaoming.hunterwildcard.client.hud;
 
 import com.xiaoming.hunterwildcard.client.ClientGameStatus;
+import com.xiaoming.hunterwildcard.client.console.ConsoleScreen;
 import com.xiaoming.hunterwildcard.client.console.Sfx;
+import com.xiaoming.hunterwildcard.client.music.MusicDirector;
 import com.xiaoming.hunterwildcard.client.console.Ui;
 import com.xiaoming.hunterwildcard.client.key.HunterWildcardKeyBindings;
 import com.xiaoming.hunterwildcard.game.GameState;
@@ -54,6 +56,7 @@ final class Banners {
         slamAt = -100_000L;
         lastDigit = -1;
         result = false;
+        MusicDirector.end(MusicDirector.Scene.RESULT_WIN, MusicDirector.Scene.RESULT_LOSE);
     }
 
     static boolean versusShown() {
@@ -86,6 +89,7 @@ final class Banners {
             resultOutAt = Ui.now();
         }
         result = false;
+        MusicDirector.end(MusicDirector.Scene.RESULT_WIN, MusicDirector.Scene.RESULT_LOSE);
     }
 
     /** Victory notice from the server: winning side and the short reason (a spec). */
@@ -104,6 +108,12 @@ final class Banners {
         runnersWon = runnersWin;
         reason = text;
         Sfx.play(Sfx.END, 0.7F);
+        // The result music is the player's own side's: winning or losing. Spectators hear none.
+        String role = ConsoleScreen.role();
+        if (!"none".equals(role)) {
+            MusicDirector.cue("runner".equals(role) == runnersWin
+                    ? MusicDirector.Scene.RESULT_WIN : MusicDirector.Scene.RESULT_LOSE);
+        }
     }
 
     private static void teams(SyncConfigPayload sync) {

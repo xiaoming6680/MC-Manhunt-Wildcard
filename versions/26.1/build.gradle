@@ -16,6 +16,10 @@ dependencies {
     implementation "net.fabricmc.fabric-api:fabric-api:${apiVersions[minecraft_version]}"
 }
 sourceSets.main.resources.srcDir '../../src/main/resources'
+// Private background music (third-party): included when private/bgm exists, left out with -PnoBgm.
+// It is never committed; scripts/package-release.ps1 refuses JARs that contain it.
+def bgmDir = file('../../private/bgm')
+if (bgmDir.isDirectory() && !project.hasProperty('noBgm')) sourceSets.main.resources.srcDir bgmDir
 processResources {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     inputs.property 'version', project.version

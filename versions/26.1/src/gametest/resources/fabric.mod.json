@@ -17,7 +17,8 @@
       "com.xiaoming.hunterwildcard.test.NewWildcardsClientGameTest",
       "com.xiaoming.hunterwildcard.test.CardTuningClientGameTest",
       "com.xiaoming.hunterwildcard.test.ShopClientGameTest",
-      "com.xiaoming.hunterwildcard.test.DebugPageClientGameTest"
+      "com.xiaoming.hunterwildcard.test.DebugPageClientGameTest",
+      "com.xiaoming.hunterwildcard.test.MusicClientGameTest"
     ]
   },
   "depends": {

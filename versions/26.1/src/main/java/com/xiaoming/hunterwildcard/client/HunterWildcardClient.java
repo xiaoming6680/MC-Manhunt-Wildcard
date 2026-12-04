@@ -26,6 +26,7 @@ public class HunterWildcardClient implements ClientModInitializer {
         });
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(c -> com.xiaoming.hunterwildcard.client.ui.ConfigDraft.tick());
         GameHud.register();
+        com.xiaoming.hunterwildcard.client.music.MusicDirector.register();
         com.xiaoming.hunterwildcard.client.render.SupplyDropsClient.register();
         com.xiaoming.hunterwildcard.client.render.WorldFxClient.register();
         com.xiaoming.hunterwildcard.client.render.BoundaryFenceClient.register();
