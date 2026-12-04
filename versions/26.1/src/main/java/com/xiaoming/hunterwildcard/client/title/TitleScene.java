@@ -8,6 +8,7 @@ import com.xiaoming.hunterwildcard.client.music.Rhythm;
 import com.xiaoming.hunterwildcard.wildcard.WildcardCatalog;
 import java.util.List;
 import net.minecraft.SharedConstants;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
@@ -19,7 +20,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  * <li>the floor grid under the horizon comes one row closer every beat, the step taken in the first third of the beat
  * (fast, then slowing), brighter with the low band;</li>
  * <li>the chase runs along the horizon: one runner ahead of two hunters, as in the lobby;</li>
- * <li>wildcards float up on both sides at three depths, turning slowly; one turns face up for eight bars at a time;</li>
+ * <li>wildcards float up on both sides at three depths, turning slowly; one turns face up for eight bars at a time and
+ * comes forward, large enough to read;</li>
  * <li>the edge spectra follow the three bands and kick out on every kick drum hit;</li>
  * <li>the logo's letters swell on each kick and settle back, its card sways with the beat and catches a glint every two
  * bars, and every four bars the letters leave a lime afterimage for three frames.</li>
@@ -41,6 +43,13 @@ final class TitleScene {
     private static final float[][] CARDS = {
             {0.55F, 0.1F, 0.1F}, {0.75F, 0.75F, 0.45F}, {1.0F, 0.4F, 0.8F},
             {0.6F, 0.85F, 0.3F}, {0.85F, 0.2F, 0.65F}, {1.0F, 0.55F, 0.0F}};
+    /**
+     * The face-up card is drawn at three screen pixels per GUI pixel or more, at most its full size: its name reads in
+     * any window, and it stands out from the cards around it.
+     */
+    private static final double FACE_PIXELS = 3.0;
+    /** How far the face-up card has come forward, one step a frame while it turns. */
+    private static final float[] FACE_GROW = {0.33F, 0.67F, 1.0F};
 
     private final Backdrop backdrop = new Backdrop();
     private final List<String> tokens;
@@ -154,10 +163,21 @@ final class TitleScene {
         int bar = Ui.reduce() ? 0 : b.bar();
         int window = Math.floorDiv(bar, 8);
         float prev = Ui.fade;
-        for (int i = 0; i < CARDS.length; i++) {
+        int faceCard = Math.floorMod(window, CARDS.length);
+        float legible = (float) Math.min(1.0, FACE_PIXELS / Minecraft.getInstance().getWindow().getGuiScale());
+        for (int n = 0; n < CARDS.length; n++) {
+            // The face-up card comes forward: drawn last, over the others.
+            int i = n < faceCard ? n : n < CARDS.length - 1 ? n + 1 : faceCard;
             float[] spec = CARDS[i];
             boolean left = i < 3;
+            boolean faceWindow = i == faceCard;
+            // One card shows its face for eight bars at a time; it turns over on the bar lines.
+            long sinceTurn = Math.round((b.beat() - window * 8.0 * Rhythm.BEATS_PER_BAR) * b.seconds() * 1000.0);
             float scale = spec[0] * 0.8F;
+            if (faceWindow && legible > scale) {
+                // A far card would shrink its name to a smudge in a small window; it grows while it turns.
+                scale += (legible - scale) * Ui.steps(sinceTurn, 1, FACE_GROW);
+            }
             float cw = CardFace.W * scale;
             int x0 = left ? 6 : layout.colX() + layout.colW() + 6;
             float x = x0 + (sideW - cw) * spec[1];
@@ -165,11 +185,8 @@ final class TitleScene {
             float y = top + range - travel;
             // Fade in from the bottom and out at the top instead of popping across the wrap.
             float edge = Math.min(1.0F, Math.min(travel / 24.0F, (range - travel) / 24.0F));
-            boolean faceWindow = Math.floorMod(window, CARDS.length) == i;
             Ui.fade = prev * appear * edge * (faceWindow ? 0.85F : 0.25F + 0.35F * spec[0]);
             float turn = (float) Math.toRadians(6.0 * Math.sin(t * 0.4 + i * 1.3));
-            // One card shows its face for eight bars at a time; it turns over on the bar lines.
-            long sinceTurn = Math.round((b.beat() - window * 8.0 * Rhythm.BEATS_PER_BAR) * b.seconds() * 1000.0);
             float sx = Ui.reduce() ? 1.0F : Ui.steps(sinceTurn, 1, FLIP_SCALE);
             boolean face = faceWindow && (sinceTurn >= 3 * Ui.FRAME_MS || Ui.reduce());
             g.pose().pushMatrix();
