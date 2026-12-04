@@ -8,17 +8,97 @@ English first · [English history](CHANGELOG.en.md) · [中文历史记录](CHAN
 
 For Minecraft **26.1–26.2** only; 1.21.x stays on 1.4.6.
 
+2.0 rebuilds the menus and HUD and adds a match lobby, a tutorial, a points shop and the Duel! wildcard. The deck now holds 30 wildcards.
+
+### Starting a round
+
 - **Match lobby.** An operator clicks **Open lobby** on the console's Match page, or runs `/hw lobby open`, and the lobby opens for everyone in the world, including players who join while it is open. It runs in five steps: sides, format, wildcard bans, key settings (preparation time, runner lives and wildcard pace) and a ready check. Members vote; the host, the operator who opened the lobby, decides each step and can take the option with the most votes. If the host leaves, another online operator takes over; with no operator online, the lobby closes.
 - Wildcards banned in the lobby stay out of that round only and return in the next one. `/hw start` still starts a round without the lobby.
+- When the lobby opens, a short entrance animation plays first: a band unfolds from the centre line, both sides' colours slide in, then the screen parts along the middle and the lobby is built behind it. A click skips to the parting. On the wildcard step, hovering a card shows its full description, and a lean bar shows how the remaining deck leans. The host neither votes nor counts towards the ready check, so once every member is ready, **Start round** starts the countdown at once.
+- **Countdown screen.** The countdown has its own screen over the lobby: both sides' slabs fly in with their members, the number counts down in the middle, and the format, banned wildcards and settings are listed below it. **Stop countdown** returns to the lobby. When the round starts, the screen shows **Round start** and closes towards the middle.
+- **Start point.** A round starts where the host stands, or where the player who ran `/hw start` stands. Every participant is teleported there facing the same way, and their inventory, armour, offhand, crafting grid and cursor are cleared; Ender Chests are untouched. If that spot is unsafe (in the air, riding, in lava or powder snow, inside blocks or in spectator mode), the nearest safe ground in the same column is used. The round starts from the ground at the Overworld spawn instead, and everyone is told, when it is started from the server console or a command block, the host has left, the host is in the Backrooms or the duel arena, or no safe ground is found.
+- **Preparation fence.** During preparation all hunters share one fence around the start point, which replaces the particle ring: red posts, a striped band and a light curtain rise from the ground, brighten as a hunter nears the edge and flash where one touches it, then sink when preparation ends. Hunters who join during preparation are held by the same fence. Players without the mod still see the particle ring.
+- **Tutorial.** The first time a player enters a world with the mod, a short opening animation plays, followed by a five-step tutorial played rather than read: pick a side, play a short chase, draw a wildcard, press the three keys, and see how a round starts. It does not open during a round. **Esc** skips it at any time, and **Replay tutorial** on the Display page shows it again.
+
+### Console and HUD
+
 - **Title screen.** Minecraft's title screen takes the mod's look. When the game starts, the Mojang logo of the loading screen breaks apart and gathers into the mod logo, then the buttons slide in one per beat; a click or key press skips to the end. Later visits go straight to the buttons. The game's own buttons and keyboard navigation work as before. Turn off **Mod title screen** on the Display page to use the game's own title screen; with Interface motion off, the title screen appears complete at once.
+- The title logo becomes a MANHUNT block title with a WILDCARD card, and the mod icon is redrawn to match.
+- **Console.** Press **M** to open the new console, which replaces the previous match, rules and wildcard menus. Its five pages are switched from the left or with **Tab**; everyone can look, and operators can change things.
+- The **Match** page sets the hunters against the runners, one row per member with state and lives, under a large phase clock. The **Rules** page first states how each side wins, then lists lives, respawns and death drops; it offers the Classic, Dragon Run, Survival and Collection presets and a wildcard pace of Relaxed, Standard, Intense, Off or Custom. Changes stay a draft until **Apply**, and operators editing at the same time do not overwrite each other.
+- The **Wildcards** page is a deck: click a card to turn it on or off. A lean bar shows how the deck leans, cards can be filtered by category or lean, and hovering a card shows an enlarged copy with the full description. The **Display** page only affects your own client: HUD scale, background opacity, screen margin, feedback time, and switches for interface motion, flash effects, the status card and the mod title screen, with a live preview. After a round, the **Result** page plays back a timeline of wildcards, kills and eliminations and shows the round's best player and each player's purchases.
+- **Debug page.** After `/hw debug true`, operators get a Debug page in five categories. Besides testing a wildcard on themselves, they can preview screen effects, HUD prompts, world effects and sounds; previews play on their own client only.
+- **HUD.** A compass rail along the top marks supply drops, Airdrop landing spots and the reach-location goal. A drawn wildcard drops in and flips over to show its name, lean and effect, then shrinks to the top left with its time left. Meters for Shadow Step, Stay Away!, Sneak Freeze, Last Stand and Weapon Overheat, and countdowns for World Tilt, Space Shift, Backrooms! and Airdrop, appear under that card. The status card on the left states both sides' goals (**H** shows or hides it); the kill feed and point tickets sit at the top right. Waiting to respawn, respawning and elimination each have their own band.
+- **Tracking on the compass rail.** Hunters see the tracked runner's direction on the compass rail, marked by the runner's face only; like the compass itself, the rail shows no name or distance. The tracking compass works from anywhere in the inventory. While the compass is jammed, the runner is in another dimension or no runner can be tracked, the hint chip says so.
+- **Skin faces.** Online players appear with their own skin's face in the lobby, the console, the result page, the compass rail and target selection. Names without a matching player, including the placeholder names during Who Are You?, keep a face generated from the name.
+- **Screen effects.** When Space Shift swaps everyone, a lightning-like white flash hides the cut, followed by streaks, two ripples and a shake. A kill flashes the killer's view white twice and leaves a lime afterglow. The HUD stays sharp throughout. Turning off **Flash effects** on the Display page, or turning on Minecraft's Hide Lightning Flashes, leaves out the white and the colour.
+- **World effects.** Teleports from Shadow Step, Space Shift and wildcard landings, Drop Bomb fuses, the Last Stand heartbeat and the reason a player glows (a wildcard name or "Killer") are drawn by the mod in the world. Players without the mod still get the previous particles and sounds.
+
+### Points shop and Duel
+
+- **Points shop.** Press **B** to spend points earned during the round from kills, advancements, opened supply drops and duels; runners also earn points for every 5 minutes alive. A hunter's runner kills pay 5, 4, then 3 points, and the side with fewer players earns 1.5 times the points. Weapons and armour stop at iron, so diamonds still have to be found. Side-only potions and the shop's own items (Supply Flare, Signal Jammer, Rift Tracker, Wildcard Foresight, Wildcard Reroll and Wildcard Hasten) are also on sale. Every item has a per-round limit, and the shop's own items only work in the round they were bought in. Prices and categories can be changed in `config/hunterwildcard.json` and applied with `/hw config reload`.
+- **Duel!** This new wildcard takes a random hunter and a random runner to a floating arena with the same kit (full iron armour, iron sword, shield, bow with 16 arrows and 8 steak). After a 5-second countdown on start pads at opposite sides, they fight for up to 90 seconds, and time running out is a draw. The floor collapses ring by ring, and falling off loses the duel. The loser loses a life but keeps their items and respawns where they stood before the duel; a winning runner gains a life. Both get their own items back when they leave the arena. Everyone else can press **V** to watch from the stands. A win pays 5 points and a loss 2.
+
+### Wildcards
+
+- The deck now holds 30 wildcards in four categories. Backstab, Vampire, Fragile, Explosive Death, Key Scramble and Light Load are removed, and Hurt Teleport is folded into Shadow Step. New are Duel! and eight cards that help the side that is behind catch up without winning for it: Rubber Band, Airdrop, Signpost, Loaner Gear, Safety Net, Underdog, Deadline and Harvest.
+- **Adaptive draw** on the Rules page is on by default. While the nearest hunter and runner are more than 300 blocks apart or in different dimensions, melee cards are not drawn. When exactly one side is behind, cards leaning towards it weigh 3 times as much and cards leaning towards the other side a quarter. World Tilt, Backrooms! and Duel! are big events: they are drawn less often, at most once per round, and never while someone is in the End.
+- Rebalanced: Shadow Step dodges a hit and blinks 6–16 blocks away, with 3 dodges each and one back every 20 seconds. The Stay Away! sword kills hunters in one blow 5 times, then becomes a plain golden sword, and makes its holder glow. Last Stand starts once an enemy player brings you to 4 hearts or less, also kills mobs in one blow and makes you glow. Neither kills the Ender Dragon in one blow. Still Glow lasts 5 seconds after moving, and runners standing still give all hunters Speed V. Sneak Freeze lasts up to 5 seconds with a 15-second cooldown. Hunter Radar warns at 64 blocks, gives the warned runner Speed II and refreshes hunter compasses every second, also across dimensions.
+- Supply Drop chests glow through walls and list their best items on the HUD; the loot leans towards speedrun items and gear, and every player in the drop's dimension gets a Parachute during the warning. Portals pairs hunters with runners first and uses the mod's own rift gate. Chain Mining breaks a whole ore vein (up to 64 blocks) and drops iron, gold and copper as ingots. Pearl Frenzy gives a pearl every 20 seconds, up to 8; Hunger Chase gives Speed X for 15 seconds; Block Decay removes blocks after 5 seconds; Weapon Overheat only builds heat when attacking players. Flash and Hunger Chase now lean towards runners, and Portals towards hunters.
+- **Fixes.** Chain Mining wears the tool for every block, stops when the tool breaks and skips spawn protection and blocks beyond the world border; its extra blocks drop enchanted loot and experience as normal mining does. Drop Bomb arms only items thrown with **Q** or dragged out of the inventory, so overflow from a full inventory no longer explodes, and its blasts no longer destroy item frames, paintings, armour stands or minecarts. World Tilt knockback follows the player's own tilted frame. Wildcard sounds meant for one player now reach that player instead of only the players around them. Items handed out by wildcards no longer complete item advancements or earn points for them.
+- With a full inventory, hunters no longer get a new tracking compass dropped at their feet on every refresh; only one is kept nearby. When no runner can be tracked, the compass clears its target and spins instead of pointing at the last position.
+
+### Updating
+
+Install the 2.0 file for your exact Minecraft version on both the client and the server, plus matching **Fabric API** and **Fabric Loader 0.19.3+**; 26.x requires **Java 25**. 2.0 uses network protocol 6 and cannot be mixed with 1.4.6 or earlier: update every client and the server together and remove older copies of this mod. Existing rule values are kept and new fields receive defaults. Hunter Radar range, Block Decay time and the Pearl Frenzy limit and interval move to their new defaults only where they were still at the old ones.
 
 ## 简体中文
 
 仅适用于 Minecraft **26.1–26.2**；1.21.x 保持 1.4.6。
 
+2.0 重做菜单与 HUD，新增开局大厅、新手引导、积分商城与外卡「决斗！」，外卡共 30 张。
+
+### 开局
+
 - **开局大厅**：管理员在控制台「对局」页单击「发起开局」，或执行 `/hw lobby open` 后，世界中所有玩家同时进入开局大厅，大厅开启期间加入的玩家同样进入。大厅分五步：选阵营、赛制、禁用外卡、关键参数（准备时间、逃亡者生命与外卡节奏）与就绪确认。成员投票仅供参考，由发起开局的管理员（房主）逐步决定，房主也可直接采用票数最多的选项。房主离线时由另一位在线管理员接管；没有在线管理员时，大厅关闭。
 - 大厅中禁用的外卡只在本局不出现，下一局恢复。`/hw start` 仍可跳过大厅直接开局。
+- 大厅开启后先播放进入动画：中线展开为色带，两侧阵营色块滑入，随后画面沿中线上下分开，大厅在其后搭建；单击可直接跳到分开阶段。禁用外卡步骤中，鼠标悬停在外卡上时显示完整说明，倾向条显示剩余外卡的整体倾向。房主不参与投票，也不计入就绪人数；成员全部就绪后，单击「开始对局」即开始倒计时。
+- **开局画面**：倒计时由独立的开局画面覆盖大厅：两侧阵营斜板飞入并列出成员，中间显示倒计时数字，下方列出赛制、禁用外卡与各项参数。单击「中止倒计时」返回大厅。开局时画面显示「对局开始」，随后向中线收拢关闭。
+- **开局起点**：对局以发起者所在位置为起点，发起者为大厅的房主或执行 `/hw start` 的玩家。全体参赛者传送到起点并朝向一致，背包、盔甲栏、副手、合成格与光标上的物品全部清空，末影箱不受影响。发起者在空中、骑乘、处于岩浆或细雪中、卡在方块内或处于旁观模式时，取其所在列最近的安全地面。从服务器控制台或命令方块发起、房主已离开、发起者位于后室或决斗擂台、所在列没有安全地面时，以主世界出生点的地面为起点，并向全体玩家提示。
+- **准备阶段围栏**：准备阶段全体猎人共用一个以起点为中心的围栏，取代原来的粒子圈：红色立柱、警示斜纹带与光幕自地面升起，猎人靠近边缘时附近光幕升高变亮，触边时触点泛白，准备结束时依次沉下。准备阶段中途加入的猎人受同一围栏约束；未安装本模组的玩家仍看到原粒子圈。
+- **新手引导**：玩家第一次进入装有本模组的世界时，先播放一段开场动画，再进入五步动手引导：选阵营、完成一段追逐小游戏、抽一张外卡、按下三个按键、了解如何开局。对局进行中不打开。随时可按 **Esc** 跳过；在「显示」页单击「重看新手引导」可再看一遍。
+
+### 控制台与 HUD
+
 - **主界面**：Minecraft 主界面改用模组样式。游戏启动时，加载画面的 Mojang 标志碎开并聚成模组标志，随后按钮逐拍滑入，单击或按任意键可直接跳到最终画面；之后再回到主界面时直接从按钮入场开始。原版按钮与键盘操作保持不变。在「显示」页关闭「模组主界面」可恢复原版主界面；关闭「界面动效」时，主界面直接显示最终画面。
+- 标题标志改为 MANHUNT 方块立体字与 WILDCARD 卡片，模组图标随之重绘。
+- **控制台**：按 **M** 打开新控制台，取代原来的对局、规则与外卡菜单。五个页面可在左侧导航或按 **Tab** 切换；所有玩家均可查看，管理员可以修改。
+- 「对局」页为对阵台：猎人在左、逃亡者在右，每行显示一名成员的状态与剩余生命，上方大字为当前阶段的计时。「规则」页每一栏先写明该方的获胜条件，再列出生命、复活与死亡掉落等设置；提供经典玩法、经典追龙、限时生存与收集竞赛四种赛制，外卡节奏可选舒缓、标准、密集、关闭或自定义。修改先存为草稿，单击「应用」后生效；多名管理员同时修改时不会互相覆盖。
+- 「外卡」页为卡组，单击卡牌即可启用或停用。倾向条显示整副牌的倾向，可按分类或倾向筛选，鼠标悬停时在旁显示放大的牌面与完整说明。「显示」页只影响本机，包括 HUD 缩放、背景透明度、屏幕边距、反馈停留时间，以及界面动效、闪光效果、状态卡与模组主界面开关，右侧实时预览。对局结束后，「结算」页以时间轴回放外卡、击杀与出局，并显示本局最佳玩家与每名玩家的本局购买。
+- **调试页**：执行 `/hw debug true` 后，管理员的控制台出现「调试」页，分为五类：除对自己测试外卡外，还可预览画面效果、界面提示、世界特效与音效。预览只在本机播放。
+- **HUD**：屏幕顶部的罗盘条标出补给空投、空降落点与「到达指定地点」的目标点。抽中的外卡先落下并翻面，写明名称、倾向与效果，生效后缩到左上角并显示剩余时间。「移形换影」「别过来！」「潜行冻结」「背水一战」「武器过热」的读条，以及「地动山摇」「空间波动」「后室！」「空降」的倒计时条显示在该卡片下方。左侧状态卡写明双方目标（按 **H** 显示或隐藏），右上角为击杀播报与积分票根。复活等待、复活与出局各有专用横幅。
+- **罗盘条追踪**：猎人可在罗盘条上看到追踪目标的方向，只以其头像标出；与指南针一样，不显示名字与距离。追踪指南针放在背包任意位置即可生效。信号受到干扰、目标位于其他维度或当前没有可追踪的逃亡者时，由提示条说明。
+- **皮肤头像**：大厅、控制台、结算页、罗盘条与目标选择界面中的在线玩家显示其皮肤头像。找不到对应玩家的名字，包括「你是谁？」期间的占位名字，仍显示按名字生成的头像。
+- **画面效果**：「空间波动」交换位置的瞬间，画面像被闪电劈中一样闪白，遮住传送的切换，随后出现残影、两圈波纹与震动。击败对手时，击杀者的画面连闪两次白光并留下青柠色余光。HUD 始终保持清晰。在「显示」页关闭「闪光效果」，或开启原版「隐藏闪电闪烁」时，不再闪白与变色。
+- **世界特效**：「移形换影」「空间波动」与外卡落点传送的光效、「掉落物炸弹」的引信、「背水一战」的心跳脉冲，以及玩家发光的原因（外卡名称或「击杀者」）改由模组在世界中绘制。未安装本模组的玩家仍收到原来的粒子与声音。
+
+### 积分商城与决斗
+
+- **积分商城**：按 **B** 打开。积分在对局中通过击杀、完成进度、开启补给空投与决斗获得，逃亡者每存活 5 分钟另得积分。同一名猎人在一局内击杀逃亡者，所得积分依次为 5、4、3；人数较少的一方获得的积分乘以 1.5。武器与护甲最高为铁制，钻石须自行获取。另有限定阵营的药水与专属道具（空投信号弹、信号干扰器、跨维度追踪器、预知外卡、重抽外卡、提前触发外卡）。每件商品每局有购买上限，专属道具只在购买当局有效。价格与分类可在 `config/hunterwildcard.json` 中修改，执行 `/hw config reload` 后生效。
+- **决斗！**：新外卡，随机一名猎人与一名逃亡者换上同一套装备（全套铁甲、铁剑、盾、弓与 16 支箭、8 块牛排）进入悬浮擂台。两人在两侧出生台上倒计时 5 秒，随后最多交战 90 秒，超时为平局。擂台地面逐圈塌落，掉下即判负。败者失去 1 条生命，但保留物品并在决斗前的位置复活；逃亡者获胜时增加 1 条生命。离开擂台时两人取回原有物品。其他玩家可按 **V** 进入看台观战。胜者得 5 分，败者得 2 分。
+
+### 外卡
+
+- 外卡调整为 30 张，分为四类。删除回头杀、吸血鬼、小心翼翼、死亡爆炸、受伤乱键与轻装上阵，受伤瞬移并入移形换影。新增「决斗！」与八张帮助落后一方追赶、但不替其取胜的外卡：橡皮筋、空降、路标、临时装备、意外保险、不屈、限时任务与丰收。
+- **按局势抽卡**：规则页新增此开关，默认开启。最近的猎人与逃亡者相距 300 格以上或不在同一维度时，不抽近战类外卡。只有一方落后时，利于该方的外卡抽中权重乘 3，利于另一方的乘 0.25。「地动山摇」「后室！」「决斗！」为大事件：抽中概率较低，每局最多一次，有人在末地时不会抽出。
+- 数值与规则调整：「移形换影」改为受到伤害时闪避并传送到 6～16 格外，每人 3 次，每 20 秒恢复 1 次。「别过来！」的金剑可一击必杀猎人 5 次，用尽后变为普通金剑，手持时发光。「背水一战」在被敌方玩家打到 4 颗心及以下时触发，一击必杀扩展到其他生物，并持续发光。两者均不能一击击杀末影龙。「静止发光」在重新移动后仍持续 5 秒，逃亡者静止时所有猎人获得速度 V。「潜行冻结」每次最多 5 秒，冷却 15 秒。「猎人雷达」的警告距离为 64 格，收到警告的逃亡者获得速度 II，猎人罗盘每秒刷新，逃亡者在其他维度时同样有效。
+- 「补给空投」的箱子金色发光、隔墙可见，HUD 显示箱内高价值物资；物资以通关物品与装备为主，预告期间空投所在维度的每名玩家获得一个跳伞。「传送门」优先跨阵营配对，改用模组自己的裂隙门。「连锁挖矿」挖矿石时整条矿脉一并破坏（最多 64 块），铁、金、铜矿直接掉落锭。「珍珠狂潮」每 20 秒发放一颗，最多 8 颗；「饥饿追逐」改为 15 秒速度 X；「方块腐化」为 5 秒；「武器过热」只在攻击玩家时积累热量。「闪电侠」与「饥饿追逐」的倾向改为利逃亡者，「传送门」改为利猎人。
+- **修复**：「连锁挖矿」每块消耗工具耐久，工具损坏即停止，跳过出生点保护范围与世界边界外的方块，额外破坏的方块与正常挖掘一样计算附魔掉落与经验。「掉落物炸弹」只武装按 **Q** 键或拖出界面丢出的物品，背包已满时溢出的物品不再爆炸，爆炸不再炸毁展示框、画、盔甲架与矿车。「地动山摇」期间的击退改按玩家自身倾斜后的方向计算。外卡发给单个玩家的提示音改为由本人听到，不再只有周围玩家听到。外卡发放的物品不再完成「获得物品」类进度，也不再因此获得积分。
+- 背包已满时，猎人脚边不再随每次刷新掉落新的追踪指南针，只保留一个。没有可追踪的逃亡者时，指南针清除目标并转动，不再指向最后的位置。
+
+### 更新
+
+客户端与服务器都安装对应精确 Minecraft 版本的 2.0 模组包，同时安装匹配的 **Fabric API** 和 **Fabric Loader 0.19.3+**；26.x 使用 **Java 25**。2.0 的网络协议为第 6 版，不能与 1.4.6 及更早版本混用：所有客户端与服务器须同时更新，并移除旧模组包。已有规则值保留，新增项使用默认值；猎人雷达距离、方块腐化时间以及珍珠狂潮的上限与间隔仅在仍为旧默认值时改用新默认值。
 
 ## 1.4.6
 
