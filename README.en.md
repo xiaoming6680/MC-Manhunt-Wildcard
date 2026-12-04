@@ -18,7 +18,7 @@ Hunters chase, runners run, and every few minutes a wildcard rewrites the rules 
 
 1. An operator presses **M** to open the console and clicks **Open lobby**. The lobby pops up for everyone in the world.
 2. Step by step, everyone picks the red hunters or the blue runners and votes on the format, the wildcards to ban for this round and a few key settings. The host, the operator who opened the lobby, decides each step.
-3. Once everyone is ready, the host clicks **Start round**, and the round begins after a short countdown. Hunters track runners with a compass; runners win by completing the round's goal.
+3. Once everyone is ready, the host clicks **Start round**, and the round begins after a short countdown. Every participant is teleported to where the host stands and their items are cleared; during the preparation, hunters stay inside one fence around that spot. Hunters track runners with a compass; runners win by completing the round's goal.
 
 Players without a side spectate. While waiting to respawn you watch a living teammate; press **Z / X** to switch.
 
@@ -225,7 +225,7 @@ All keys can be changed in Controls. Server rules live in `config/hunterwildcard
 | `/hw status` | Show the round status |
 | `/hw wildcard list` | List enabled wildcards |
 | `/hw lobby open` / `/hw lobby cancel` | Open / cancel the lobby (operators) |
-| `/hw start` / `/hw stop` | Start the round without the lobby / stop it (operators) |
+| `/hw start` / `/hw stop` | Start the round without the lobby, from where you stand (from the world spawn when run from the server console) / stop it (operators) |
 | `/hw wildcard roll` / `/hw wildcard stop` | Draw a wildcard now / stop the current one (operators) |
 | `/hw wildcard test <id>` | Test a wildcard (operators) |
 | `/hw config reload` / `/hw config save` | Reload / save the configuration (operators) |

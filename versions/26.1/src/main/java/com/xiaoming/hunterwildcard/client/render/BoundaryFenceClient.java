@@ -7,6 +7,7 @@ import com.xiaoming.hunterwildcard.HunterWildcardMod;
 import com.xiaoming.hunterwildcard.client.console.Ui;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -45,9 +46,11 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * posts sink the same way. The reduced-motion preference shows every end state at once and the flash preference governs the white
  * frames. Nothing is placed in the world; the server keeps enforcing the boundary on its own.</p>
  *
- * <p>Each post stands on the ground nearest to the height where the hunter began (16 blocks up or down, then the
- * height map), measured again twice a second so dug or placed blocks are followed. When several hunters began less
- * than four blocks apart only one fence is drawn, the viewer's own first.</p>
+ * <p>Each post stands on the ground nearest to the height of the centre (16 blocks up or down, then the height map),
+ * measured again twice a second so dug or placed blocks are followed. The server sends one boundary per hunter, all
+ * around the round's start point; of boundaries whose centres lie less than four blocks apart only one fence is drawn:
+ * the viewer's own while it stands, else one that stands, so a hunter who leaves does not take the shared fence down
+ * with them.</p>
  */
 public final class BoundaryFenceClient {
     private static final Identifier SOLID = Identifier.fromNamespaceAndPath(HunterWildcardMod.MOD_ID, "dynamic/fence_solid");
@@ -111,6 +114,19 @@ public final class BoundaryFenceClient {
             if (fence.goneAt == Long.MIN_VALUE) {
                 list.add(fence.boundary);
             }
+        }
+        return list;
+    }
+
+    /** The fences this client draws in its current dimension (see {@link #shown}), for the client tests. */
+    public static List<HunterWildcardPackets.PrepareBoundary> drawn() {
+        Minecraft mc = Minecraft.getInstance();
+        List<HunterWildcardPackets.PrepareBoundary> list = new ArrayList<>();
+        if (mc.level == null || mc.player == null) {
+            return list;
+        }
+        for (Fence fence : shown(mc)) {
+            list.add(fence.boundary);
         }
         return list;
     }
@@ -216,15 +232,18 @@ public final class BoundaryFenceClient {
         }
     }
 
-    /** Fences in this dimension, the viewer's own first, without a second fence around nearly the same centre. */
+    /**
+     * Fences in this dimension without a second fence around nearly the same centre: standing ones before sinking ones,
+     * the viewer's own first among them.
+     */
     private static List<Fence> shown(Minecraft mc) {
-        List<Fence> list = new ArrayList<>();
         Fence own = FENCES.get(mc.player.getUUID());
-        if (own != null && inLevel(mc.level, own.boundary)) {
-            list.add(own);
-        }
-        for (Fence fence : FENCES.values()) {
-            if (fence == own || !inLevel(mc.level, fence.boundary)) {
+        List<Fence> order = new ArrayList<>(FENCES.values());
+        // List.sort is stable: fences of the same rank keep the order they arrived in.
+        order.sort(Comparator.comparingInt(fence -> (fence.goneAt == Long.MIN_VALUE ? 0 : 2) + (fence == own ? 0 : 1)));
+        List<Fence> list = new ArrayList<>();
+        for (Fence fence : order) {
+            if (!inLevel(mc.level, fence.boundary)) {
                 continue;
             }
             boolean duplicate = false;

@@ -93,7 +93,8 @@ public final class VisualEffectsClientGameTest implements FabricClientGameTest {
                 player.level().setBlockAndUpdate(pos, Blocks.WATER.defaultBlockState());
             }
             face(player, player.getX(), player.getY(), player.getZ(), -90, 8);
-            manager.start(server.createCommandSourceStack());
+            // Started by the hunter, so the start point (and the fence's centre) is where they stand.
+            manager.start(player.createCommandSourceStack());
             check(manager.getState() == GameState.PREPARING, "The round waits in preparation");
             center.set(new double[]{player.getX(), player.getY(), player.getZ()});
         });

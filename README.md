@@ -18,7 +18,7 @@ Hunters chase, runners run, and every few minutes a wildcard rewrites the rules 
 
 1. An operator presses **M** to open the console and clicks **Open lobby**. The lobby pops up for everyone in the world.
 2. Step by step, everyone picks the red hunters or the blue runners and votes on the format, the wildcards to ban for this round and a few key settings. The host, the operator who opened the lobby, decides each step.
-3. Once everyone is ready, the host clicks **Start round**, and the round begins after a short countdown. Hunters track runners with a compass; runners win by completing the round's goal.
+3. Once everyone is ready, the host clicks **Start round**, and the round begins after a short countdown. Every participant is teleported to where the host stands and their items are cleared; during the preparation, hunters stay inside one fence around that spot. Hunters track runners with a compass; runners win by completing the round's goal.
 
 Players without a side spectate. While waiting to respawn you watch a living teammate; press **Z / X** to switch.
 
@@ -225,7 +225,7 @@ All keys can be changed in Controls. Server rules live in `config/hunterwildcard
 | `/hw status` | Show the round status |
 | `/hw wildcard list` | List enabled wildcards |
 | `/hw lobby open` / `/hw lobby cancel` | Open / cancel the lobby (operators) |
-| `/hw start` / `/hw stop` | Start the round without the lobby / stop it (operators) |
+| `/hw start` / `/hw stop` | Start the round without the lobby, from where you stand (from the world spawn when run from the server console) / stop it (operators) |
 | `/hw wildcard roll` / `/hw wildcard stop` | Draw a wildcard now / stop the current one (operators) |
 | `/hw wildcard test <id>` | Test a wildcard (operators) |
 | `/hw config reload` / `/hw config save` | Reload / save the configuration (operators) |
@@ -261,7 +261,7 @@ Minecraft `26.1–26.2`（2.0）· `1.21.1–1.21.11`（1.4.6）· Fabric · 30 
 
 1. 管理员按 **M** 打开控制台，点 **发起开局**，世界里所有人同时弹出开局大厅。
 2. 大家一步步选红色猎人或蓝色逃亡者，再对赛制、本局禁用的外卡和几项关键参数投票，每一步由房主（发起开局的管理员）拍板。
-3. 全员就绪后房主点 **开始对局**，倒计时结束就开局。猎人用指南针追踪逃亡者，逃亡者完成本局目标即获胜。
+3. 全员就绪后房主点 **开始对局**，倒计时结束就开局。开局时所有参赛者传送到房主所在位置，物品清空；准备阶段猎人须留在以该位置为中心的围栏内。猎人用指南针追踪逃亡者，逃亡者完成本局目标即获胜。
 
 没有加入阵营的玩家自动旁观。死亡后等待复活期间自动观察存活队友，按 **Z / X** 切换。
 
@@ -466,7 +466,7 @@ Minecraft `26.1–26.2`（2.0）· `1.21.1–1.21.11`（1.4.6）· Fabric · 30 
 | `/hw status` | 查看对局状态 |
 | `/hw wildcard list` | 查看外卡启用状态 |
 | `/hw lobby open` / `/hw lobby cancel` | 发起 / 取消开局大厅（管理员） |
-| `/hw start` / `/hw stop` | 跳过大厅直接开始 / 停止对局（管理员） |
+| `/hw start` / `/hw stop` | 跳过大厅直接开始（以执行者所在位置为起点，从服务器控制台执行时以世界出生点为起点） / 停止对局（管理员） |
 | `/hw wildcard roll` / `/hw wildcard stop` | 立即抽卡 / 停止当前外卡（管理员） |
 | `/hw wildcard test <id>` | 测试指定外卡（管理员） |
 | `/hw config reload` / `/hw config save` | 重新加载 / 保存配置（管理员） |
