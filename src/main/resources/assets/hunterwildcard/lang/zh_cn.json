@@ -1350,6 +1350,8 @@
   "hunterwildcard.console.result.bought_line": "%s：%s 次",
   "hunterwildcard.hud2.chip.jammed": "信号干扰",
   "hunterwildcard.hud2.chip.track_portal": "离开位置",
+  "hunterwildcard.hud2.chip.track_elsewhere": "位于其他维度",
+  "hunterwildcard.hud2.chip.track_none": "当前没有可追踪的逃亡者",
   "hunterwildcard.points.reason.catch_up": "%s（人数劣势加成）",
   "hunterwildcard.shop.error.off_sale": "%s未在售",
   "hunterwildcard.shop.error.expired": "该道具已失效，仅在购买当局有效",

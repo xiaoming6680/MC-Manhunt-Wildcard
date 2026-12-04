@@ -1350,6 +1350,8 @@
   "hunterwildcard.console.result.bought_line": "%s ×%s",
   "hunterwildcard.hud2.chip.jammed": "Signal jammed",
   "hunterwildcard.hud2.chip.track_portal": "where they left",
+  "hunterwildcard.hud2.chip.track_elsewhere": "in another dimension",
+  "hunterwildcard.hud2.chip.track_none": "No runner can be tracked",
   "hunterwildcard.points.reason.catch_up": "%s (smaller side bonus)",
   "hunterwildcard.shop.error.off_sale": "%s is not on sale.",
   "hunterwildcard.shop.error.expired": "This item has expired; it only works in the round it was bought in.",
