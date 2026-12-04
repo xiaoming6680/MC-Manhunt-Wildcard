@@ -315,6 +315,7 @@
   "hunterwildcard.hud.objective.collect_progress": "Items: %s/%s",
   "hunterwildcard.hud.objective.dimension_reached": "Target dimension reached",
   "hunterwildcard.hud.objective.distance_notice": "Target distance: %s blocks",
+  "hunterwildcard.hud.objective.reach_closest": "%s blocks from target",
   "hunterwildcard.config.runner_victory.dragon": "Kill the Dragon",
   "hunterwildcard.config.runner_victory.survive_time": "Survive Time",
   "hunterwildcard.config.runner_victory.reach_location": "Reach Location",

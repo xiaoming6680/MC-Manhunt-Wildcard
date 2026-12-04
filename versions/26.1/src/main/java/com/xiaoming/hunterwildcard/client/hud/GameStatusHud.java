@@ -85,6 +85,20 @@ public final class GameStatusHud {
         hunterText = hunterProgress == null ? "" : hunterProgress;
     }
 
+    /** The runners' row of the panel as last drawn, for the tests; null when there is none. */
+    public static String runnerRow() {
+        if (lastRows == null) {
+            return null;
+        }
+        String label = HudLayout.teamName("runner");
+        for (Row r : lastRows) {
+            if (r.label().equals(label)) {
+                return r.value();
+            }
+        }
+        return null;
+    }
+
     static void reset() {
         setObjective(false, "", "", "");
         shown = false;
@@ -298,14 +312,18 @@ public final class GameStatusHud {
         return RunnerVictoryType.fromConfig(config.runnerVictoryType(), RunnerVictoryType.DRAGON) == RunnerVictoryType.SURVIVE_TIME;
     }
 
-    /** Survival time and the distance to the target point are counted here; other goals use the server's text. */
+    /**
+     * Survival time is counted here, and so is a runner's own distance to the target point; everyone else sees the
+     * nearest runner's distance as the server counts it. Other goals use the server's text.
+     */
     private static String runnerGoal(HudFrame f) {
         ConfigSnapshot c = f.sync.config();
         RunnerVictoryType type = RunnerVictoryType.fromConfig(c.runnerVictoryType(), RunnerVictoryType.DRAGON);
         if (type == RunnerVictoryType.SURVIVE_TIME && GameHud.SURVIVE_END.known()) {
             return HudLayout.tr("hud2.objective.survive", HudLayout.clock(GameHud.SURVIVE_END.left(f.now)));
         }
-        if (type == RunnerVictoryType.REACH_LOCATION && f.dimension.identifier().toString().equals(c.targetDimension())) {
+        if (type == RunnerVictoryType.REACH_LOCATION && "runner".equals(f.team)
+                && f.dimension.identifier().toString().equals(c.targetDimension())) {
             double dx = c.targetX() + 0.5 - f.eye.x;
             double dz = c.targetZ() + 0.5 - f.eye.z;
             return HudLayout.tr("hud2.objective.reach", Math.round(Math.sqrt(dx * dx + dz * dz)));

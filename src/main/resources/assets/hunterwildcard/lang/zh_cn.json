@@ -315,6 +315,7 @@
   "hunterwildcard.hud.objective.collect_progress": "物品：%s/%s",
   "hunterwildcard.hud.objective.dimension_reached": "已到达目标维度",
   "hunterwildcard.hud.objective.distance_notice": "距离目标：%s 格",
+  "hunterwildcard.hud.objective.reach_closest": "距目标点 %s 格",
   "hunterwildcard.config.runner_victory.dragon": "击败末影龙",
   "hunterwildcard.config.runner_victory.survive_time": "存活指定时间",
   "hunterwildcard.config.runner_victory.reach_location": "到达指定位置",

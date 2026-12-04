@@ -28,6 +28,8 @@ public class WinConditionManager {
     private static final int[] SURVIVE_NOTICE_SECONDS = {
             180, 120, 60, 30, 15, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1
     };
+    /** The nearest runner's distance goes to the panels at most twice a second. */
+    private static final int REACH_STATUS_INTERVAL_TICKS = 10;
     private static final int[] DISTANCE_NOTICE_THRESHOLDS = {
             5000, 2000, 1000, 700, 500, 300, 150, 100, 50
     };
@@ -38,6 +40,9 @@ public class WinConditionManager {
     private boolean warnedInvalidItem;
     private final Set<Integer> announcedSurviveSeconds = new HashSet<>();
     private int lastSurviveRemainingSeconds = -1;
+    /** The nearest runner's distance to the target last sent to the panels (-1: none in the target's dimension). */
+    private int lastReachDistance = -1;
+    private int lastReachSentTick = Integer.MIN_VALUE / 2;
     private int lastCollectedCount = -1;
     private boolean targetDimensionNoticeSent;
     private int nextDistanceThresholdIndex;
@@ -139,6 +144,8 @@ public class WinConditionManager {
         announcedSurviveSeconds.clear();
         lastSurviveRemainingSeconds = -1;
         lastCollectedCount = -1;
+        lastReachDistance = -1;
+        lastReachSentTick = Integer.MIN_VALUE / 2;
         targetDimensionNoticeSent = false;
         nextDistanceThresholdIndex = 0;
         pendingDistanceNoticeTicks = 0;
@@ -210,12 +217,37 @@ public class WinConditionManager {
             }
         }
 
+        int closest = -1;
         if (closestDistanceSquared < Double.MAX_VALUE) {
-            int distance = Math.max(0, (int) Math.ceil(Math.sqrt(closestDistanceSquared)));
-            handleReachLocationNotices(context, targetWorld.dimension(), distance);
+            closest = Math.max(0, (int) Math.ceil(Math.sqrt(closestDistanceSquared)));
+            handleReachLocationNotices(context, targetWorld.dimension(), closest);
         }
+        updateReachObjective(context, closest);
 
         return null;
+    }
+
+    /**
+     * The nearest runner's distance to the target point for the panels (the hunters see it; a runner in the target's
+     * dimension counts their own): sent when it changes, at most every {@link #REACH_STATUS_INTERVAL_TICKS} ticks; hidden
+     * while no runner is in the target's dimension.
+     */
+    private void updateReachObjective(GameContext context, int distance) {
+        if (distance == lastReachDistance) {
+            return;
+        }
+        boolean appears = distance < 0 || lastReachDistance < 0;
+        if (!appears && runningTicks - lastReachSentTick < REACH_STATUS_INTERVAL_TICKS) {
+            return;
+        }
+        lastReachDistance = distance;
+        lastReachSentTick = runningTicks;
+        if (distance < 0) {
+            HunterWildcardPackets.sendObjectiveStatus(context, false, "", "");
+        } else {
+            HunterWildcardPackets.sendObjectiveStatus(context, true,
+                    HunterWildcardText.spec("hud.objective.reach_closest", distance), "coordinate");
+        }
     }
 
     private String checkCollectItem(GameContext context) {

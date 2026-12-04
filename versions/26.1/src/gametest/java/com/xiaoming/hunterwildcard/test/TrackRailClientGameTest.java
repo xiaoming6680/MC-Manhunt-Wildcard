@@ -103,6 +103,7 @@ public final class TrackRailClientGameTest implements FabricClientGameTest {
             });
 
             ahead(c, base.get());
+            reachGoal(c, world, base.get());
             fullBackpack(c, world);
             noTarget(c, world, runnerA.get(), runnerB.get());
             named(c, world, runnerA.get(), runnerB.get());
@@ -134,6 +135,47 @@ public final class TrackRailClientGameTest implements FabricClientGameTest {
             int expected = expectedX(client, base.offset(20, 0, 40));
             check(Math.abs(mark.x() - expected) <= 3, "The icon is at the runner's bearing: " + mark.x() + " vs " + expected);
         });
+    }
+
+    /**
+     * A reach-location goal: the hunter's objective panel shows the nearest runner's distance to the target point as the
+     * server counts it, not the hunter's own (runner A is 50 blocks from the target, the hunter about 92).
+     */
+    private static void reachGoal(ClientGameTestContext c, TestSingleplayerContext world, BlockPos base) {
+        AtomicReference<ModConfig> saved = new AtomicReference<>();
+        AtomicReference<Integer> nearest = new AtomicReference<>();
+        world.getServer().runOnServer(server -> {
+            ModConfig config = GameManager.getInstance().getConfig();
+            ModConfig copy = new ModConfig();
+            copy.copyFrom(config);
+            saved.set(copy);
+            config.runnerVictoryType = "REACH_LOCATION";
+            config.targetDimension = Level.OVERWORLD.identifier().toString();
+            config.targetX = base.getX() + 20;
+            config.targetY = base.getY();
+            config.targetZ = base.getZ() + 90;
+            config.targetRadius = 3;
+            double best = Double.MAX_VALUE;
+            for (ServerPlayer runner : context(server).getRunners()) {
+                best = Math.min(best, runner.distanceToSqr(config.targetX, config.targetY, config.targetZ));
+            }
+            nearest.set((int) Math.ceil(Math.sqrt(best)));
+            com.xiaoming.hunterwildcard.network.HunterWildcardPackets.syncAll(server);
+        });
+        c.waitTicks(20);
+        String expected = I18n.get("hunterwildcard.hud.objective.reach_closest", nearest.get());
+        c.runOnClient(client -> {
+            String shown = com.xiaoming.hunterwildcard.client.hud.GameStatusHud.runnerRow();
+            check(expected.equals(shown), "The hunter's panel shows the nearest runner's distance to the target: "
+                    + shown + " vs " + expected);
+        });
+        shot(c, "track-reach-goal");
+        world.getServer().runOnServer(server -> {
+            GameManager.getInstance().getConfig().copyFrom(saved.get());
+            com.xiaoming.hunterwildcard.network.HunterWildcardPackets.syncAll(server);
+            com.xiaoming.hunterwildcard.network.HunterWildcardPackets.sendObjectiveStatus(server, false, "", "");
+        });
+        c.waitTicks(5);
     }
 
     /**
