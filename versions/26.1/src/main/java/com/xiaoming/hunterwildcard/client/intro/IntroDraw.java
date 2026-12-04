@@ -1,5 +1,6 @@
 package com.xiaoming.hunterwildcard.client.intro;
 
+import com.xiaoming.hunterwildcard.client.console.CardFace;
 import com.xiaoming.hunterwildcard.client.console.Ui;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -69,11 +70,7 @@ final class IntroDraw {
 
     /** Card back: ink plate, lime frame, lime hatching and a "?" (as the HUD reveal's back). */
     static void cardBack(GuiGraphicsExtractor g, Font font, int x, int y, int w, int h, int phase) {
-        Ui.plate(g, x, y, w, h, Ui.INK, 5);
-        Ui.frame(g, x + 2, y + 2, w - 4, h - 4, Ui.LIME);
-        Ui.stripes(g, x + 4, y + 4, w - 8, h - 8, Ui.alpha(Ui.LIME, 0.18F), phase);
-        int k = h >= 30 ? 2 : 1;
-        Ui.big(g, font, "?", x + w / 2.0F - 2.5F * k, y + h / 2.0F - 4 * k, k, Ui.LIME, false);
+        CardFace.back(g, font, x, y, w, h, phase);
     }
 
     /**
