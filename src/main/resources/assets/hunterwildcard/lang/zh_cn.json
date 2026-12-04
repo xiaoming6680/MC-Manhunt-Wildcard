@@ -1109,7 +1109,7 @@
   "hunterwildcard.console.display.status_hud": "对局状态卡",
   "hunterwildcard.console.display.status_hud_desc": "在屏幕左侧显示对局状态卡；游戏中可按 %s 键随时切换。",
   "hunterwildcard.console.display.music": "模组音乐",
-  "hunterwildcard.console.display.music_desc": "在主界面、开局大厅与对局结算时播放模组音乐，播放期间原版音乐暂停。音量由原版「音乐」音量控制。",
+  "hunterwildcard.console.display.music_desc": "在主界面、新手引导、开局大厅、准备阶段猎人等待期间与对局结算时播放模组音乐，播放期间原版音乐暂停。音量由原版「音乐」音量控制。",
   "hunterwildcard.console.display.title": "模组主界面",
   "hunterwildcard.console.display.title_desc": "开启时主界面使用模组的样式，并随模组音乐律动；关闭时使用原版主界面。下次打开主界面时生效。",
   "hunterwildcard.title.music.on": "音乐：开启",
