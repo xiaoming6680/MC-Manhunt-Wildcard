@@ -270,18 +270,20 @@ final class LobbyStage {
             faces(g, voters, x + 7, y + h - 12, w - 12);
         } else {
             int tw = font.width(tally);
+            int tagW = decided ? decidedTagWidth(font) + 4 : 0;
+            int right = x + w - 7 - tagW;
             int nameW = Math.min(font.width(name), w / 3);
             Ui.textFit(g, font, name, x + 7, y + (h - 8) / 2, nameW, ink, false);
             int facesW = Math.min(voters.size() * 9, w / 4);
-            Ui.textFit(g, font, formatDesc(i), x + 14 + nameW, y + (h - 8) / 2, w - nameW - facesW - tw - 34,
+            Ui.textFit(g, font, formatDesc(i), x + 14 + nameW, y + (h - 8) / 2, w - nameW - facesW - tw - tagW - 34,
                     inv ? Ui.INK : Ui.DIM, false);
-            Ui.text(g, font, tally, x + w - 7 - tw, y + (h - 8) / 2, most ? Ui.PAPER : Ui.DIM, false);
-            faces(g, voters, x + w - 12 - tw - facesW, y + (h - 8) / 2, facesW);
+            Ui.text(g, font, tally, right - tw, y + (h - 8) / 2, most ? Ui.PAPER : Ui.DIM, false);
+            faces(g, voters, right - 5 - tw - facesW, y + (h - 8) / 2, facesW);
         }
         if (decided) {
             Ui.frame(g, x, y, w, h, Ui.LIME);
             Ui.frame(g, x + 1, y + 1, w - 2, h - 2, Ui.LIME);
-            decidedTag(g, x + w - 4, y - 4);
+            decidedTag(g, x + w - 4, card ? y - 4 : y + (h - 11) / 2);
         } else if (hov) {
             Ui.frame(g, x, y, w, h, Ui.alpha(Ui.LIME, 0.7F));
         }
@@ -306,11 +308,18 @@ final class LobbyStage {
         return tr("console.rules.preset." + i + ".desc");
     }
 
-    /** The "host decided" tag hanging over an option's top-right corner, its right edge at {@code right}. */
+    private static int decidedTagWidth(Font font) {
+        return font.width(tr("lobby.tag.decided")) + 10;
+    }
+
+    /**
+     * The "host decided" tag, its right edge at {@code right}: over a card's top-right corner, at the right end of a
+     * row in the narrow list.
+     */
     private void decidedTag(GuiGraphicsExtractor g, int right, int y) {
         Font font = c.font();
         String tag = tr("lobby.tag.decided");
-        int tw = font.width(tag) + 10;
+        int tw = decidedTagWidth(font);
         Ui.slab(g, right - tw, y, tw, 11, Ui.LIME);
         Ui.text(g, font, tag, Ui.slabCenterX(font, tag, right - tw, y, tw, 11, y + 2, 1), y + 2, Ui.INK, false);
     }
@@ -546,8 +555,13 @@ final class LobbyStage {
             // The summary lines arrive one frame apart after the step is uncovered, each 6, 2, then 0 pixels right.
             int e = Math.round(Ui.steps(c.sinceReveal() - (long) (i * Ui.FRAME_MS), 1, 6.0F, 2.0F, 0.0F));
             Ui.textFit(g, font, rows.get(i)[0], x + 8, ly, keyW, Ui.DIM, false);
-            Ui.textFit(g, font, rows.get(i)[1], x + 14 + keyW + e, ly, lw - keyW - 30, Ui.PAPER, false);
-            ly += 12;
+            // A value takes up to three lines, as many as fit while the rows below it keep one line each.
+            int room = y + h - ly - 9 - (rows.size() - 1 - i) * 12;
+            List<String> value = wrapList(font, rows.get(i)[1], lw - keyW - 30, Math.clamp(1 + room / 10, 1, 3));
+            for (int l = 0; l < value.size(); l++) {
+                Ui.text(g, font, value.get(l), x + 14 + keyW + e, ly + l * 10, Ui.PAPER, false);
+            }
+            ly += 12 + (value.size() - 1) * 10;
         }
         int rx = x + lw + 2;
         int rw = w - lw - 2;
@@ -578,6 +592,55 @@ final class LobbyStage {
             Ui.text(g, font, tag, rx + rw - 6 - tw, my + 1, m.ready() ? c.acc(Ui.LIME) : Ui.DIM, false);
             my += 12;
         }
+    }
+
+    /**
+     * Lines of a list such as 「猎人 3 人，逃亡者 3 人，观战 0 人」, broken only after a list mark so that no item is split
+     * between its number and its unit. When the items need more than {@code maxLines} lines, the last line holds the rest
+     * cut with an ellipsis; an item wider than a line falls back to {@link Ui#wrap}.
+     */
+    private static List<String> wrapList(Font font, String s, int max, int maxLines) {
+        List<String> items = new ArrayList<>();
+        int from = 0;
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            if (ch == '，' || ch == '、' || ch == '；' || ch == ',' && i + 1 < s.length() && s.charAt(i + 1) == ' ') {
+                items.add(s.substring(from, i + 1));
+                from = i + 1;
+            }
+        }
+        items.add(s.substring(from));
+        List<String> lines = new ArrayList<>();
+        String line = "";
+        for (String item : items) {
+            String joined = line + item;
+            if (!line.isEmpty() && font.width(joined.stripTrailing()) > max) {
+                lines.add(line.stripTrailing());
+                line = item.stripLeading();
+            } else {
+                line = joined;
+            }
+        }
+        lines.add(line.stripTrailing());
+        for (String l : lines) {
+            if (font.width(l) > max) {
+                return Ui.wrap(font, s, max, maxLines);
+            }
+        }
+        if (lines.size() <= maxLines) {
+            return lines;
+        }
+        List<String> kept = new ArrayList<>(lines.subList(0, maxLines - 1));
+        StringBuilder rest = new StringBuilder();
+        for (String l : lines.subList(maxLines - 1, lines.size())) {
+            // English items end in ", ", whose space went with the break; Chinese marks need none.
+            if (!rest.isEmpty() && rest.charAt(rest.length() - 1) == ',') {
+                rest.append(' ');
+            }
+            rest.append(l);
+        }
+        kept.add(Ui.fit(font, rest.toString(), max));
+        return kept;
     }
 
     private static String tr(String key, Object... args) {

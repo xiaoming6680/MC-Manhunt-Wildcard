@@ -249,7 +249,7 @@ public final class LobbyScreen extends Screen {
 
     @Override
     public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
-        g.fill(0, 0, width, height, Ui.alpha(Ui.INK, 0.93F));
+        g.fill(0, 0, width, height, Ui.alpha(Ui.INK, 0.97F));
         Ui.scanlines(g, 0, 0, width, height, 0x07FFFFFF);
     }
 
@@ -285,7 +285,7 @@ public final class LobbyScreen extends Screen {
         rail(g, s, x0, x1, 45, now);
         int rule = enter(2);
         if (rule != Integer.MIN_VALUE) {
-            backdrop.belt(g, x0, 61, x1 - x0, beat);
+            backdrop.belt(g, x0, 63, x1 - x0, beat);
         }
         int barY = height - 22;
         int bodyY = 70;
@@ -498,6 +498,12 @@ public final class LobbyScreen extends Screen {
         float nw = (font.width(n) - 1) * pk;
         float cx = x + w / 2.0F;
         float cy = y + h / 2.0F - 6;
+        // A band across the stage behind the number and its lines, edged in the countdown's colour.
+        int top = Math.round(cy - 4 * k - 8);
+        int bottom = Math.round(cy + 4 * k + (host(s) ? 31 : 19));
+        Ui.fill(g, x, top, x + w, bottom, Ui.alpha(Ui.INK, 0.92F));
+        Ui.fill(g, x, top, x + w, top + 1, Ui.alpha(Ui.MAG, 0.6F));
+        Ui.fill(g, x, bottom - 1, x + w, bottom, Ui.alpha(Ui.MAG, 0.6F));
         if (Ui.first(now - countdownAt, 3)) {
             Ui.big(g, font, n, cx - nw / 2 - 3, cy - 4 * pk, pk, Ui.alpha(Ui.LIME, 0.9F), false);
         }
@@ -577,12 +583,20 @@ public final class LobbyScreen extends Screen {
             color = Ui.MUTED;
         }
         boolean inv = Ui.first(Ui.now() - statusAt) && line.equals(status);
-        String fitted = Ui.fit(font, line, room - 8);
-        if (inv) {
-            Ui.plate(g, x0, y, font.width(fitted) + 12, 14, Ui.PAPER, 2);
+        List<String> lines = Ui.wrap(font, line, room - 8, 2);
+        int lineH = 10;
+        int ty = lines.size() > 1 ? y + 1 : y + 3;
+        int textW = 0;
+        for (String l : lines) {
+            textW = Math.max(textW, font.width(l));
         }
-        Ui.fill(g, x0, y + 2, x0 + 2, y + 12, color == Ui.MUTED ? Ui.DIM : color);
-        Ui.text(g, font, fitted, x0 + 7, y + 3, inv ? Ui.INK : color == Ui.MUTED ? Ui.MUTED : Ui.PAPER, false);
+        if (inv) {
+            Ui.plate(g, x0, ty - 3, textW + 12, lines.size() * lineH + 4, Ui.PAPER, 2);
+        }
+        Ui.fill(g, x0, ty - 1, x0 + 2, ty + lines.size() * lineH - 1, color == Ui.MUTED ? Ui.DIM : color);
+        for (int i = 0; i < lines.size(); i++) {
+            Ui.text(g, font, lines.get(i), x0 + 7, ty + i * lineH, inv ? Ui.INK : color == Ui.MUTED ? Ui.MUTED : Ui.PAPER, false);
+        }
     }
 
     private void arm(String key, String message) {

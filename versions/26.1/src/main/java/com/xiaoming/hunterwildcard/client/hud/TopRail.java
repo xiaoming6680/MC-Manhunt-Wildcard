@@ -3,6 +3,7 @@ package com.xiaoming.hunterwildcard.client.hud;
 import com.xiaoming.hunterwildcard.client.console.Sfx;
 import com.xiaoming.hunterwildcard.client.console.Ui;
 import com.xiaoming.hunterwildcard.client.key.HunterWildcardKeyBindings;
+import com.xiaoming.hunterwildcard.client.lobby.LobbyClient;
 import com.xiaoming.hunterwildcard.client.render.SupplyDropsClient;
 import com.xiaoming.hunterwildcard.game.GameState;
 import com.xiaoming.hunterwildcard.game.RunnerVictoryType;
@@ -424,7 +425,7 @@ final class TopRail {
             return cy;
         }
         String menuKey = HunterWildcardKeyBindings.openPanelKeyName();
-        if (f.state == GameState.WAITING) {
+        if (f.state == GameState.WAITING && !LobbyClient.isOpen()) {
             cy += chip(f, "wait", cy, new Part(HudLayout.tr("console.phase.waiting"), Ui.PAPER),
                     new Part(HudLayout.tr(f.sync.playerInTeam() ? "hud2.chip.wait_open" : "hud2.chip.wait_join", menuKey), Ui.MUTED));
         }
