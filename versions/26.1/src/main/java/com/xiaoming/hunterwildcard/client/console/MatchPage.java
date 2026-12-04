@@ -35,6 +35,11 @@ final class MatchPage {
         boolean hidden() {
             return state.endsWith("ui.member.hidden");
         }
+
+        /** Lost the connection; the seat is held for {@code respawnSeconds} more seconds. */
+        boolean held() {
+            return state.endsWith("ui.member.seat_held");
+        }
     }
 
     private final ConsoleScreen c;
@@ -317,11 +322,12 @@ final class MatchPage {
             if (you && !inv) {
                 Ui.frame(g, 0, 0, w, rowH, color);
             }
-            Ui.fade = m.out() ? 0.45F : 1.0F;
+            boolean away = m.out() || m.held();
+            Ui.fade = away ? 0.45F : 1.0F;
             Ui.face(g, m.name(), 3, (rowH - 16) / 2, 2);
             Ui.fade = 1.0F;
             String shown = Ui.fit(font, m.name(), w - 23 - (you ? 22 : 6));
-            Ui.text(g, font, shown, 23, 3, inv ? Ui.INK : m.out() ? Ui.DIM : Ui.PAPER, !inv && !m.out());
+            Ui.text(g, font, shown, 23, 3, inv ? Ui.INK : m.out() ? Ui.DIM : m.held() ? Ui.MUTED : Ui.PAPER, !inv && !away);
             if (m.out()) {
                 Ui.fill(g, 23, 7, 23 + font.width(shown), 8, Ui.MAG);
             }
@@ -332,6 +338,8 @@ final class MatchPage {
             }
             if (m.out()) {
                 Ui.text(g, font, ConsoleScreen.tr("console.member.out"), 23, 12, Ui.MAG, false);
+            } else if (m.held()) {
+                heldSeat(g, font, m, w, cfg);
             } else if (m.respawning()) {
                 long leftMs = m.respawnSeconds() * 1000L - c.since(ClientGameStatus.receivedAt);
                 String s = ConsoleScreen.tr("console.member.respawning", Ui.mmss(Math.max(0, leftMs / 1000)));
@@ -381,6 +389,24 @@ final class MatchPage {
         for (int i = 0; i < 60; i++) {
             int tx = x + i * per;
             Ui.fill(g, tx, y + 28, tx + 1, y + 28 + (i % 5 == 0 ? 4 : 2), i < lit ? c.acc(Ui.LIME) : Ui.alpha(Ui.PAPER, 0.16F));
+        }
+    }
+
+    /**
+     * A held seat: "seat held" and the time left to reconnect, and a paper line that shrinks with it over the grace
+     * time. The row stays still; only the clock and the line move.
+     */
+    private void heldSeat(GuiGraphicsExtractor g, Font font, Member m, int w, ModConfig cfg) {
+        long leftMs = m.respawnSeconds() * 1000L - c.since(ClientGameStatus.receivedAt);
+        String s = ConsoleScreen.tr("console.member.seat_held", Ui.mmss(Math.max(0, leftMs / 1000)));
+        Ui.text(g, font, s, 23, 12, Ui.PAPER, false);
+        int total = cfg == null ? 0 : cfg.reconnectGraceSeconds;
+        int bx0 = 23 + font.width(s) + 5;
+        int bx1 = w - 6;
+        if (total > 0 && bx1 - bx0 >= 12) {
+            Ui.fill(g, bx0, 15, bx1, 16, Ui.alpha(Ui.PAPER, 0.16F));
+            float left = Math.clamp(leftMs / (total * 1000.0F), 0.0F, 1.0F);
+            Ui.fill(g, bx0, 15, bx0 + Math.round((bx1 - bx0) * left), 16, Ui.PAPER);
         }
     }
 

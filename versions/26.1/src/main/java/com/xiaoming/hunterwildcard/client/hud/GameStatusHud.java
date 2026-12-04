@@ -30,8 +30,8 @@ import net.minecraft.client.resources.language.I18n;
  * set up, hidden while an operator tests a wildcard in the lobby.</li>
  * <li>Running ("本局目标 OBJECTIVE"): the runners' goal and progress (survival time, items, distance to the target
  * point, or the dragon), the hunters' progress as reported by the server, and the player's own lives (hearts) or
- * kills. A thin blue bar under the runners' row fills toward the survival time. Toggled with the status-card
- * preference and its key.</li>
+ * kills. A thin blue bar under the runners' row fills toward the survival time. A teammate who lost the connection
+ * adds a row with the time left on their held seat. Toggled with the status-card preference and its key.</li>
  * </ul>
  *
  * <p>Motion: the tab appears first, paper for one frame, and the sheet unrolls under it in three one-frame steps;
@@ -56,10 +56,17 @@ public final class GameStatusHud {
     private static String objectiveText = "";
     private static String hunterText = "";
 
-    /** One row; {@code hearts} is -1 for a text row, otherwise the hearts filled out of {@code maxHearts}. */
-    private record Row(String label, String value, int color, int hearts, int maxHearts) {
+    /**
+     * One row; {@code hearts} is -1 for a text row, otherwise the hearts filled out of {@code maxHearts}. A
+     * {@code ticking} row is a clock: its value changes every second and is not marked as a change.
+     */
+    private record Row(String label, String value, int color, int hearts, int maxHearts, boolean ticking) {
         Row(String label, String value, int color) {
-            this(label, value, color, -1, 0);
+            this(label, value, color, -1, 0, false);
+        }
+
+        Row(String label, String value, int color, int hearts, int maxHearts) {
+            this(label, value, color, hearts, maxHearts, false);
         }
     }
 
@@ -87,10 +94,14 @@ public final class GameStatusHud {
 
     /** The runners' row of the panel as last drawn, for the tests; null when there is none. */
     public static String runnerRow() {
+        return row(HudLayout.teamName("runner"));
+    }
+
+    /** The value of the row with this label as last drawn, for the tests; null when there is none. */
+    public static String row(String label) {
         if (lastRows == null) {
             return null;
         }
-        String label = HudLayout.teamName("runner");
         for (Row r : lastRows) {
             if (r.label().equals(label)) {
                 return r.value();
@@ -177,7 +188,7 @@ public final class GameStatusHud {
                 Ui.fill(g, x + 1, ry - 2, x + w - 1, ry - 2 + ROW, Ui.alpha(Ui.PAPER, 0.04F));
             }
             int valueX = label(g, font, r, x, ry);
-            long changed = show ? changed(r, f.now) : -100_000L;
+            long changed = show && !r.ticking() ? changed(r, f.now) : -100_000L;
             if (r.hearts() >= 0) {
                 hearts(g, font, r, x, w, ry, changed);
             } else {
@@ -305,7 +316,24 @@ public final class GameStatusHud {
         } else if ("hunter".equals(f.team)) {
             rows.add(new Row(HudLayout.tr("hud2.objective.my_kills"), Integer.toString(ownKills()), Ui.PAPER));
         }
+        heldSeatRows(f, rows);
         return rows;
+    }
+
+    /** One row per teammate whose seat is held: the name and the time left to reconnect, counting down between syncs. */
+    private static void heldSeatRows(HudFrame f, List<Row> rows) {
+        RoundDetailsPayload d = ClientGameStatus.details;
+        if (d == null || "none".equals(f.team)) {
+            return;
+        }
+        long since = net.minecraft.util.Util.getMillis() - ClientGameStatus.receivedAt;
+        for (MemberEntry e : d.members()) {
+            if (e.state().endsWith("ui.member.seat_held") && f.team.equals(HudLayout.team(e.role()))) {
+                long left = Math.max(0, e.respawnSeconds() * 1000L - since) / 1000;
+                rows.add(new Row(HudLayout.tr("hud2.objective.seat_held"), HudLayout.tr("hud2.objective.seat_held_value",
+                        HudLayout.spec(e.name()), Ui.mmss(left)), Ui.MUTED, -1, 0, true));
+            }
+        }
     }
 
     private static boolean surviveGoal(ConfigSnapshot config) {

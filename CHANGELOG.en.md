@@ -44,6 +44,11 @@ For Minecraft **26.1–26.2** only; 1.21.x stays on 1.4.6.
 - **Late stage.** 45 minutes into a round, the round enters its late stage until it ends: blazes and endermen killed by runners always drop a blaze rod or an ender pearl, the hunters' tracking compasses update every second, and wildcards come twice as often.
 - The seconds, blocks and minutes can be changed in `config/hunterwildcard.json` (`stalemateDuelSeconds`, `stalemateDuelBlocks`, `lateGameMinutes`); 0 seconds or 0 minutes switches that part off.
 
+### Death drops and disconnects
+
+- **Three death drop settings.** Death drops on the Rules page now offer Drop, Partial and Keep instead of Drop and Keep, set for each side; both start at Drop. With Partial, half of the slots holding items (armour and offhand included) drop, picked at random, and the rest stays with the player after respawning. Runners always keep blaze rods, blaze powder, ender pearls and eyes of ender; a hunter's ender pearls may drop, the tracking compass never does. The share and the items always kept can be changed in `config/hunterwildcard.json` (`deathDropPartialPercent`, `runnerDeathKeepItems`, `hunterDeathKeepItems`); Keep and Drop from older config files carry over.
+- **Held seats.** A participant who loses the connection no longer leaves their side at once: the seat is held for 5 minutes, with side, lives left, the respawn wait, the items kept from a death and the kill record as they were, and reconnecting within that time puts them back on their side. While a seat is held, a side whose members are all offline does not lose; once the time runs out, the player leaves their side and the win conditions are checked again. A runner who disconnects within 15 seconds of a hunter's hit counts as dead, and the kill goes to that hunter. While the seat is held, the console's Match page lists the player with the time left and their teammates' status card counts it down; losing the connection, reconnecting and the release of the seat each show a card at the top right. The grace time can be changed in `config/hunterwildcard.json` (`reconnectGraceSeconds`); 0 holds no seats.
+
 ### Wildcards
 
 - The deck now holds 30 wildcards in four categories. Backstab, Vampire, Fragile, Explosive Death, Key Scramble and Light Load are removed, and Hurt Teleport is folded into Shadow Step. New are Duel! and eight cards that help the side that is behind catch up without winning for it: Rubber Band, Airdrop, Signpost, Loaner Gear, Safety Net, Underdog, Deadline and Harvest.
@@ -56,7 +61,7 @@ For Minecraft **26.1–26.2** only; 1.21.x stays on 1.4.6.
 
 ### Updating
 
-Install the 2.0 file for your exact Minecraft version on both the client and the server, plus matching **Fabric API** and **Fabric Loader 0.19.3+**; 26.x requires **Java 25**. 2.0 uses network protocol 6 and cannot be mixed with 1.4.6 or earlier: update every client and the server together and remove older copies of this mod. Existing rule values are kept and new fields receive defaults. Hunter Radar range, Block Decay time and the Pearl Frenzy limit and interval move to their new defaults only where they were still at the old ones.
+Install the 2.0 file for your exact Minecraft version on both the client and the server, plus matching **Fabric API** and **Fabric Loader 0.19.3+**; 26.x requires **Java 25**. 2.0 uses network protocol 7 and cannot be mixed with 1.4.6 or earlier: update every client and the server together and remove older copies of this mod. Existing rule values are kept and new fields receive defaults. Hunter Radar range, Block Decay time and the Pearl Frenzy limit and interval move to their new defaults only where they were still at the old ones.
 
 ## 1.4.6
 

@@ -8,8 +8,10 @@ import net.minecraft.world.scores.Scoreboard;
 import net.minecraft.world.scores.Team;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -43,6 +45,22 @@ public class TeamManager {
 
     public PlayerRole getRole(ServerPlayer player) {
         return playerRolesById.get(player.getUUID());
+    }
+
+    /** The side of the player with this id, online or not (a held seat keeps it while the player is away). */
+    public PlayerRole roleOf(UUID playerId) {
+        return playerRolesById.get(playerId);
+    }
+
+    /** Ids of the side's members, online or not. */
+    public Set<UUID> memberIds(PlayerRole role) {
+        Set<UUID> ids = new HashSet<>();
+        playerRolesById.forEach((id, assigned) -> {
+            if (assigned == role) {
+                ids.add(id);
+            }
+        });
+        return ids;
     }
 
     public boolean isHunter(ServerPlayer player) {

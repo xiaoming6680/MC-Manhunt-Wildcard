@@ -147,6 +147,13 @@ The Duel! wildcard picks a random hunter and a random runner and takes them to a
 
 The seconds, blocks and minutes can be changed in `config/hunterwildcard.json` (`stalemateDuelSeconds`, `stalemateDuelBlocks`, `lateGameMinutes`); 0 seconds or 0 minutes switches that part off.
 
+## Death drops and disconnects
+
+- **Death drops**: the Rules page sets Drop, Partial or Keep for each side; both start at Drop. With Partial, half of the slots holding items (armour and offhand included) drop, picked at random, and the rest stays with the player after respawning. Runners always keep blaze rods, blaze powder, ender pearls and eyes of ender, and the hunters' tracking compass never drops.
+- **Held seats**: a participant who loses the connection keeps their seat for 5 minutes. Side, lives left, the respawn wait and the items kept from a death stay as they were, and reconnecting within that time puts them back on their side. While a seat is held, a side whose members are all offline does not lose; once the time runs out, the player leaves their side. A runner who disconnects within 15 seconds of a hunter's hit counts as dead, and the kill goes to that hunter. While the seat is held, the console's Match page lists the player with the time left and their teammates' status card counts it down; losing the connection, reconnecting and the release of the seat each show a card at the top right.
+
+The share that drops, the items always kept and the grace time can be changed in `config/hunterwildcard.json` (`deathDropPartialPercent`, `runnerDeathKeepItems`, `hunterDeathKeepItems`, `reconnectGraceSeconds`); a grace time of 0 holds no seats.
+
 ## Wildcards
 
 2.0 has 30 wildcards in four categories: combat, mobility, vision, and world & items. World Tilt, Backrooms! and Duel! are big events: they are drawn less often, at most once per round, and never while someone is in the End.
@@ -396,6 +403,13 @@ Minecraft `26.1–26.2`（2.0）· `1.21.1–1.21.11`（1.4.6）· Fabric · 30 
 - **收束阶段**：对局进行 45 分钟后进入收束阶段，持续至本局结束：逃亡者击杀的烈焰人必定掉落烈焰棒、末影人必定掉落末影珍珠，猎人的追踪指南针每秒刷新，外卡间隔减半。
 
 秒数、距离与分钟数可在 `config/hunterwildcard.json` 中调整（`stalemateDuelSeconds`、`stalemateDuelBlocks`、`lateGameMinutes`），秒数或分钟数设为 0 即关闭该项。
+
+## 死亡掉落与掉线
+
+- **死亡掉落**：规则页可为双方分别设置「掉落」「部分」「保留」，默认为「掉落」。选择「部分」时，从有物品的格子（含盔甲栏与副手）中随机选取一半掉落，其余物品复活后仍在身上；逃亡者的烈焰棒、烈焰粉、末影珍珠与末影之眼始终保留，猎人的追踪指南针不会掉落。
+- **掉线保留席位**：参战玩家断开连接后，席位保留 5 分钟，阵营、剩余生命、复活等待与死亡时保留的物品均不变，期间重新连接即回到原阵营继续对局。保留期间，一方成员全部离线不判负；超过保留时间仍未重新连接的，移出所在阵营。逃亡者在受到猎人攻击后 15 秒内断开连接的，按死亡处理，击杀记给该猎人。保留期间，控制台对局页列出该玩家及剩余保留时间，同阵营玩家的状态卡显示倒计时；断开连接、重新连接与席位释放时，右上角均有提示。
+
+掉落比例、始终保留的物品与保留时间可在 `config/hunterwildcard.json` 中调整（`deathDropPartialPercent`、`runnerDeathKeepItems`、`hunterDeathKeepItems`、`reconnectGraceSeconds`），保留时间设为 0 即不保留席位。
 
 ## 外卡
 

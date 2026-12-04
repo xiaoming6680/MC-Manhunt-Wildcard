@@ -3,6 +3,7 @@ package com.xiaoming.hunterwildcard.game;
 import com.xiaoming.hunterwildcard.backrooms.BackroomsDimension;
 import com.xiaoming.hunterwildcard.backrooms.BackroomsSession;
 import com.xiaoming.hunterwildcard.compass.CompassTracker;
+import com.xiaoming.hunterwildcard.config.DeathDropMode;
 import com.xiaoming.hunterwildcard.config.ModConfig;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.prepare.HunterBoundaryManager;
@@ -111,6 +112,13 @@ public class GameManager {
     private Boolean previousKeepInventoryRule;
     /** Players without a side who were put into spectator mode for the round, with the mode to restore. */
     private final Map<UUID, GameType> forcedSpectators = new HashMap<>();
+    /**
+     * Seats of players who lost the connection during the round ({@link ModConfig#reconnectGraceSeconds}): side, lives
+     * and kept items wait for them until the time runs out.
+     */
+    private final Map<UUID, HeldSeat> heldSeats = new HashMap<>();
+    /** Players whose seat was still held when the round ended; one who comes back between rounds leaves spectator mode. */
+    private final Set<UUID> returnAfterRound = new HashSet<>();
     /** Cards the lobby banned for this round only; they stay enabled in the config and come back with the next round. */
     private final Set<String> roundBans = new java.util.LinkedHashSet<>();
     private int ruleEnforceTicks;
@@ -167,6 +175,19 @@ public class GameManager {
                     reveal ? roundLog.kills(p.getUUID()) : 0, reveal ? roundLog.deaths(p.getUUID()) : 0,
                     reveal ? pointsManager.points(p.getUUID()) : 0, reveal ? pointsManager.bought(p.getUUID()) : Map.of()));
         }
+        // Held seats: everyone was told in chat, so the state and the time left show on both sides; the rest as above.
+        PlayerRole viewerRole = viewer == null ? null : teamManager.getRole(viewer);
+        heldSeats.forEach((id, seat) -> {
+            PlayerRole role = teamManager.roleOf(id);
+            if (role == null) {
+                return;
+            }
+            boolean reveal = viewer == null || viewerRole == role || state == GameState.ENDING;
+            list.add(new HunterWildcardPackets.MemberEntry(seat.spec, role.getTranslationKey(), HunterWildcardText.key("ui.member.seat_held"),
+                    reveal ? respawnManager.livesFor(id) : -2, seat.secondsLeft(),
+                    reveal ? roundLog.kills(id) : 0, reveal ? roundLog.deaths(id) : 0,
+                    reveal ? pointsManager.points(id) : 0, reveal ? pointsManager.bought(id) : Map.of()));
+        });
         return List.copyOf(list);
     }
     public HunterWildcardPackets.RoundDetailsPayload roundDetails(ServerPlayer viewer, String objective, String hunterObjective) {
@@ -259,6 +280,7 @@ public class GameManager {
         }
         clearLobbyGlow(server);
         lastWinner = lastReason = ""; lastMembers = List.of();
+        returnAfterRound.clear();
         roundLog.clear();
         pointsManager.reset();
         shopEffects.reset();
@@ -513,8 +535,8 @@ public class GameManager {
 
         ModConfig loaded = ModConfig.load();
         config.copyFrom(loaded);
-        // Prices and shop categories are only set in the file, so only a reload brings them in.
-        config.copyShopFrom(loaded);
+        // Prices, shop categories and the items a partial death keeps are only set in the file, so only a reload brings them in.
+        config.copyFileOnlyFrom(loaded);
         notifyConfigChanged();
         if (target != null) {
             target.getPlayerList().getPlayers().forEach(pointsManager::send);
@@ -667,6 +689,7 @@ public class GameManager {
     }
 
     private void tickPreparing() {
+        tickHeldSeats();
         preparingTicks--;
         GameContext context = context();
         hunterBoundaryManager.tick(context);
@@ -696,6 +719,10 @@ public class GameManager {
     }
 
     private void tickRunning() {
+        tickHeldSeats();
+        if (state != GameState.RUNNING) {
+            return;
+        }
         GameContext context = context();
         compassTracker.tick(context, wildcardManager.getActiveRule());
         compassTracker.removeRunnerCompasses(context);
@@ -1012,23 +1039,51 @@ public class GameManager {
         }
 
         PlayerRole role = teamManager.getRole(player);
+        if (role == null) {
+            return false;
+        }
+        DeathDropMode mode = role == PlayerRole.HUNTER ? config.getHunterDeathDrops() : config.getRunnerDeathDrops();
         if (role == PlayerRole.HUNTER) {
             compassTracker.normalizeHunterCompasses(player);
-            if (config.hunterDeathNoDrops) {
+            if (mode != DeathDropMode.KEEP) {
+                // Never dropped: the respawn gives the tracking compass again.
+                compassTracker.removeCompass(player);
+            }
+        }
+        switch (mode) {
+            case KEEP -> {
                 preserveDeathInventory(player);
                 return true;
             }
-
-            compassTracker.removeCompass(player);
-            return false;
+            case PARTIAL -> {
+                preservePartialInventory(player, role);
+                return false;
+            }
+            default -> {
+                return false;
+            }
         }
+    }
 
-        if (role == PlayerRole.RUNNER && config.runnerDeathNoDrops) {
-            preserveDeathInventory(player);
-            return true;
+    /**
+     * PARTIAL ({@link DeathDrops}): the slots that are not drawn come off the player and are kept for the respawn, the
+     * vanilla death drops what is left. The side's keep list never takes part.
+     */
+    private void preservePartialInventory(ServerPlayer player, PlayerRole role) {
+        Inventory inventory = player.getInventory();
+        List<String> keep = role == PlayerRole.HUNTER ? config.hunterDeathKeepItems : config.runnerDeathKeepItems;
+        Set<Integer> dropped = DeathDrops.pick(DeathDrops.candidates(inventory, keep, compassTracker::isHunterCompass),
+                config.deathDropPartialPercent, player.getRandom());
+        List<ItemStack> kept = new ArrayList<>(inventory.getContainerSize());
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            if (dropped.contains(slot)) {
+                kept.add(ItemStack.EMPTY);
+            } else {
+                kept.add(inventory.getItem(slot).copy());
+                inventory.setItem(slot, ItemStack.EMPTY);
+            }
         }
-
-        return false;
+        preservedDeathInventories.put(player.getUUID(), kept);
     }
 
     private void preserveDeathInventory(ServerPlayer player) {
@@ -1075,13 +1130,38 @@ public class GameManager {
         CardItems.sweep(player);
         ShopItems.sweep(player, shopItemRound());
         teamManager.syncScoreboardTeams(joinedServer);
+        boolean returning = heldSeats.remove(player.getUUID()) != null;
         if (state != GameState.WAITING && teamManager.getRole(player) == null) {
             forceSpectator(player);
+        }
+        if (state == GameState.WAITING && returnAfterRound.remove(player.getUUID()) && player.isSpectator() && player.isAlive()) {
+            // Left while spectating a death wait, and the round ended meanwhile.
+            player.setGameMode(GameType.SURVIVAL);
         }
         HunterWildcardPackets.sendSync(player);
         HunterWildcardPackets.sendObjectiveTo(player);
         pointsManager.send(player);
         com.xiaoming.hunterwildcard.duel.DuelRule.rescueOnJoin(player);
+        if (returning) {
+            resumeSeat(player);
+        }
+    }
+
+    /** Back within the grace time: the round picks the player up where they left it (see {@link RespawnManager#rejoin}). */
+    private void resumeSeat(ServerPlayer player) {
+        GameContext context = context();
+        messageManager.toParticipants(context, HunterWildcardText.translatable("msg.seat.returned", PlayerUtil.displayNameText(player)));
+        seatCard("returned", PlayerUtil.displayNameSpec(player), teamOf(teamManager.getRole(player)));
+        if (state == GameState.RUNNING) {
+            respawnManager.rejoin(context, player, compassTracker);
+            roleModifierManager.apply(context);
+            handleParticipantRevived(player);
+        }
+    }
+
+    /** True while the seat of a player who lost the connection is held for them. */
+    public boolean isSeatHeld(UUID playerId) {
+        return heldSeats.containsKey(playerId);
     }
 
     public boolean isWaitingForRespawn(ServerPlayer player) {
@@ -1148,6 +1228,9 @@ public class GameManager {
     }
 
     private void handleDisconnect(ServerPlayer player) {
+        if (state == GameState.RUNNING && teamManager.getRole(player) != null && config.reconnectGraceSeconds > 0) {
+            dieForLeavingAfterHit(player);
+        }
         GameContext leaveContext = wildcardEventContext(player);
         if (leaveContext != null && (teamManager.getRole(player) != null || player.getUUID().equals(wildcardTestPlayerUuid))) {
             wildcardManager.onPlayerLeave(leaveContext, player);
@@ -1157,13 +1240,113 @@ public class GameManager {
         if (player.getUUID().equals(wildcardTestPlayerUuid)) {
             wildcardTestPlayerUuid = null;
         }
+        hunterBoundaryManager.remove(player);
+        if ((state == GameState.PREPARING || state == GameState.RUNNING) && teamManager.getRole(player) != null
+                && config.reconnectGraceSeconds > 0) {
+            holdSeat(player);
+            return;
+        }
         PlayerRole role = teamManager.leave(player);
         respawnManager.remove(player);
-        hunterBoundaryManager.remove(player);
         preservedDeathInventories.remove(player.getUUID());
         if (role != null && state != GameState.WAITING) {
             checkWinConditions();
         }
+    }
+
+    /**
+     * A runner who leaves within {@link ModConfig#hunterHitCreditSeconds} of a hunter's hit dies, a normal death credited
+     * to that hunter: leaving is no way out of a lost fight. Not in a duel or the Backrooms, which settle a leave
+     * themselves.
+     */
+    private void dieForLeavingAfterHit(ServerPlayer player) {
+        if (!teamManager.isRunner(player) || !GameContext.isInField(player) || respawnManager.isWaitingForRespawn(player)
+                || com.xiaoming.hunterwildcard.duel.DuelRule.isFighter(player) || BackroomsDimension.isInBackrooms(player)
+                || !respawnManager.hitByHunterRecently(player, config)) {
+            return;
+        }
+        messageManager.toParticipants(context(), HunterWildcardText.translatable("msg.seat.left_after_hit", PlayerUtil.displayNameText(player)));
+        player.kill(player.level());
+    }
+
+    /** Keeps side, lives, the respawn wait and the items kept from a death for the grace time. */
+    private void holdSeat(ServerPlayer player) {
+        respawnManager.disconnected(player);
+        String team = teamOf(teamManager.getRole(player));
+        heldSeats.put(player.getUUID(), new HeldSeat(PlayerUtil.displayNameText(player), PlayerUtil.displayNameSpec(player), team,
+                ModConfig.ticksOf(config.reconnectGraceSeconds)));
+        messageManager.toParticipants(context(), HunterWildcardText.translatable("msg.seat.held", PlayerUtil.displayNameText(player),
+                config.reconnectGraceSeconds));
+        seatCard("held", PlayerUtil.displayNameSpec(player), team, config.reconnectGraceSeconds);
+    }
+
+    /** Counts the held seats down; a seat whose time ran out is given up, then the round checks whether a side is gone. */
+    private void tickHeldSeats() {
+        if (heldSeats.isEmpty()) {
+            return;
+        }
+        List<HeldSeat> released = new ArrayList<>();
+        java.util.Iterator<Map.Entry<UUID, HeldSeat>> iterator = heldSeats.entrySet().iterator();
+        while (iterator.hasNext()) {
+            Map.Entry<UUID, HeldSeat> entry = iterator.next();
+            if (--entry.getValue().ticksLeft > 0) {
+                continue;
+            }
+            iterator.remove();
+            teamManager.remove(entry.getKey());
+            respawnManager.forget(entry.getKey());
+            preservedDeathInventories.remove(entry.getKey());
+            released.add(entry.getValue());
+        }
+        if (released.isEmpty()) {
+            return;
+        }
+        GameContext context = context();
+        for (HeldSeat seat : released) {
+            messageManager.toParticipants(context, HunterWildcardText.translatable("msg.seat.released", seat.name));
+            seatCard("released", seat.spec, seat.team);
+        }
+        respawnManager.refreshHunterProgress(context);
+        checkWinConditions();
+    }
+
+    private boolean holdsSeat(PlayerRole role) {
+        for (UUID id : heldSeats.keySet()) {
+            if (teamManager.roleOf(id) == role) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** A held seat: the name for chat, the name spec for the roster and the HUD cards, the side and the ticks left. */
+    private static final class HeldSeat {
+        private final Component name;
+        private final String spec;
+        private final String team;
+        private int ticksLeft;
+
+        private HeldSeat(Component name, String spec, String team, int ticksLeft) {
+            this.name = name;
+            this.spec = spec;
+            this.team = team;
+            this.ticksLeft = ticksLeft;
+        }
+
+        /** Whole seconds left, rounded up, so the last second still reads 1. */
+        private int secondsLeft() {
+            return (Math.max(0, ticksLeft) + 19) / 20;
+        }
+    }
+
+    /** A top-right card for everyone in the side's colour: a seat held, taken back or given up. */
+    private void seatCard(String kind, String nameSpec, String team, Object... args) {
+        HunterWildcardPackets.sendHudFeedback(context(), HunterWildcardText.spec("hud.feedback.seat." + kind + ".title", nameSpec),
+                HunterWildcardText.spec("hud.feedback.seat." + kind + ".line", args), "", team);
+    }
+
+    private static String teamOf(PlayerRole role) {
+        return role == PlayerRole.HUNTER ? "hunter" : role == PlayerRole.RUNNER ? "runner" : "neutral";
     }
 
     private void handleServerStopping(MinecraftServer stoppingServer) {
@@ -1177,13 +1360,21 @@ public class GameManager {
             return;
         }
 
-        if (teamManager.getRunners(server).isEmpty()) {
+        // A side whose members all left still plays while one of their seats is held.
+        if (teamManager.getRunners(server).isEmpty() && !holdsSeat(PlayerRole.RUNNER)) {
             enterEnding(HunterWildcardText.spec("msg.win.no_online_runners"));
             return;
         }
 
-        if (teamManager.getHunters(server).isEmpty()) {
+        if (teamManager.getHunters(server).isEmpty() && !holdsSeat(PlayerRole.HUNTER)) {
             enterEnding(HunterWildcardText.spec("msg.win.no_online_hunters"));
+            return;
+        }
+
+        // The runners still on the side may all be out once a seat was given up.
+        String allOut = respawnManager.allRunnersOut(context());
+        if (allOut != null) {
+            enterEnding(allOut);
         }
     }
 
@@ -1395,6 +1586,8 @@ public class GameManager {
         stalemateWatch.reset();
         lateGame.reset();
 
+        returnAfterRound.addAll(heldSeats.keySet());
+        heldSeats.clear();
         teamManager.clear();
         forcedSpectators.clear();
         previousKeepInventoryRule = null;

@@ -46,6 +46,11 @@ For Minecraft **26.1–26.2** only; 1.21.x stays on 1.4.6.
 - **Late stage.** 45 minutes into a round, the round enters its late stage until it ends: blazes and endermen killed by runners always drop a blaze rod or an ender pearl, the hunters' tracking compasses update every second, and wildcards come twice as often.
 - The seconds, blocks and minutes can be changed in `config/hunterwildcard.json` (`stalemateDuelSeconds`, `stalemateDuelBlocks`, `lateGameMinutes`); 0 seconds or 0 minutes switches that part off.
 
+### Death drops and disconnects
+
+- **Three death drop settings.** Death drops on the Rules page now offer Drop, Partial and Keep instead of Drop and Keep, set for each side; both start at Drop. With Partial, half of the slots holding items (armour and offhand included) drop, picked at random, and the rest stays with the player after respawning. Runners always keep blaze rods, blaze powder, ender pearls and eyes of ender; a hunter's ender pearls may drop, the tracking compass never does. The share and the items always kept can be changed in `config/hunterwildcard.json` (`deathDropPartialPercent`, `runnerDeathKeepItems`, `hunterDeathKeepItems`); Keep and Drop from older config files carry over.
+- **Held seats.** A participant who loses the connection no longer leaves their side at once: the seat is held for 5 minutes, with side, lives left, the respawn wait, the items kept from a death and the kill record as they were, and reconnecting within that time puts them back on their side. While a seat is held, a side whose members are all offline does not lose; once the time runs out, the player leaves their side and the win conditions are checked again. A runner who disconnects within 15 seconds of a hunter's hit counts as dead, and the kill goes to that hunter. While the seat is held, the console's Match page lists the player with the time left and their teammates' status card counts it down; losing the connection, reconnecting and the release of the seat each show a card at the top right. The grace time can be changed in `config/hunterwildcard.json` (`reconnectGraceSeconds`); 0 holds no seats.
+
 ### Wildcards
 
 - The deck now holds 30 wildcards in four categories. Backstab, Vampire, Fragile, Explosive Death, Key Scramble and Light Load are removed, and Hurt Teleport is folded into Shadow Step. New are Duel! and eight cards that help the side that is behind catch up without winning for it: Rubber Band, Airdrop, Signpost, Loaner Gear, Safety Net, Underdog, Deadline and Harvest.
@@ -58,7 +63,7 @@ For Minecraft **26.1–26.2** only; 1.21.x stays on 1.4.6.
 
 ### Updating
 
-Install the 2.0 file for your exact Minecraft version on both the client and the server, plus matching **Fabric API** and **Fabric Loader 0.19.3+**; 26.x requires **Java 25**. 2.0 uses network protocol 6 and cannot be mixed with 1.4.6 or earlier: update every client and the server together and remove older copies of this mod. Existing rule values are kept and new fields receive defaults. Hunter Radar range, Block Decay time and the Pearl Frenzy limit and interval move to their new defaults only where they were still at the old ones.
+Install the 2.0 file for your exact Minecraft version on both the client and the server, plus matching **Fabric API** and **Fabric Loader 0.19.3+**; 26.x requires **Java 25**. 2.0 uses network protocol 7 and cannot be mixed with 1.4.6 or earlier: update every client and the server together and remove older copies of this mod. Existing rule values are kept and new fields receive defaults. Hunter Radar range, Block Decay time and the Pearl Frenzy limit and interval move to their new defaults only where they were still at the old ones.
 
 ## 简体中文
 
@@ -102,6 +107,11 @@ Install the 2.0 file for your exact Minecraft version on both the client and the
 - **收束阶段**：对局进行 45 分钟后进入收束阶段，持续至本局结束：逃亡者击杀的烈焰人必定掉落烈焰棒、末影人必定掉落末影珍珠，猎人的追踪指南针每秒刷新，外卡间隔减半。
 - 秒数、距离与分钟数可在 `config/hunterwildcard.json` 中调整（`stalemateDuelSeconds`、`stalemateDuelBlocks`、`lateGameMinutes`），秒数或分钟数设为 0 即关闭该项。
 
+### 死亡掉落与掉线
+
+- **死亡掉落三档**：规则页的死亡掉落由「掉落」「保留」两档改为「掉落」「部分」「保留」三档，双方分别设置，默认均为「掉落」。选择「部分」时，从有物品的格子（含盔甲栏与副手）中随机选取一半掉落，其余物品复活后仍在身上；逃亡者的烈焰棒、烈焰粉、末影珍珠与末影之眼始终保留，猎人的末影珍珠可能掉落，追踪指南针不会掉落。掉落比例与始终保留的物品可在 `config/hunterwildcard.json` 中调整（`deathDropPartialPercent`、`runnerDeathKeepItems`、`hunterDeathKeepItems`）；旧配置中的「保留」与「掉落」原样沿用。
+- **掉线保留席位**：参战玩家断开连接后不再立即移出阵营，席位保留 5 分钟，阵营、剩余生命、复活等待、死亡时保留的物品与击杀记录均不变，期间重新连接即回到原阵营继续对局。保留期间，一方成员全部离线不判负；超过保留时间仍未重新连接的，移出所在阵营，再按胜负条件判定。逃亡者在受到猎人攻击后 15 秒内断开连接的，按死亡处理，击杀记给该猎人。保留期间，控制台对局页列出该玩家及剩余保留时间，同阵营玩家的状态卡显示倒计时；断开连接、重新连接与席位释放时，右上角均有提示。保留时间可在 `config/hunterwildcard.json` 中调整（`reconnectGraceSeconds`），设为 0 即不保留席位。
+
 ### 外卡
 
 - 外卡调整为 30 张，分为四类。删除回头杀、吸血鬼、小心翼翼、死亡爆炸、受伤乱键与轻装上阵，受伤瞬移并入移形换影。新增「决斗！」与八张帮助落后一方追赶、但不替其取胜的外卡：橡皮筋、空降、路标、临时装备、意外保险、不屈、限时任务与丰收。
@@ -114,7 +124,7 @@ Install the 2.0 file for your exact Minecraft version on both the client and the
 
 ### 更新
 
-客户端与服务器都安装对应精确 Minecraft 版本的 2.0 模组包，同时安装匹配的 **Fabric API** 和 **Fabric Loader 0.19.3+**；26.x 使用 **Java 25**。2.0 的网络协议为第 6 版，不能与 1.4.6 及更早版本混用：所有客户端与服务器须同时更新，并移除旧模组包。已有规则值保留，新增项使用默认值；猎人雷达距离、方块腐化时间以及珍珠狂潮的上限与间隔仅在仍为旧默认值时改用新默认值。
+客户端与服务器都安装对应精确 Minecraft 版本的 2.0 模组包，同时安装匹配的 **Fabric API** 和 **Fabric Loader 0.19.3+**；26.x 使用 **Java 25**。2.0 的网络协议为第 7 版，不能与 1.4.6 及更早版本混用：所有客户端与服务器须同时更新，并移除旧模组包。已有规则值保留，新增项使用默认值；猎人雷达距离、方块腐化时间以及珍珠狂潮的上限与间隔仅在仍为旧默认值时改用新默认值。
 
 ## 1.4.6
 

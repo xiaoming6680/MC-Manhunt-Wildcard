@@ -7,8 +7,8 @@ import java.util.function.ObjIntConsumer;
 import java.util.function.ToIntFunction;
 
 /**
- * The numeric settings of the newer wildcards, the draw weighting, the stalemate duel and the late game, kept in one
- * table.
+ * The numeric settings of the newer wildcards, the draw weighting, the stalemate duel, the late game, the partial
+ * death drop and the reconnect grace time, kept in one table.
  *
  * <p>The values themselves are plain {@link ModConfig} fields (so they sit in the JSON file like every other
  * setting). This table is the single place that knows their ranges: {@link ModConfig#validate()} clamps through it,
@@ -70,7 +70,9 @@ public final class CardTuning {
             s("drawAheadWeightPercent", c -> c.drawAheadWeightPercent, (c, v) -> c.drawAheadWeightPercent = v, 1, 100),
             s("stalemateDuelSeconds", c -> c.stalemateDuelSeconds, (c, v) -> c.stalemateDuelSeconds = v, 0, 3600),
             s("stalemateDuelBlocks", c -> c.stalemateDuelBlocks, (c, v) -> c.stalemateDuelBlocks = v, 8, 1000),
-            s("lateGameMinutes", c -> c.lateGameMinutes, (c, v) -> c.lateGameMinutes = v, 0, 600)
+            s("lateGameMinutes", c -> c.lateGameMinutes, (c, v) -> c.lateGameMinutes = v, 0, 600),
+            s("deathDropPartialPercent", c -> c.deathDropPartialPercent, (c, v) -> c.deathDropPartialPercent = v, 0, 100),
+            s("reconnectGraceSeconds", c -> c.reconnectGraceSeconds, (c, v) -> c.reconnectGraceSeconds = v, 0, 3600)
     );
 
     private static final Map<String, Setting> BY_NAME = byName();

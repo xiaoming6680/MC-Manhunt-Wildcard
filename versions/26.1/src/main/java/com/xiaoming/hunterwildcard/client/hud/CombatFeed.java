@@ -81,6 +81,11 @@ public final class CombatFeed {
         return ENTRIES.size();
     }
 
+    /** Titles of the cards currently held (the attacker's name for a kill card), for the tests. */
+    public static List<String> titles() {
+        return ENTRIES.stream().map(e -> e.a).toList();
+    }
+
     /** Kill-count mode: a hunter (or the environment) killed a runner; the line under it shows the kill target. */
     public static void kill(String hunter, String runner, int current, int target, boolean environment) {
         String progress = target > 0 && current >= target

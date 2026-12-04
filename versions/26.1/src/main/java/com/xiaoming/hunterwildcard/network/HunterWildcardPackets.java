@@ -30,7 +30,7 @@ import java.util.UUID;
 
 public class HunterWildcardPackets {
     // Bump this whenever a payload layout changes incompatibly, even within a mod release.
-    public static final int PROTOCOL_VERSION = 6;
+    public static final int PROTOCOL_VERSION = 7;
 
     private static Identifier protocolId(String name) {
         return Identifier.fromNamespaceAndPath(HunterWildcardMod.MOD_ID, "v" + PROTOCOL_VERSION + "/" + name);
@@ -787,8 +787,8 @@ public class HunterWildcardPackets {
             boolean hunterPrepareBoundaryEnabled,
             int hunterPrepareBoundaryRadius,
             int hunterPrepareBoundaryWarnDistance,
-            boolean runnerDeathNoDrops,
-            boolean hunterDeathNoDrops,
+            String runnerDeathDrops,
+            String hunterDeathDrops,
             boolean piglinPearlBoostEnabled,
             int piglinPearlChancePercent,
             int hunterDamageMultiplierPercent,
@@ -865,8 +865,8 @@ public class HunterWildcardPackets {
                     buf.readBoolean(),
                     buf.readInt(),
                     buf.readInt(),
-                    buf.readBoolean(),
-                    buf.readBoolean(),
+                    buf.readUtf(),
+                    buf.readUtf(),
                     buf.readBoolean(),
                     buf.readInt(),
                     buf.readInt(),
@@ -944,8 +944,8 @@ public class HunterWildcardPackets {
             buf.writeBoolean(hunterPrepareBoundaryEnabled);
             buf.writeInt(hunterPrepareBoundaryRadius);
             buf.writeInt(hunterPrepareBoundaryWarnDistance);
-            buf.writeBoolean(runnerDeathNoDrops);
-            buf.writeBoolean(hunterDeathNoDrops);
+            buf.writeUtf(runnerDeathDrops);
+            buf.writeUtf(hunterDeathDrops);
             buf.writeBoolean(piglinPearlBoostEnabled);
             buf.writeInt(piglinPearlChancePercent);
             buf.writeInt(hunterDamageMultiplierPercent);
@@ -1023,8 +1023,8 @@ public class HunterWildcardPackets {
                     config.hunterPrepareBoundaryEnabled,
                     config.hunterPrepareBoundaryRadius,
                     config.hunterPrepareBoundaryWarnDistance,
-                    config.runnerDeathNoDrops,
-                    config.hunterDeathNoDrops,
+                    config.runnerDeathDrops,
+                    config.hunterDeathDrops,
                     config.piglinPearlBoostEnabled,
                     config.piglinPearlChancePercent,
                     config.hunterDamageMultiplierPercent,
@@ -1103,8 +1103,8 @@ public class HunterWildcardPackets {
             config.hunterPrepareBoundaryEnabled = hunterPrepareBoundaryEnabled;
             config.hunterPrepareBoundaryRadius = hunterPrepareBoundaryRadius;
             config.hunterPrepareBoundaryWarnDistance = hunterPrepareBoundaryWarnDistance;
-            config.runnerDeathNoDrops = runnerDeathNoDrops;
-            config.hunterDeathNoDrops = hunterDeathNoDrops;
+            config.runnerDeathDrops = runnerDeathDrops;
+            config.hunterDeathDrops = hunterDeathDrops;
             config.piglinPearlBoostEnabled = piglinPearlBoostEnabled;
             config.piglinPearlChancePercent = piglinPearlChancePercent;
             config.hunterDamageMultiplierPercent = hunterDamageMultiplierPercent;
