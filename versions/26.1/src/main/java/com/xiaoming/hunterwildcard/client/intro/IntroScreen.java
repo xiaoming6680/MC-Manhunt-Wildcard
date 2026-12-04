@@ -180,6 +180,14 @@ public final class IntroScreen extends Screen {
         return null;
     }
 
+    /**
+     * Step 1's layout drawn last frame, for the client tests: {stage left, stage right, seam x halfway down the sides'
+     * contents, hunters' name centre x, runners' name centre x, compass frame}; null on other steps.
+     */
+    public float[] sidesLayout() {
+        return act == 0 ? ((SidesAct) acts.get(0)).layout() : null;
+    }
+
     /** GUI position of the chase step's other dot (the fleeing runner or the chasing hunter), or null (client tests). */
     public float[] chaseTarget() {
         return act == 1 ? ((ChaseAct) acts.get(1)).target() : null;
