@@ -247,6 +247,8 @@ public class GameManager {
         }
 
         server = source.getServer();
+        // Read before anyone is put into spectator mode: the initiator's own spot is used while they stand on it.
+        StartOrigin origin = StartOrigin.of(source);
         if (wildcardManager.hasRuleInProgress()) {
             wildcardManager.clear(debugContext(server));
             wildcardTestPlayerUuid = null;
@@ -271,16 +273,23 @@ public class GameManager {
         applyLocatorBarForRound(server);
         takeOverKeepInventory(server);
         forceSpectatorsForRound(server);
+        // Everyone starts together and empty-handed; the tracking compass comes when the countdown ends.
+        origin.gather(teamManager.getParticipants(server));
         wildcardManager.reset();
         respawnManager.clear();
         winConditionManager.clear();
         WinConditionManager.pickRandomReachTarget(server, config, context().getRandom());
         compassTracker.reset();
-        hunterBoundaryManager.start(context());
+        hunterBoundaryManager.start(context(), origin);
         bossBarManager.updatePrepareBar(context(), preparingTicks, config.getPreparingTicks());
 
         HunterWildcardPackets.clearChat(server);
         messageManager.broadcast(server, HunterWildcardText.translatable("msg.game.preparing_started", config.preparingSeconds));
+        if (origin.atSpawn()) {
+            messageManager.broadcast(server, HunterWildcardText.translatable("msg.game.start_origin_spawn"));
+        }
+        BlockPos at = BlockPos.containing(origin.position());
+        messageManager.broadcast(server, HunterWildcardText.translatable("msg.game.start_origin", at.getX(), at.getY(), at.getZ()));
         source.sendSuccess(() -> HunterWildcardText.translatable("command.start.preparing"), true);
     }
 

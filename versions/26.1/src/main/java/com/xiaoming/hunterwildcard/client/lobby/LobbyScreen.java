@@ -37,7 +37,9 @@ import org.lwjgl.glfw.GLFW;
  * members, stage, then the accent colour). The header, the members and the bottom bar never move when the step
  * changes; only the stage does: a slanted wipe covers it, the new step is uncovered on the next beat line of the music
  * (at once without music), its title is inverted for one frame and the big step number behind it lands in steps.
- * During the countdown the stage dims and the countdown number is the only large thing on screen. One-frame flashes
+ * When the countdown starts, a wipe covers everything between the marquee and the bottom bar and uncovers the round
+ * about to start as a screen of its own ({@link LobbyLaunch}); stopping the countdown brings the lobby back. When the
+ * round starts, the start word holds, then the screen folds shut onto its centre line and closes. One-frame flashes
  * are local and follow the flash preference; with reduced motion everything shows its end state.</p>
  */
 public final class LobbyScreen extends Screen {
@@ -56,6 +58,7 @@ public final class LobbyScreen extends Screen {
     final List<Hit> hits = new ArrayList<>();
     private final LobbyBackdrop backdrop = new LobbyBackdrop();
     private final LobbyStage stage = new LobbyStage(this);
+    private final LobbyLaunch launch = new LobbyLaunch(this);
     private final Map<String, Long> marks = new HashMap<>();
     long openedAt;
     int mouseX;
@@ -73,6 +76,12 @@ public final class LobbyScreen extends Screen {
     private long railAt = -100_000L;
     private int countdownShown = -1;
     private long countdownAt = -100_000L;
+    /** When the countdown began on this screen, or -1 while none runs: the takeover covers the lobby from then. */
+    private long launchAt = -1L;
+    /** When the round started, or -1: the start word, then the fold. */
+    private long goAt = -1L;
+    /** The state last drawn: the lobby is closed once the round starts, and the screen still shows it as it folds. */
+    private LobbyStatePayload last;
     private String armed;
     private long armedAt;
     /** The hit box under the mouse in the last frame: moving onto another one plays the hover sound. */
@@ -93,6 +102,10 @@ public final class LobbyScreen extends Screen {
             stageStep = s == null ? 0 : s.step();
             railFrom = stageStep;
             countdownShown = s == null ? -1 : s.countdown();
+            if (countdownShown >= 0) {
+                // Popped up during the countdown: the takeover is uncovered at once, without the wipe coming in.
+                launchAt = openedAt - LobbyLaunch.WIPE_IN_MS;
+            }
             Sfx.open();
         }
     }
@@ -114,6 +127,13 @@ public final class LobbyScreen extends Screen {
         if (next.countdown() != countdownShown) {
             if (next.countdown() >= 0) {
                 Sfx.play(countdownShown < 0 ? Sfx.ALERT : next.countdown() <= 1 ? Sfx.TICK_LAST : Sfx.TICK, 0.6F);
+                if (countdownShown < 0) {
+                    launchAt = now;
+                }
+            } else {
+                // Stopped: the lobby is back, its stage uncovered as after a step change.
+                launchAt = -1L;
+                revealedAt = now;
             }
             countdownShown = next.countdown();
             countdownAt = now;
@@ -232,6 +252,35 @@ public final class LobbyScreen extends Screen {
         return stage.previewShown();
     }
 
+    /** Whether the countdown's own screen covers the lobby, for the tests. */
+    public boolean launching() {
+        return launchAt >= 0;
+    }
+
+    /** Whether the round started and the screen is on its way out, for the tests. */
+    public boolean going() {
+        return goAt >= 0;
+    }
+
+    /** The round started: the start word holds, then the screen folds shut and closes ({@link #tick}). */
+    void go() {
+        if (goAt >= 0) {
+            return;
+        }
+        goAt = Ui.now();
+        if (launchAt < 0) {
+            launchAt = goAt - LobbyLaunch.WIPE_IN_MS;
+        }
+        Sfx.play(Sfx.FIGHT, 0.7F);
+    }
+
+    @Override
+    public void tick() {
+        if (goAt >= 0 && Ui.now() - goAt >= LobbyLaunch.GO_MS) {
+            onClose();
+        }
+    }
+
     boolean hover(int x, int y, int w, int h) {
         return Ui.inside(mouseX, mouseY, x, y, w, h);
     }
@@ -273,8 +322,18 @@ public final class LobbyScreen extends Screen {
 
     @Override
     public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
-        g.fill(0, 0, width, height, Ui.alpha(Ui.INK, 0.97F));
-        Ui.scanlines(g, 0, 0, width, height, 0x07FFFFFF);
+        int[] open = openRows();
+        g.fill(0, open[0], width, open[1], Ui.alpha(Ui.INK, 0.97F));
+        Ui.scanlines(g, 0, open[0], width, open[1] - open[0], 0x07FFFFFF);
+    }
+
+    /** The rows still open while the screen folds shut onto its centre line after the start: all of them before. */
+    private int[] openRows() {
+        if (goAt < 0) {
+            return new int[]{0, height};
+        }
+        int half = Math.round(height * LobbyLaunch.fold(Ui.now() - goAt) / 2.0F);
+        return new int[]{height / 2 - half, height / 2 + half};
     }
 
     @Override
@@ -283,11 +342,12 @@ public final class LobbyScreen extends Screen {
         this.mouseY = mouseY;
         hits.clear();
         Ui.fade = 1.0F;
-        LobbyStatePayload s = LobbyClient.state();
+        LobbyStatePayload s = goAt >= 0 ? last : LobbyClient.state();
         if (s == null) {
             super.extractRenderState(g, mouseX, mouseY, partialTick);
             return;
         }
+        last = s;
         long now = Ui.now();
         beat = Rhythm.now();
         backdrop.advance(beat);
@@ -297,10 +357,43 @@ public final class LobbyScreen extends Screen {
             revealedAt = now;
             Sfx.play(Sfx.TAB, 0.5F);
         }
-        Font font = this.font;
+        int[] open = openRows();
+        boolean folding = open[1] - open[0] < height;
+        if (folding) {
+            g.enableScissor(0, open[0], width, open[1]);
+        }
         int x0 = 14;
         int x1 = width - 14;
+        int barY = height - BAR_H;
         backdrop.marquee(g, font, 0, 0, width, marqueeTokens(s), beat);
+        long t = launchAt < 0 ? -1L : now - launchAt;
+        if (t >= LobbyLaunch.WIPE_IN_MS || t >= 0 && Ui.reduce()) {
+            // The round about to start, between the marquee and the bottom bar; the stop button stays below it.
+            launch.draw(g, s, width, 16, barY - 5, t, now - countdownAt, goAt < 0 ? -1L : now - goAt);
+            stage.dropHover();
+            if (goAt < 0) {
+                bottomBar(g, s, x0, x1, barY);
+            }
+        } else {
+            lobby(g, s, x0, x1, barY, now);
+            if (t >= 0) {
+                launch.cover(g, width, 16, barY - 5, t);
+            }
+        }
+        // Above everything and outside the stage's clip: it may reach over the roster, but not over the bottom bar's
+        // buttons.
+        stage.preview(g, width, barY, now);
+        if (folding) {
+            g.disableScissor();
+            Ui.fill(g, 0, open[0], width, open[0] + 1, Ui.LIME);
+            Ui.fill(g, 0, open[1] - 1, width, open[1], Ui.LIME);
+        }
+        hoverSound();
+        super.extractRenderState(g, mouseX, mouseY, partialTick);
+    }
+
+    /** The lobby itself: the side spectrums, the header, the step rail, the members, the stage and the bottom bar. */
+    private void lobby(GuiGraphicsExtractor g, LobbyStatePayload s, int x0, int x1, int barY, long now) {
         int spectrumTop = 16;
         int spectrumH = height - 28 - spectrumTop;
         backdrop.spectrum(g, 0, spectrumTop, spectrumH, true, Ui.HUNT, beat);
@@ -311,7 +404,6 @@ public final class LobbyScreen extends Screen {
         if (rule != Integer.MIN_VALUE) {
             backdrop.belt(g, x0, 63, x1 - x0, beat);
         }
-        int barY = height - BAR_H;
         int bodyY = 70;
         int bodyH = barY - 6 - bodyY;
         int rw = Math.clamp(width / 4, 96, 132);
@@ -319,11 +411,6 @@ public final class LobbyScreen extends Screen {
         int sx = x0 + rw + 8;
         stageArea(g, s, sx, bodyY, x1 - sx, bodyH, now);
         bottomBar(g, s, x0, x1, barY);
-        // Above everything and outside the stage's clip: it may reach over the roster, but not over the bottom bar's
-        // buttons.
-        stage.preview(g, width, barY, now);
-        hoverSound();
-        super.extractRenderState(g, mouseX, mouseY, partialTick);
     }
 
     private void hoverSound() {
@@ -497,20 +584,16 @@ public final class LobbyScreen extends Screen {
         int dx = e + Math.round(12 * (1 - Ui.remain(now - revealedAt)));
         boolean inv = Ui.first(now - revealedAt) && pendingStep < 0;
         g.enableScissor(x, y, x + w, y + h);
-        Ui.fade = counting ? 0.25F : 1.0F;
         int hitsBefore = hits.size();
         stage.draw(g, s, stageStep, x + 6 + dx, y + 4, w - 12, h - 8, inv);
         Ui.fade = 1.0F;
         if (counting || pendingStep >= 0) {
-            // Nothing on a covered or dimmed stage takes clicks or shows a card's description.
+            // Nothing on a stage about to be covered takes clicks or shows a card's description.
             hits.subList(hitsBefore, hits.size()).clear();
             stage.dropHover();
         }
         wipe(g, x, y, w, h, now);
         g.disableScissor();
-        if (counting) {
-            countdown(g, s, x, y, w, h, now);
-        }
     }
 
     /** The slanted wipe: a panel slab with a lime leading edge covers the stage, then leaves it to the right. */
@@ -526,35 +609,6 @@ public final class LobbyScreen extends Screen {
             int back = start + Math.round((x + w + 6 - start) * f);
             Ui.slab(g, back, y, 5, h, Ui.LIME);
             Ui.slab(g, back + 5, y, x + w + h - back, h, Ui.PANEL2);
-        }
-    }
-
-    private void countdown(GuiGraphicsExtractor g, LobbyStatePayload s, int x, int y, int w, int h, long now) {
-        Font font = this.font;
-        int phase = Ui.reduce() ? 0 : (int) Math.floor(beat.beat() * 4);
-        Ui.stripes(g, x, y, w, 3, Ui.alpha(Ui.MAG, 0.8F), phase);
-        Ui.stripes(g, x, y + h - 3, w, 3, Ui.alpha(Ui.MAG, 0.8F), -phase);
-        String n = String.valueOf(Math.max(0, s.countdown()));
-        int k = Math.max(3, Math.min(8, h / 18));
-        float pk = k * Ui.pop(now - countdownAt, Ui.POP_BIG);
-        float nw = (font.width(n) - 1) * pk;
-        float cx = x + w / 2.0F;
-        float cy = y + h / 2.0F - 6;
-        // A band across the stage behind the number and its lines, edged in the countdown's colour.
-        int top = Math.round(cy - 4 * k - 8);
-        int bottom = Math.round(cy + 4 * k + (host(s) ? 31 : 19));
-        Ui.fill(g, x, top, x + w, bottom, Ui.alpha(Ui.INK, 0.92F));
-        Ui.fill(g, x, top, x + w, top + 1, Ui.alpha(Ui.MAG, 0.6F));
-        Ui.fill(g, x, bottom - 1, x + w, bottom, Ui.alpha(Ui.MAG, 0.6F));
-        if (Ui.first(now - countdownAt, 3)) {
-            Ui.big(g, font, n, cx - nw / 2 - 3, cy - 4 * pk, pk, Ui.alpha(Ui.LIME, 0.9F), false);
-        }
-        Ui.big(g, font, n, cx - nw / 2, cy - 4 * pk, pk, Ui.PAPER, true);
-        String cap = tr("lobby.countdown");
-        Ui.textCentered(g, font, cap, Math.round(cx), Math.round(cy + 4 * k + 6), Ui.MUTED, false);
-        if (host(s)) {
-            Ui.textCentered(g, font, Ui.fit(font, tr("lobby.countdown.stop"), w - 12), Math.round(cx),
-                    Math.round(cy + 4 * k + 18), Ui.DIM, false);
         }
     }
 

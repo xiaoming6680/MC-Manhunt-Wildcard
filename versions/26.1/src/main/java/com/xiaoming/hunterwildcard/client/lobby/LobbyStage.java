@@ -4,6 +4,7 @@ import com.xiaoming.hunterwildcard.client.ClientGameStatus;
 import com.xiaoming.hunterwildcard.client.console.CardFace;
 import com.xiaoming.hunterwildcard.client.console.CardPreview;
 import com.xiaoming.hunterwildcard.client.console.ConsoleScreen;
+import com.xiaoming.hunterwildcard.client.console.LeanBar;
 import com.xiaoming.hunterwildcard.client.console.Sfx;
 import com.xiaoming.hunterwildcard.client.console.Ui;
 import com.xiaoming.hunterwildcard.config.ModConfig;
@@ -30,12 +31,16 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  * decisions; both go to the server, and everyone sees the result in the next state. A vote shows as the voter's face
  * dropping into the option (6, 2, then 0 pixels), the clicked option inverts for one frame, the host's decision is
  * framed in lime. A member's vote ticks, the host's decision chimes and a withdrawn vote clicks low. The card under the
- * mouse shows its whole description beside it, as on the console's card page.
+ * mouse shows its whole description beside it, as on the console's card page. Above the cards, the console's lean bar
+ * shows how the cards left after the bans lean: a ban eases the segments to their new lengths and swings the pointer,
+ * and a segment whose count changed inverts for one frame.
  */
 final class LobbyStage {
     private static final String[] SIDES = {"hunter", "runner", "none"};
     private static final int GAP = 6;
     private static final int FORMAT_CARD_MIN = 86;
+    private static final int LEAN_MIN_W = 64;
+    private static final int LEAN_MAX_W = 120;
 
     private final LobbyScreen c;
     private int scroll;
@@ -45,6 +50,9 @@ final class LobbyStage {
     private static SyncConfigPayload cardsFor;
     private static List<Card> cards = List.of();
     private final CardPreview preview = new CardPreview();
+    private final LeanBar lean = new LeanBar();
+    /** The lean counts drawn last, to mark the segments whose count changed. */
+    private int[] leanCounts;
     /** The card under the mouse in this frame, its box and the line saying what it is in this lobby; or null. */
     private Card hovered;
     private int hoverX;
@@ -379,6 +387,43 @@ final class LobbyStage {
         return cards;
     }
 
+    /** The lean bar for the enabled cards that are not banned, its bar {@code barY} down. */
+    private void leanBar(GuiGraphicsExtractor g, LobbyStatePayload s, List<Card> list, int x, int barY, int w) {
+        int[] n = new int[3];
+        for (Card card : list) {
+            if (!s.bans().contains(card.id())) {
+                n[CardFace.leanIndex(card.lean())]++;
+            }
+        }
+        for (int i = 0; leanCounts != null && i < n.length; i++) {
+            if (n[i] != leanCounts[i]) {
+                c.mark("lean:" + i);
+            }
+        }
+        leanCounts = n;
+        lean.draw(g, c.font(), x, barY, w, 8, n, Ui.now(), this::leanSegment);
+    }
+
+    /** One lean segment with its count; inverted for a frame and the count popping when the count changed. */
+    private void leanSegment(GuiGraphicsExtractor g, int i, int sx, int sw, int barX, int barY, int bh, int n) {
+        if (sw <= 0) {
+            return;
+        }
+        Font font = c.font();
+        long since = c.since("lean:" + i);
+        int x1 = sx + (sx > barX ? 1 : 0);
+        Ui.fill(g, x1, barY, sx + sw, barY + bh, Ui.first(since) ? Ui.PAPER : CardFace.leanColor(i));
+        String t = String.valueOf(n);
+        if (sw >= font.width(t) + 4) {
+            float k = Ui.pop(since, Ui.POP);
+            g.pose().pushMatrix();
+            g.pose().translate(sx + sw / 2.0F, barY + bh / 2.0F);
+            g.pose().scale(k, k);
+            Ui.text(g, font, t, -(font.width(t) / 2), -4, Ui.INK, false);
+            g.pose().popMatrix();
+        }
+    }
+
     private void cards(GuiGraphicsExtractor g, LobbyStatePayload s, int x, int y, int w, int h) {
         Font font = c.font();
         Member me = LobbyScreen.find(s, c.self());
@@ -386,10 +431,17 @@ final class LobbyStage {
         // The host decides and casts no votes: only the bans are counted for them.
         String count = c.host(s) ? tr("lobby.cards.count.host", s.bans().size(), LobbyManager.MAX_BANS)
                 : tr("lobby.cards.count", mine.size(), LobbyManager.MAX_BAN_VOTES, s.bans().size(), LobbyManager.MAX_BANS);
-        Ui.text(g, font, count, x, y - 2, Ui.DIM, false);
-        int top = y + 10;
-        int areaH = h - 10;
         List<Card> list = enabledCards();
+        int barW = Math.clamp(w - font.width(count) - 14, LEAN_MIN_W, LEAN_MAX_W);
+        if (!list.isEmpty()) {
+            leanBar(g, s, list, x + w - barW, y + 4, barW);
+        }
+        List<String> lines = Ui.wrap(font, count, w - barW - 12, 2);
+        for (int i = 0; i < lines.size(); i++) {
+            Ui.text(g, font, lines.get(i), x, y + 4 - (lines.size() - 1) * 5 + i * 10, Ui.DIM, false);
+        }
+        int top = y + 24;
+        int areaH = h - 24;
         int gap = 5;
         int cols = Math.max(1, (w + gap) / (CardFace.W + gap));
         int gx = x + Math.floorDiv(w - (cols * (CardFace.W + gap) - gap), 2);
@@ -548,6 +600,17 @@ final class LobbyStage {
         };
     }
 
+    /** The format the host picked, as the summary and the countdown show it. */
+    static String formatLabel(LobbyStatePayload s) {
+        return s.format() >= RulePresets.KEEP ? tr("lobby.format.keep") : tr("console.rules.preset." + s.format());
+    }
+
+    /** The tier the host picked for a parameter, or the setting as it stays when none was picked. */
+    static String paramLabel(LobbyParam p, LobbyStatePayload s, SyncConfigPayload sync) {
+        int tier = s.params().get(p.ordinal());
+        return tier >= 0 ? tierLabel(p, tier) : tr("lobby.summary.unchanged", currentLabel(p, sync));
+    }
+
     /** The setting as the config the server last sent has it. */
     static String currentLabel(LobbyParam p, SyncConfigPayload sync) {
         if (sync == null) {
@@ -568,17 +631,14 @@ final class LobbyStage {
         Ui.plate(g, x, y, lw - 4, h, Ui.PANEL, 4);
         SyncConfigPayload sync = ClientGameStatus.latest();
         List<String[]> rows = new ArrayList<>();
-        rows.add(new String[]{tr("lobby.summary.format"),
-                s.format() >= RulePresets.KEEP ? tr("lobby.format.keep") : tr("console.rules.preset." + s.format())});
+        rows.add(new String[]{tr("lobby.summary.format"), formatLabel(s)});
         List<String> bans = new ArrayList<>();
         for (String id : s.bans()) {
             bans.add(CardFace.name(id));
         }
         rows.add(new String[]{tr("lobby.summary.bans"), bans.isEmpty() ? tr("lobby.summary.none") : String.join(tr("common.list_separator"), bans)});
         for (LobbyParam p : LobbyParam.values()) {
-            int tier = s.params().get(p.ordinal());
-            rows.add(new String[]{tr("lobby.param." + p.name().toLowerCase(Locale.ROOT)),
-                    tier >= 0 ? tierLabel(p, tier) : tr("lobby.summary.unchanged", currentLabel(p, sync))});
+            rows.add(new String[]{tr("lobby.param." + p.name().toLowerCase(Locale.ROOT)), paramLabel(p, s, sync)});
         }
         int[] sides = new int[3];
         for (Member m : s.members()) {

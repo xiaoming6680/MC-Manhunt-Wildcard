@@ -52,16 +52,6 @@ final class WildPage {
     private record PendingToken(long at, int x0, int y0, int x1, int y1, int arc, int color, Runnable onLand) {
     }
 
-    /** The pointer's damped swing: position and velocity in units of half the bar. */
-    private static final class Spring {
-        float x;
-        float v;
-
-        Spring(float x) {
-            this.x = x;
-        }
-    }
-
     private final ConsoleScreen c;
 
     // Kept while the console is open.
@@ -79,8 +69,7 @@ final class WildPage {
     private final List<PendingToken> pending = new ArrayList<>();
     private List<String> prevList;
     private int[] balCounts;
-    private float[] seg;
-    private Spring tilt;
+    private final LeanBar bar = new LeanBar();
     /** The bar keeps its old counts until the last token in flight has landed. */
     private long frozenUntil;
 
@@ -150,8 +139,7 @@ final class WildPage {
         panPos.clear();
         prevList = null;
         balCounts = counts();
-        seg = null;
-        tilt = null;
+        bar.reset();
         frozenUntil = 0;
         c.clearFx();
     }
@@ -159,58 +147,15 @@ final class WildPage {
     // ---------------------------------------------------------------- header: lean bar, deck count
 
     /**
-     * Lean bar: three segments sized by card count, the count written inside; a pointer above marks the overall
-     * tilt against the middle mark. Only axis-aligned rectangles, so nothing is jagged on the pixel grid. Returns
-     * runner-leaning minus hunter-leaning cards.
+     * Lean bar (see {@link LeanBar}): the segments keep their old counts until the last token in flight has landed.
+     * Returns runner-leaning minus hunter-leaning cards.
      */
     private int balance(GuiGraphicsExtractor g, int x, int y, int w) {
-        Font font = c.font();
         if (balCounts == null || Ui.reduce() || c.t() > frozenUntil) {
             balCounts = counts();
         }
-        int[] cnt = balCounts;
-        if (seg == null) {
-            seg = new float[]{cnt[0], cnt[1], cnt[2]};
-        }
-        for (int i = 0; i < 3; i++) {
-            seg[i] = ease(seg[i], cnt[i], 0.6);
-        }
-        float sum = Math.max(1, seg[0] + seg[1] + seg[2]);
-        int barY = y + 8;
-        int bh = 10;
-        int wH = Math.round(w * seg[0] / sum);
-        int wR = Math.round(w * seg[2] / sum);
-        int wN = w - wH - wR;
-        int[] starts = {x, x + wH, x + wH + wN};
-        int[] widths = {wH, wN, wR};
         panPos.clear();
-        Ui.fill(g, x - 1, barY - 1, x + w + 1, barY + bh + 1, Ui.INK);
-        for (int i = 0; i < 3; i++) {
-            segment(g, i, starts[i], widths[i], x, barY, bh, cnt[i]);
-        }
-        int cx = Math.round(x + w / 2.0F);
-        Ui.fill(g, cx, barY - 3, cx + 1, barY, Ui.alpha(Ui.PAPER, 0.45F));
-        Ui.fill(g, cx, barY + bh, cx + 1, barY + bh + 3, Ui.alpha(Ui.PAPER, 0.45F));
-        float target = Math.max(-1, Math.min(1, (cnt[2] - cnt[0]) / (float) Math.max(1, cnt[0] + cnt[2])));
-        if (tilt == null) {
-            tilt = new Spring(target);
-        }
-        springStep(tilt, target);
-        int nx = Math.round(cx + Math.max(-1.15F, Math.min(1.15F, tilt.x)) * (w / 2.0F - 4));
-        for (int r = 0; r < 4; r++) {
-            Ui.fill(g, nx - 3 + r, barY - 7 + r, nx + 4 - r, barY - 6 + r, Ui.PAPER);
-        }
-        int ly = barY + bh + 3;
-        String left = leanLabel(0);
-        String mid = tr("console.wild.even");
-        String rightLabel = leanLabel(2);
-        int mx = cx - font.width(mid) / 2;
-        Ui.text(g, font, left, x, ly, Ui.HUNT, false);
-        if (mx > x + font.width(left) + 2 && mx + font.width(mid) < x + w - font.width(rightLabel) - 2) {
-            Ui.text(g, font, mid, mx, ly, Ui.DIM, false);
-        }
-        Ui.text(g, font, rightLabel, x + w - font.width(rightLabel), ly, Ui.RUN, false);
-        return cnt[2] - cnt[0];
+        return bar.draw(g, c.font(), x, y + 8, w, 10, balCounts, c.t(), this::segment);
     }
 
     /** One bar segment: inverted for a frame when a token lands, framed while it is the active filter. */
@@ -536,17 +481,13 @@ final class WildPage {
         if (on) {
             queueToken(new PendingToken(now + delayMs + FLIP_HALF, from[0], from[1], pan[0], pan[1], 14, color, () -> {
                 balCounts = counts();
-                if (tilt != null) {
-                    tilt.v += 0.12F * kick;
-                }
+                bar.kick(0.12F * kick);
                 c.mark("pan:" + lean);
                 Sfx.play(Sfx.CLICK, 0.35F);
             }));
         } else {
             balCounts = counts();
-            if (tilt != null) {
-                tilt.v -= 0.08F * kick;
-            }
+            bar.kick(-0.08F * kick);
             c.mark("pan:" + lean, delayMs);
             queueToken(new PendingToken(now + delayMs, pan[0], pan[1], from[0], from[1], 10, color, null));
         }
@@ -609,22 +550,6 @@ final class WildPage {
     /** Fast-then-slow approach over the time since the last frame: the remaining distance times {@code k} per frame. */
     private float ease(float cur, float target, double k) {
         return Ui.reduce() ? target : cur + (target - cur) * (float) (1 - Math.pow(k, frameDt / Ui.FRAME_MS));
-    }
-
-    /** Damped swing towards {@code target} with one visible overshoot, stepped per 1/60 s of elapsed time. */
-    private void springStep(Spring s, float target) {
-        if (Ui.reduce()) {
-            s.x = target;
-            s.v = 0;
-            return;
-        }
-        float steps = frameDt / Ui.FRAME_MS;
-        while (steps > 0) {
-            float h = Math.min(1, steps);
-            s.v += ((target - s.x) * 0.16F - s.v * 0.3F) * h;
-            s.x += s.v * h;
-            steps -= h;
-        }
     }
 
     // ---------------------------------------------------------------- data

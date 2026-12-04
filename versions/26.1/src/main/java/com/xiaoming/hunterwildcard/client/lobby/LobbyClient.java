@@ -31,7 +31,8 @@ import net.minecraft.util.Util;
  *
  * <p>The screen pops up when a lobby opens and again when its countdown starts, over the console, the shop or the
  * pause menu; over anything else (chat, an inventory) it waits until that screen closes, and a line on the HUD says
- * how to get back to the lobby. A member who closes the lobby screen keeps it closed until the countdown starts.</p>
+ * how to get back to the lobby. A member who closes the lobby screen keeps it closed until the countdown starts. When
+ * the round starts, an open lobby screen shows the start and closes itself.</p>
  *
  * <p>Music: the lobby cues {@link Scene#LOBBY}, the countdown {@link Scene#LOBBY_COUNTDOWN}. When the round starts the
  * countdown music runs on for {@value #COUNTDOWN_TAIL_MS} ms; then it fades, or for a hunter waiting out the
@@ -99,10 +100,15 @@ public final class LobbyClient {
         if (!next.open()) {
             state = null;
             wantsScreen = false;
-            if (client.screen instanceof LobbyScreen) {
-                client.setScreen(null);
+            boolean started = STARTED.equals(next.reason());
+            if (client.screen instanceof LobbyScreen screen) {
+                if (started) {
+                    screen.go();
+                } else {
+                    client.setScreen(null);
+                }
             }
-            if (STARTED.equals(next.reason())) {
+            if (started) {
                 tailUntil = Util.getMillis() + COUNTDOWN_TAIL_MS;
             } else {
                 MusicDirector.end(Scene.LOBBY, Scene.LOBBY_COUNTDOWN);
