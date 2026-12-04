@@ -23,10 +23,9 @@ import java.util.UUID;
 public final class PreparingInventoryClientGameTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
-        if ("1".equals(System.getenv("HW_SHOP_TEST_ONLY")) || "1".equals(System.getenv("HW_VISUAL_TEST_ONLY")) || "1".equals(System.getenv("HW_CONSOLE_TEST_ONLY")) || "1".equals(System.getenv("HW_DUEL_TEST_ONLY")) || "1".equals(System.getenv("HW_RULES_TEST_ONLY")) || "1".equals(System.getenv("HW_CARDS_TEST_ONLY"))) return;
-        if ("1".equals(System.getenv("HW_DEBUG_TEST_ONLY"))) return;
-        if ("1".equals(System.getenv("HW_WATER_INPUT_TEST_ONLY"))) return;
-        if ("1".equals(System.getenv("HW_NETWORK_TEST_ONLY")) || "1".equals(System.getenv("HW_SPECTATE_TEST_ONLY"))) return;
+        if (TestOnly.skip("HW_INVENTORY_TEST_ONLY", "HW_UI_TEST_ONLY")) {
+            return;
+        }
         try (TestSingleplayerContext world = context.worldBuilder()
                 .adjustSettings(creator -> creator.setAllowCommands(true)).create()) {
             world.getClientLevel().waitForChunksRender();

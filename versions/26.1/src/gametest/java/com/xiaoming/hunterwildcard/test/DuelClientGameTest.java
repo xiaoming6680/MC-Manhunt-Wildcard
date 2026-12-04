@@ -10,7 +10,6 @@ import com.xiaoming.hunterwildcard.game.GameManager;
 import com.xiaoming.hunterwildcard.game.GameState;
 import com.xiaoming.hunterwildcard.team.PlayerRole;
 import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
-import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
@@ -40,11 +39,8 @@ public final class DuelClientGameTest implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext c) {
-        for (String only : List.of("HW_SHOP_TEST_ONLY", "HW_WATER_INPUT_TEST_ONLY", "HW_NETWORK_TEST_ONLY", "HW_INVENTORY_TEST_ONLY",
-                "HW_SPECTATE_TEST_ONLY", "HW_UI_TEST_ONLY", "HW_VISUAL_TEST_ONLY", "HW_CONSOLE_TEST_ONLY", "HW_RULES_TEST_ONLY", "HW_CARDS_TEST_ONLY", "HW_DEBUG_TEST_ONLY")) {
-            if ("1".equals(System.getenv(only))) {
-                return;
-            }
+        if (TestOnly.skip("HW_DUEL_TEST_ONLY")) {
+            return;
         }
         c.getInput().resizeWindow(1920, 1080);
         try (TestSingleplayerContext world = c.worldBuilder()
