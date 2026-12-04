@@ -63,6 +63,8 @@ public final class MusicDirector {
     private static final long COUNTDOWN_FADE_IN = 2 * SECOND;
     private static final long SILENCE_FADE = 500 * MILLI;
     private static final long HUNTER_WAIT_FADE_IN = 2 * SECOND;
+    /** A lobby that just opened brings its entrance music in from silence over this long, under the screen's entrance. */
+    private static final long LOBBY_FADE_IN = 2 * SECOND;
     /** A looping track stopped from outside (all sounds stopped, the sound device reset) starts again after this. */
     private static final int RETRY_TICKS = 40;
     /** After this many tracks in a row that never started, the scene stays silent until it changes. */
@@ -253,7 +255,7 @@ public final class MusicDirector {
             main.rampTo(1.0F, beats(Track.LOBBY_IN, 1), now);
             main.then(Track.LOBBY_LOOP, -1, 16, 1.0F, 0, 1);
         } else {
-            Voice v = startFresh(mc, Track.LOBBY_IN, 1.0F, 0L, out, now);
+            Voice v = startFresh(mc, Track.LOBBY_IN, 1.0F, LOBBY_FADE_IN, out, now);
             if (v != null) {
                 v.then(Track.LOBBY_LOOP, v.map.loopBeats() > 0 ? v.map.loopBeats() : 64, 16, 1.0F, 0, 1);
             }

@@ -2,6 +2,7 @@ package com.xiaoming.hunterwildcard.test;
 
 import com.xiaoming.hunterwildcard.HunterWildcardMod;
 import com.xiaoming.hunterwildcard.client.lobby.LobbyClient;
+import com.xiaoming.hunterwildcard.client.lobby.LobbyEntrance;
 import com.xiaoming.hunterwildcard.client.lobby.LobbyScreen;
 import com.xiaoming.hunterwildcard.client.music.MusicDirector;
 import com.xiaoming.hunterwildcard.client.music.Track;
@@ -101,15 +102,25 @@ public final class LobbyClientGameTest implements FabricClientGameTest {
         }
     }
 
-    /** Opened with a stand-in as host, who is no operator: on the next tick the test client, an operator, takes over. */
+    /**
+     * Opened with a stand-in as host, who is no operator: on the next tick the test client, an operator, takes over. The
+     * screen pops up with the entrance, and a click during it goes straight to its parting.
+     */
     private static void hostHandover(ClientGameTestContext c, TestServerContext server, List<ServerPlayer> bots) {
         server.runOnServer(s -> check(LobbyManager.getInstance().open(bots.getFirst()) == null, "The lobby opens"));
+        waitFor(c, "the lobby screen to pop up", client -> client.screen instanceof LobbyScreen, 40);
+        long before = c.computeOnClient(LobbyClientGameTest::entranceMs);
+        check(before >= 0 && before < LobbyEntrance.PART_AT, "The lobby screen opens with its entrance: " + before + " ms in");
+        c.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+        c.waitTicks(2);
+        long after = c.computeOnClient(LobbyClientGameTest::entranceMs);
+        check(after >= LobbyEntrance.PART_AT, "A click during the entrance skips to its parting: " + after + " ms in");
+        waitFor(c, "the entrance to end", client -> client.screen instanceof LobbyScreen lobby && !lobby.entering(), 20);
         UUID me = server.computeOnServer(s -> player(s).getUUID());
         waitFor(c, "the host to pass to the operator online", client -> {
             LobbyStatePayload state = LobbyClient.state();
             return state != null && me.equals(state.host()) && !state.notice().isEmpty();
         }, 40);
-        waitFor(c, "the lobby screen to pop up", client -> client.screen instanceof LobbyScreen, 40);
     }
 
     /** A member who is no operator cannot cancel; the host can, the screen closes and the rules stay as they were. */
@@ -136,11 +147,22 @@ public final class LobbyClientGameTest implements FabricClientGameTest {
     private static void round(ClientGameTestContext c, TestServerContext server, List<ServerPlayer> bots) {
         server.runOnServer(s -> check(LobbyManager.getInstance().open(player(s)) == null, "The lobby opens again"));
         waitFor(c, "the lobby screen to pop up", client -> client.screen instanceof LobbyScreen, 40);
-        if (c.computeOnClient(client -> MusicDirector.available())) {
-            waitFor(c, "the lobby entrance music to start", client -> playing(Track.LOBBY_IN), 100);
+        boolean music = c.computeOnClient(client -> MusicDirector.available());
+        if (music) {
+            // The entrance music comes in from silence under the screen's entrance.
+            float early = c.computeOnClient(client -> mainGain(Track.LOBBY_IN));
+            check(early < 0.6F, "The lobby's entrance music fades in from silence: " + early + " as the screen pops up");
         }
-        c.waitTicks(3);
+        waitFor(c, "the entrance's title to land", client -> entranceMs(client) >= 450, 40);
+        c.takeScreenshot("lobby-entrance");
+        waitFor(c, "the entrance to part", client -> entranceMs(client) >= LobbyEntrance.PART_AT + 60, 40);
+        c.takeScreenshot("lobby-entrance-part");
+        waitFor(c, "the entrance to end", client -> client.screen instanceof LobbyScreen lobby && !lobby.entering(), 40);
         c.takeScreenshot("lobby-sides-entering");
+        if (music) {
+            waitFor(c, "the lobby entrance music to start", client -> playing(Track.LOBBY_IN), 100);
+            waitFor(c, "the lobby's entrance music to reach its full level", client -> mainGain(Track.LOBBY_IN) >= 0.95F, 80);
+        }
         c.waitTicks(SETTLE);
         check(c.computeOnClient(client -> LobbyClient.state().members().size()) == 6, "All six players are members");
 
@@ -472,6 +494,11 @@ public final class LobbyClientGameTest implements FabricClientGameTest {
 
     private static boolean playing(Track track) {
         return MusicDirector.voices().stream().anyMatch(v -> v.main() && v.track() == track && v.startedAt() != 0L);
+    }
+
+    /** Milliseconds since the lobby screen's entrance began; -1 without one or without a lobby screen. */
+    private static long entranceMs(Minecraft client) {
+        return client.screen instanceof LobbyScreen lobby ? lobby.entranceMs() : -1L;
     }
 
     /** The level of the track that carries the music, or 0 when another track carries it. */

@@ -33,6 +33,9 @@ import org.lwjgl.glfw.GLFW;
  * step's choices in the middle and the actions at the bottom, over a backdrop that moves with the music
  * ({@link LobbyBackdrop}). Everyone sees the same state; members vote, the host decides and moves the steps.
  *
+ * <p>The first screen after the lobby opened starts with the entrance ({@link LobbyEntrance}); input waits for it to
+ * end, and a click skips to its parting, behind which the frame is built.</p>
+ *
  * <p>Motion, following the design notes in findings.md: the frame is built in batches when the screen opens (rules,
  * members, stage, then the accent colour). The header, the members and the bottom bar never move when the step
  * changes; only the stage does: a slanted wipe covers it, the new step is uncovered on the next beat line of the music
@@ -59,8 +62,12 @@ public final class LobbyScreen extends Screen {
     private final LobbyBackdrop backdrop = new LobbyBackdrop();
     private final LobbyStage stage = new LobbyStage(this);
     private final LobbyLaunch launch = new LobbyLaunch(this);
+    private final LobbyEntrance entrance = new LobbyEntrance(this);
     private final Map<String, Long> marks = new HashMap<>();
+    /** When the frame starts building: with the entrance, when the entrance parts. */
     long openedAt;
+    /** When the entrance began, or -1 when this screen has none. */
+    private long introAt = -1L;
     int mouseX;
     int mouseY;
     Rhythm.Beat beat = Rhythm.now();
@@ -102,9 +109,13 @@ public final class LobbyScreen extends Screen {
             stageStep = s == null ? 0 : s.step();
             railFrom = stageStep;
             countdownShown = s == null ? -1 : s.countdown();
+            boolean intro = LobbyClient.takeEntrance();
             if (countdownShown >= 0) {
                 // Popped up during the countdown: the takeover is uncovered at once, without the wipe coming in.
                 launchAt = openedAt - LobbyLaunch.WIPE_IN_MS;
+            } else if (intro && !Ui.reduce()) {
+                introAt = openedAt;
+                openedAt += LobbyEntrance.PART_AT;
             }
             Sfx.open();
         }
@@ -128,6 +139,7 @@ public final class LobbyScreen extends Screen {
             if (next.countdown() >= 0) {
                 Sfx.play(countdownShown < 0 ? Sfx.ALERT : next.countdown() <= 1 ? Sfx.TICK_LAST : Sfx.TICK, 0.6F);
                 if (countdownShown < 0) {
+                    endEntrance(now);
                     launchAt = now;
                 }
             } else {
@@ -262,11 +274,38 @@ public final class LobbyScreen extends Screen {
         return goAt >= 0;
     }
 
+    /** Whether the entrance still plays, for the tests: until its parting has finished. */
+    public boolean entering() {
+        long t = entranceMs();
+        return t >= 0 && t < LobbyEntrance.TOTAL_MS;
+    }
+
+    /** Milliseconds since the entrance began, for the tests; -1 when this screen has none. */
+    public long entranceMs() {
+        return introAt < 0 ? -1L : Ui.now() - introAt;
+    }
+
+    /** The countdown or the round took over during the entrance: it stops, the frame builds from now at the latest. */
+    private void endEntrance(long now) {
+        if (introAt >= 0) {
+            introAt = -1L;
+            openedAt = Math.min(openedAt, now);
+        }
+    }
+
+    /** A click during the entrance: it goes straight to the parting, and the frame starts building now. */
+    private void skipEntrance(long now) {
+        introAt = now - LobbyEntrance.PART_AT;
+        openedAt = now;
+        entrance.skip();
+    }
+
     /** The round started: the start word holds, then the screen folds shut and closes ({@link #tick}). */
     void go() {
         if (goAt >= 0) {
             return;
         }
+        endEntrance(Ui.now());
         goAt = Ui.now();
         if (launchAt < 0) {
             launchAt = goAt - LobbyLaunch.WIPE_IN_MS;
@@ -374,6 +413,15 @@ public final class LobbyScreen extends Screen {
             if (goAt < 0) {
                 bottomBar(g, s, x0, x1, barY);
             }
+        } else if (entering()) {
+            // The frame is built behind the entrance once it parts; nothing under it answers the mouse until it ends.
+            long e = entranceMs();
+            if (e >= LobbyEntrance.PART_AT) {
+                lobby(g, s, x0, x1, barY, now);
+            }
+            entrance.draw(g, s, width, height, e);
+            hits.clear();
+            stage.dropHover();
         } else {
             lobby(g, s, x0, x1, barY, now);
             if (t >= 0) {
@@ -737,6 +785,12 @@ public final class LobbyScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
+        if (entering()) {
+            if (click.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && entranceMs() < LobbyEntrance.PART_AT) {
+                skipEntrance(Ui.now());
+            }
+            return true;
+        }
         if (click.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
             for (int i = hits.size() - 1; i >= 0; i--) {
                 Hit h = hits.get(i);

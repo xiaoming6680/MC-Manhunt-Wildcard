@@ -31,8 +31,9 @@ import net.minecraft.util.Util;
  *
  * <p>The screen pops up when a lobby opens and again when its countdown starts, over the console, the shop or the
  * pause menu; over anything else (chat, an inventory) it waits until that screen closes, and a line on the HUD says
- * how to get back to the lobby. A member who closes the lobby screen keeps it closed until the countdown starts. When
- * the round starts, an open lobby screen shows the start and closes itself.</p>
+ * how to get back to the lobby. The first lobby screen after the lobby opened plays the entrance ({@link LobbyEntrance}).
+ * A member who closes the lobby screen keeps it closed until the countdown starts. When the round starts, an open
+ * lobby screen shows the start and closes itself.</p>
  *
  * <p>Music: the lobby cues {@link Scene#LOBBY}, the countdown {@link Scene#LOBBY_COUNTDOWN}. When the round starts the
  * countdown music runs on for {@value #COUNTDOWN_TAIL_MS} ms; then it fades, or for a hunter waiting out the
@@ -47,6 +48,8 @@ public final class LobbyClient {
 
     private static LobbyStatePayload state;
     private static boolean wantsScreen;
+    /** The lobby opened and its screen has not shown yet: the first lobby screen plays the entrance. */
+    private static boolean entrancePending;
     private static long tailUntil = -1L;
     private static boolean hunterWait;
     /** The hunters' music already ran in this preparation; it does not start again after it ended. */
@@ -76,6 +79,7 @@ public final class LobbyClient {
     public static void reset() {
         state = null;
         wantsScreen = false;
+        entrancePending = false;
         tailUntil = -1L;
         hunterWait = false;
         hunterWaitDone = false;
@@ -85,6 +89,13 @@ public final class LobbyClient {
     /** The member closed the lobby screen themselves: it stays closed until the countdown starts. */
     static void dismiss() {
         wantsScreen = false;
+    }
+
+    /** Whether this lobby screen is the first since the lobby opened, so it plays the entrance; asks only once. */
+    static boolean takeEntrance() {
+        boolean pending = entrancePending;
+        entrancePending = false;
+        return pending;
     }
 
     /** Opens the lobby screen (the panel key while a lobby is open). */
@@ -100,6 +111,7 @@ public final class LobbyClient {
         if (!next.open()) {
             state = null;
             wantsScreen = false;
+            entrancePending = false;
             boolean started = STARTED.equals(next.reason());
             if (client.screen instanceof LobbyScreen screen) {
                 if (started) {
@@ -121,6 +133,9 @@ public final class LobbyClient {
         boolean wasCounting = prev != null && prev.countdown() >= 0;
         if (prev == null || counting && !wasCounting) {
             wantsScreen = true;
+        }
+        if (prev == null) {
+            entrancePending = true;
         }
         MusicDirector.cue(counting ? Scene.LOBBY_COUNTDOWN : Scene.LOBBY);
         if (client.screen instanceof LobbyScreen screen) {
