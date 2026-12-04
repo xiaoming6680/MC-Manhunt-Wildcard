@@ -28,6 +28,7 @@ public class HunterWildcardClient implements ClientModInitializer {
         GameHud.register();
         com.xiaoming.hunterwildcard.client.render.SupplyDropsClient.register();
         com.xiaoming.hunterwildcard.client.render.WorldFxClient.register();
+        com.xiaoming.hunterwildcard.client.render.BoundaryFenceClient.register();
         com.xiaoming.hunterwildcard.client.hud.CardHints.register();
         com.xiaoming.hunterwildcard.client.console.ShopScreen.register();
         net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(com.xiaoming.hunterwildcard.block.RiftGate.ENTITY, com.xiaoming.hunterwildcard.client.render.RiftGateRenderer::new);

@@ -77,6 +77,8 @@ public class HunterWildcardPackets {
             new CustomPacketPayload.Type<>(protocolId("world_tilt"));
     public static final CustomPacketPayload.Type<SupplyDropsPayload> S2C_SUPPLY_DROPS =
             new CustomPacketPayload.Type<>(protocolId("supply_drops"));
+    public static final CustomPacketPayload.Type<PrepareBoundariesPayload> S2C_PREPARE_BOUNDARIES =
+            new CustomPacketPayload.Type<>(protocolId("prepare_boundaries"));
     public static final CustomPacketPayload.Type<BackroomsPhasePayload> S2C_BACKROOMS_PHASE =
             new CustomPacketPayload.Type<>(protocolId("backrooms_phase"));
     public static final CustomPacketPayload.Type<UpdateConfigPayload> C2S_UPDATE_CONFIG =
@@ -143,6 +145,7 @@ public class HunterWildcardPackets {
         PayloadTypeRegistry.clientboundPlay().register(S2C_WILDCARD_DRAW, WildcardDrawPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(S2C_WORLD_TILT, WorldTiltPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(S2C_SUPPLY_DROPS, SupplyDropsPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(S2C_PREPARE_BOUNDARIES, PrepareBoundariesPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(S2C_WILDCARD_INTRO, WildcardIntroPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(S2C_HUNTER_KILL_FEEDBACK, HunterKillFeedbackPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(S2C_HUD_FEEDBACK, HudFeedbackPayload.CODEC);
@@ -1661,6 +1664,68 @@ public class HunterWildcardPackets {
         @Override
         public Type<? extends CustomPacketPayload> type() {
             return S2C_SUPPLY_DROPS;
+        }
+    }
+
+    /** Whether the player's client draws the preparation fence; players without it still get the particle ring. */
+    public static boolean canReceivePrepareBoundaries(ServerPlayer player) {
+        return ServerPlayNetworking.canSend(player, S2C_PREPARE_BOUNDARIES);
+    }
+
+    /** Every hunter's preparation boundary; an empty list removes the fences. */
+    public static void sendPrepareBoundaries(ServerPlayer player, java.util.List<PrepareBoundary> boundaries) {
+        if (canReceivePrepareBoundaries(player)) {
+            ServerPlayNetworking.send(player, new PrepareBoundariesPayload(java.util.List.copyOf(boundaries)));
+        }
+    }
+
+    /** One hunter's preparation boundary: a circle of {@code radius} blocks around the spot where the round began. */
+    public record PrepareBoundary(UUID owner, String dimension, double x, double y, double z, int radius) {
+    }
+
+    public record PrepareBoundariesPayload(java.util.List<PrepareBoundary> boundaries) implements CustomPacketPayload {
+        private static final int MAX_BOUNDARIES = 64;
+        public static final StreamCodec<RegistryFriendlyByteBuf, PrepareBoundariesPayload> CODEC =
+                StreamCodec.ofMember(PrepareBoundariesPayload::write, PrepareBoundariesPayload::read);
+
+        private void write(RegistryFriendlyByteBuf buf) {
+            int count = Math.min(MAX_BOUNDARIES, boundaries.size());
+            buf.writeVarInt(count);
+            for (int i = 0; i < count; i++) {
+                PrepareBoundary boundary = boundaries.get(i);
+                buf.writeUUID(boundary.owner());
+                buf.writeUtf(boundary.dimension(), 256);
+                buf.writeDouble(boundary.x());
+                buf.writeDouble(boundary.y());
+                buf.writeDouble(boundary.z());
+                buf.writeVarInt(Math.max(1, boundary.radius()));
+            }
+        }
+
+        private static PrepareBoundariesPayload read(RegistryFriendlyByteBuf buf) {
+            int count = buf.readVarInt();
+            if (count < 0 || count > MAX_BOUNDARIES) {
+                throw new IllegalArgumentException("Too many preparation boundaries: " + count);
+            }
+            java.util.List<PrepareBoundary> boundaries = new java.util.ArrayList<>(count);
+            for (int i = 0; i < count; i++) {
+                UUID owner = buf.readUUID();
+                String dimension = buf.readUtf(256);
+                double x = buf.readDouble();
+                double y = buf.readDouble();
+                double z = buf.readDouble();
+                int radius = buf.readVarInt();
+                if (radius < 1) {
+                    throw new IllegalArgumentException("Invalid preparation boundary radius: " + radius);
+                }
+                boundaries.add(new PrepareBoundary(owner, dimension, x, y, z, radius));
+            }
+            return new PrepareBoundariesPayload(boundaries);
+        }
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return S2C_PREPARE_BOUNDARIES;
         }
     }
 
