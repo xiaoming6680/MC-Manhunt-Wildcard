@@ -34,6 +34,13 @@ public class WildcardManager {
     private WildcardRule pendingRule;
     private Class<?> lastDrawnRuleClass;
     private final Map<Class<?>, Integer> drawCounts = new HashMap<>();
+    /**
+     * Cards drawn in the current cycle: none of them comes again until every card that can be drawn has come once;
+     * then a new cycle starts.
+     */
+    private final java.util.Set<Class<?>> drawnThisCycle = new java.util.HashSet<>();
+    /** Leaning cards drawn this round, for the weighted draw to keep the round even. */
+    private final DrawWeighting.Tally tally = new DrawWeighting.Tally();
     private int activeRuleRemainingTicks;
     private int activeRuleDurationTicks;
     private int pendingRuleDrawTicks;
@@ -82,6 +89,8 @@ public class WildcardManager {
     public void reset() {
         CardItems.endSession();
         drawCounts.clear();
+        drawnThisCycle.clear();
+        tally.reset();
         lastDrawnRuleClass = null;
         activeRule = null;
         pendingRule = null;
@@ -344,8 +353,9 @@ public class WildcardManager {
      */
     public String foresee(GameContext context) {
         if (foreseenRule == null || !canDraw(context, foreseenRule)) {
-            List<WildcardRule> candidates = drawCandidates(context);
-            foreseenRule = candidates.isEmpty() ? null : pickForDraw(context, candidates, currentSituation(context));
+            DrawWeighting.Situation situation = currentSituation(context);
+            List<WildcardRule> candidates = drawCandidates(context, situation);
+            foreseenRule = candidates.isEmpty() ? null : pickWeighted(candidates, context.getRandom(), situation, context.getConfig());
         }
         return foreseenRule == null ? null : foreseenRule.getName();
     }
@@ -362,15 +372,24 @@ public class WildcardManager {
         if (rerolledCards.contains(old.getName())) {
             return new Reroll(RerollOutcome.ALREADY_REROLLED, old.getName(), "");
         }
-        List<WildcardRule> candidates = getEnabledRules(context.getConfig());
-        candidates.removeIf(rule -> rule.getClass() == old.getClass() || rule == foreseenRule || !drawable(context, rule));
-        if (candidates.isEmpty()) {
+        List<WildcardRule> others = getEnabledRules(context.getConfig());
+        others.removeIf(rule -> rule.getClass() == old.getClass() || rule == foreseenRule || !drawable(context, rule));
+        if (others.isEmpty()) {
             return new Reroll(RerollOutcome.NO_OTHER_CARD, old.getName(), "");
         }
         rerolledCards.add(old.getName());
         // The replaced card was never played, so it does not count as drawn.
         drawCounts.computeIfPresent(old.getClass(), (k, n) -> n > 1 ? n - 1 : null);
-        WildcardRule next = pickForDraw(context, candidates, currentSituation(context));
+        drawnThisCycle.remove(old.getClass());
+        tally.count(leanOf(old), -1);
+        DrawWeighting.Situation situation = currentSituation(context);
+        List<WildcardRule> fresh = new ArrayList<>(others);
+        fresh.removeIf(rule -> drawnThisCycle.contains(rule.getClass()));
+        List<WildcardRule> candidates = fitting(context, fresh, situation);
+        if (candidates.isEmpty()) {
+            candidates = fallback(context, others, situation);
+        }
+        WildcardRule next = pickWeighted(candidates, context.getRandom(), situation, context.getConfig());
         startRule(context, next);
         return new Reroll(RerollOutcome.DONE, old.getName(), next.getName());
     }
@@ -397,14 +416,50 @@ public class WildcardManager {
         return allowed(context.getConfig(), rule.getName()) && drawable(context, rule);
     }
 
-    /** Enabled, drawable cards, without the card drawn last when there is another choice. */
-    private List<WildcardRule> drawCandidates(GameContext context) {
-        List<WildcardRule> candidates = getEnabledRules(context.getConfig());
-        candidates.removeIf(rule -> !drawable(context, rule));
-        if (lastDrawnRuleClass != null && candidates.size() > 1) {
-            candidates.removeIf(rule -> rule.getClass() == lastDrawnRuleClass);
+    /**
+     * The cards the next draw picks from: enabled, drawable cards not drawn yet in this cycle that suit the situation
+     * (no melee card while the sides are far apart, with the weighted draw on). When every drawable card has come in
+     * this cycle, a new cycle starts. When the cards left in the cycle do not suit the situation, the draw takes a
+     * suitable card that already came (the least drawn weigh most) and the cycle keeps waiting for the others. The card
+     * drawn last is left out whenever there is another choice.
+     */
+    private List<WildcardRule> drawCandidates(GameContext context, DrawWeighting.Situation situation) {
+        List<WildcardRule> drawable = getEnabledRules(context.getConfig());
+        drawable.removeIf(rule -> !drawable(context, rule));
+        if (lastDrawnRuleClass != null && drawable.size() > 1) {
+            drawable.removeIf(rule -> rule.getClass() == lastDrawnRuleClass);
         }
-        return candidates;
+        List<WildcardRule> fresh = new ArrayList<>(drawable);
+        fresh.removeIf(rule -> drawnThisCycle.contains(rule.getClass()));
+        if (fresh.isEmpty()) {
+            drawnThisCycle.clear();
+            fresh = drawable;
+        }
+        List<WildcardRule> candidates = fitting(context, fresh, situation);
+        return candidates.isEmpty() ? fallback(context, drawable, situation) : candidates;
+    }
+
+    /** The cards that suit the situation: with the weighted draw on, no melee card while the sides are far apart. */
+    private List<WildcardRule> fitting(GameContext context, List<WildcardRule> pool, DrawWeighting.Situation situation) {
+        return context.getConfig().adaptiveWildcardDraw
+                ? DrawWeighting.withoutMelee(pool, WildcardRule::getName, situation, context.getConfig())
+                : pool;
+    }
+
+    /** Suitable cards from the whole pool, or the whole pool when none suits (only melee cards left to draw). */
+    private List<WildcardRule> fallback(GameContext context, List<WildcardRule> pool, DrawWeighting.Situation situation) {
+        List<WildcardRule> suitable = fitting(context, pool, situation);
+        return suitable.isEmpty() ? pool : suitable;
+    }
+
+    private static WildcardCatalog.Lean leanOf(WildcardRule rule) {
+        WildcardCatalog.Card card = WildcardCatalog.get(rule.getName());
+        return card == null ? WildcardCatalog.Lean.NEUTRAL : card.lean();
+    }
+
+    /** Leaning cards drawn this round (for tests and the round summary). */
+    public DrawWeighting.Tally tally() {
+        return tally;
     }
 
     private boolean startRandomRule(GameContext context) {
@@ -413,7 +468,8 @@ public class WildcardManager {
         if (foreseen != null && canDraw(context, foreseen)) {
             return startRule(context, foreseen);
         }
-        List<WildcardRule> candidates = drawCandidates(context);
+        DrawWeighting.Situation situation = currentSituation(context);
+        List<WildcardRule> candidates = drawCandidates(context, situation);
 
         if (candidates.isEmpty()) {
             ticksUntilNextWildcard = rollInterval(context);
@@ -421,23 +477,12 @@ public class WildcardManager {
             return false;
         }
 
-        lastSituation = currentSituation(context);
-        return startRule(context, pickForDraw(context, candidates, lastSituation));
+        lastSituation = situation;
+        return startRule(context, pickWeighted(candidates, context.getRandom(), situation, context.getConfig()));
     }
 
     private DrawWeighting.Situation currentSituation(GameContext context) {
         return context.getConfig().adaptiveWildcardDraw ? situationSource.apply(context) : DrawWeighting.Situation.EVEN;
-    }
-
-    /**
-     * Picks a card the way a draw does, also for Wildcard Foresight and the reroll: with the weighted draw on, melee
-     * cards leave the pool while the two sides are far apart.
-     */
-    private WildcardRule pickForDraw(GameContext context, List<WildcardRule> candidates, DrawWeighting.Situation situation) {
-        if (context.getConfig().adaptiveWildcardDraw) {
-            candidates = DrawWeighting.withoutMelee(candidates, WildcardRule::getName, situation, context.getConfig());
-        }
-        return pickWeighted(candidates, context.getRandom(), situation, context.getConfig());
     }
 
     /** Big events weigh this much of an ordinary card. */
@@ -467,8 +512,9 @@ public class WildcardManager {
     }
 
     /**
-     * Rules drawn earlier this round weigh less (1 / (1 + times drawn)), so fresh ones surface first; big events weigh
-     * {@link #EVENT_WEIGHT} of that; with the weighted draw on, the lean factor of {@link DrawWeighting} applies on top.
+     * Rules drawn earlier this round weigh less (1 / (1 + times drawn)), which matters when the draw falls back to cards
+     * that already came; big events weigh {@link #EVENT_WEIGHT} of that; with the weighted draw on, the lean factor of
+     * {@link DrawWeighting} (situation and the round's tally) applies on top.
      */
     private WildcardRule pickWeighted(List<WildcardRule> candidates, Random random, DrawWeighting.Situation situation, ModConfig config) {
         double total = 0.0;
@@ -491,7 +537,10 @@ public class WildcardManager {
     public double drawWeight(WildcardRule rule, DrawWeighting.Situation situation, ModConfig config) {
         WildcardCatalog.Card card = WildcardCatalog.get(rule.getName());
         double weight = (card != null && card.event() ? EVENT_WEIGHT : 1.0) / (1 + drawCounts.getOrDefault(rule.getClass(), 0));
-        return card == null ? weight : weight * DrawWeighting.leanFactor(card.lean(), situation, config);
+        if (card == null || !config.adaptiveWildcardDraw) {
+            return weight;
+        }
+        return weight * DrawWeighting.leanFactor(card.lean(), situation, tally.tilted(), config);
     }
 
     /** The registered rule with this id, or null; for tests. */
@@ -512,6 +561,8 @@ public class WildcardManager {
         pendingRule = rule;
         lastDrawnRuleClass = pendingRule.getClass();
         drawCounts.merge(lastDrawnRuleClass, 1, Integer::sum);
+        drawnThisCycle.add(lastDrawnRuleClass);
+        tally.count(leanOf(rule), 1);
         pendingRuleDrawTicks = WILDCARD_DRAW_DELAY_TICKS;
         ticksUntilNextWildcard = -1;
 

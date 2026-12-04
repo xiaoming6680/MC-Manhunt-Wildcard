@@ -6,6 +6,7 @@ import static com.xiaoming.hunterwildcard.client.console.RuleWidgets.locked;
 import static com.xiaoming.hunterwildcard.client.console.RuleWidgets.tr;
 
 import com.xiaoming.hunterwildcard.config.ModConfig;
+import com.xiaoming.hunterwildcard.wildcard.DrawWeighting;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -556,7 +557,7 @@ final class RulesPage {
         ruleChip(g, "adaptiveDraw", x, y, w[2], 22, "dice", titles[2], states[2], draw,
                 () -> RulesDraft.d().adaptiveWildcardDraw = !draw,
                 tr("console.rules.chip.adaptive_draw_tip", d.drawMeleeMaxBlocks, times(d.drawBehindWeightPercent),
-                        times(d.drawAheadWeightPercent)));
+                        times(d.drawAheadWeightPercent), DrawWeighting.TILT_AT));
     }
 
     /** A percentage as a factor without trailing zeros: 300 → "3", 25 → "0.25". */

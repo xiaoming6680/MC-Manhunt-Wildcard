@@ -144,7 +144,9 @@ The Duel! wildcard picks a random hunter and a random runner and takes them to a
 
 2.0 has 30 wildcards in four categories: combat, mobility, vision, and world & items. World Tilt, Backrooms! and Duel! are big events: they are drawn less often, at most once per round, and never while someone is in the End.
 
-**Adaptive draw** on the rules page is on by default. While the nearest hunter and runner are more than 300 blocks apart or in different dimensions, melee cards (Last Stand, Weapon Overheat, Stay Away!, Shadow Step, Sneak Freeze, Drop Bomb, Who Are You?) are not drawn. Runners count as behind when their lives are below half or a runner died in the last 3 minutes; hunters count as behind when no runner died for 5 minutes and the sides are more than 500 blocks apart, or when a runner is in the End. When exactly one side is behind, cards leaning towards it weigh 3 times as much and cards leaning towards the other side a quarter.
+Each wildcard is drawn at most once per cycle; once every drawable wildcard has come, a new cycle starts.
+
+**Adaptive draw** on the rules page is on by default. While the nearest hunter and runner are more than 64 blocks apart or in different dimensions, melee cards (Last Stand, Weapon Overheat, Stay Away!, Shadow Step, Sneak Freeze, Drop Bomb, Who Are You?, Wind Charge Brawl) are not drawn. Runners count as behind when their lives are below half or a runner died in the last 3 minutes; hunters count as behind when no runner died for 5 minutes and the sides are more than 500 blocks apart, or when a runner is in the End. When exactly one side is behind, cards leaning towards it weigh 3 times as much and cards leaning towards the other side a quarter. Once the wildcards drawn in the round lean towards one side 2 cards more than towards the other, that side's cards weigh a quarter until the count is level again.
 
 | World Tilt | Backrooms! |
 | --- | --- |
@@ -167,12 +169,12 @@ The Duel! wildcard picks a random hunter and a random runner and takes them to a
 | Combat | Underdog | Neutral | On each side, the player with the most deaths gets double max health plus Resistance II, Strength II and Speed II until the card ends |
 | Mobility | Flash | Runner | Everyone gets Speed X |
 | Mobility | Shadow Step | Runner | Dodges a hit and blinks to a safe spot 6–16 blocks away; 3 dodges each, one back every 20 seconds. Dodges left and the time to the next one show under the wildcard card |
-| Mobility | Space Shift | Neutral | At intervals, everyone in a dimension swaps to another player's position, always onto safe ground. The time to the next swap shows under the wildcard card |
+| Mobility | Space Shift | Hunter | At intervals, everyone in a dimension swaps to another player's position, always onto safe ground. The time to the next swap shows under the wildcard card |
 | Mobility | Portals | Hunter | Hunters and runners are paired first; a single-use rift gate near each leads to the other |
 | Mobility | Pearl Frenzy | Runner | A temporary Ender Pearl every 20 seconds, up to 8, with possible side effects; unused grants are taken back at the end, your own pearls stay |
 | Mobility | Wind Charge Brawl | Neutral | Wind Charges at intervals, with stronger blasts |
 | Mobility | Hunger Chase | Runner | Eating any food grants Speed X for 15 seconds |
-| Mobility | Rubber Band | Neutral | The farther hunters are from the nearest runner, the faster they run: Speed III, VI and X from 100, 300 and 800 blocks; runners get Speed V when a hunter comes within 32 blocks |
+| Mobility | Rubber Band | Hunter | The farther hunters are from the nearest runner, the faster they run: Speed III, VI and X from 100, 300 and 800 blocks; runners get Speed V when a hunter comes within 32 blocks |
 | Mobility | Airdrop | Hunter | While the nearest runner is more than 200 blocks away, hunters get an Airdrop Beacon every 45 seconds; 3 seconds after use it lands them 40–70 blocks from that runner. The landing spot shows on the compass rail in advance, and the runner is warned. The hunter and the warned runners see the time to landing under the wildcard card |
 | Vision | Still Glow | Hunter | Standing still for over 1 second makes you glow until 5 seconds after you move; every second a runner stands still gives all hunters 2 more seconds of Speed V, up to 30 seconds |
 | Vision | Sneak Freeze | Runner | Sneaking makes you invisible and invulnerable but unable to move; up to 5 seconds, then a 15-second cooldown. The freeze and the cooldown show under the wildcard card |

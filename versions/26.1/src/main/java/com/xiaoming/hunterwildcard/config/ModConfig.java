@@ -29,7 +29,7 @@ public class ModConfig {
      * Bumped whenever a default changes in a way saved files should follow; see {@link #followNewDefaults}. Files
      * written before this field existed count as revision 1.
      */
-    public static final int CONFIG_REVISION = 2;
+    public static final int CONFIG_REVISION = 3;
 
     public int preparingSeconds = 60;
     public int endingSeconds = 10;
@@ -177,7 +177,7 @@ public class ModConfig {
     public int harvestBarterPearlMax = 8;
     public int harvestOreMultiplier = 3;
     /** Draw weighting: melee cards leave the pool while the nearest hunter and runner are farther apart than this. */
-    public int drawMeleeMaxBlocks = 300;
+    public int drawMeleeMaxBlocks = 64;
     /** Runners count as behind for this long after one of them died. */
     public int drawRunnerRecentDeathSeconds = 180;
     /** Hunters count as behind when no runner died for this long and every runner is farther than the distance below. */
@@ -283,6 +283,12 @@ public class ModConfig {
             }
             if (config.pearlFrenzyIntervalSeconds == 45) {
                 config.pearlFrenzyIntervalSeconds = 20;
+            }
+        }
+        if (revision < 3) {
+            // Revision 3: melee cards only within fighting range (playtest: at 300 blocks they came during boat chases).
+            if (config.drawMeleeMaxBlocks == 300) {
+                config.drawMeleeMaxBlocks = 64;
             }
         }
     }

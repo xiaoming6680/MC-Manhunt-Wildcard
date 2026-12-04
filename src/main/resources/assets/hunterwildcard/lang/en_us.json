@@ -1447,7 +1447,7 @@
   "hunterwildcard.hud.card_task.done": "Done",
   "hunterwildcard.hud2.chip.card_task": "Task",
   "hunterwildcard.console.rules.chip.adaptive_draw": "Adaptive draw",
-  "hunterwildcard.console.rules.chip.adaptive_draw_tip": "Melee wildcards are not drawn beyond %s blocks. The trailing side's cards weigh %s×, the leading side's %s×.",
+  "hunterwildcard.console.rules.chip.adaptive_draw_tip": "Melee wildcards are not drawn beyond %s blocks. The trailing side's cards weigh %s×, the leading side's %s×. Once the cards drawn this round favour one side by %s more, that side's cards weigh as the leading side's until the count is even.",
   "item.hunterwildcard.supply_flare": "Supply Flare",
   "item.hunterwildcard.signal_jammer": "Signal Jammer",
   "item.hunterwildcard.wildcard_foresight": "Wildcard Foresight",

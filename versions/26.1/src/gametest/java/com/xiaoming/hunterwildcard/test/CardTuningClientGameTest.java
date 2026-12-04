@@ -171,7 +171,7 @@ public final class CardTuningClientGameTest implements FabricClientGameTest {
     }
 
     private static void meleeList() {
-        check(WildcardCatalog.MELEE.size() == 7, "Seven melee cards: " + WildcardCatalog.MELEE);
+        check(WildcardCatalog.MELEE.size() == 8, "Eight melee cards: " + WildcardCatalog.MELEE);
         check(WildcardCatalog.isMelee(WildcardIds.DROP_BOMB) && WildcardCatalog.isMelee(WildcardIds.WHO_ARE_YOU),
                 "Drop Bomb and Who Are You? count as melee");
         ModConfig config = new ModConfig();

@@ -1447,7 +1447,7 @@
   "hunterwildcard.hud.card_task.done": "已完成",
   "hunterwildcard.hud2.chip.card_task": "限时任务",
   "hunterwildcard.console.rules.chip.adaptive_draw": "按局势抽卡",
-  "hunterwildcard.console.rules.chip.adaptive_draw_tip": "双方相距超过 %s 格时不抽取近战类外卡；利于落后方的外卡权重为 %s 倍，利于领先方的外卡权重为 %s 倍。",
+  "hunterwildcard.console.rules.chip.adaptive_draw_tip": "双方相距超过 %s 格时不抽取近战类外卡；利于落后方的外卡权重为 %s 倍，利于领先方的外卡权重为 %s 倍。本局已抽出的外卡中，利于某一方的比利于另一方的多 %s 张时，该方外卡按领先方权重计算，直至双方张数持平。",
   "item.hunterwildcard.supply_flare": "空投信号弹",
   "item.hunterwildcard.signal_jammer": "信号干扰器",
   "item.hunterwildcard.wildcard_foresight": "预知外卡",

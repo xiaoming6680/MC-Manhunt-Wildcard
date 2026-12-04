@@ -144,7 +144,9 @@ The Duel! wildcard picks a random hunter and a random runner and takes them to a
 
 2.0 has 30 wildcards in four categories: combat, mobility, vision, and world & items. World Tilt, Backrooms! and Duel! are big events: they are drawn less often, at most once per round, and never while someone is in the End.
 
-**Adaptive draw** on the rules page is on by default. While the nearest hunter and runner are more than 300 blocks apart or in different dimensions, melee cards (Last Stand, Weapon Overheat, Stay Away!, Shadow Step, Sneak Freeze, Drop Bomb, Who Are You?) are not drawn. Runners count as behind when their lives are below half or a runner died in the last 3 minutes; hunters count as behind when no runner died for 5 minutes and the sides are more than 500 blocks apart, or when a runner is in the End. When exactly one side is behind, cards leaning towards it weigh 3 times as much and cards leaning towards the other side a quarter.
+Each wildcard is drawn at most once per cycle; once every drawable wildcard has come, a new cycle starts.
+
+**Adaptive draw** on the rules page is on by default. While the nearest hunter and runner are more than 64 blocks apart or in different dimensions, melee cards (Last Stand, Weapon Overheat, Stay Away!, Shadow Step, Sneak Freeze, Drop Bomb, Who Are You?, Wind Charge Brawl) are not drawn. Runners count as behind when their lives are below half or a runner died in the last 3 minutes; hunters count as behind when no runner died for 5 minutes and the sides are more than 500 blocks apart, or when a runner is in the End. When exactly one side is behind, cards leaning towards it weigh 3 times as much and cards leaning towards the other side a quarter. Once the wildcards drawn in the round lean towards one side 2 cards more than towards the other, that side's cards weigh a quarter until the count is level again.
 
 | World Tilt | Backrooms! |
 | --- | --- |
@@ -167,12 +169,12 @@ The Duel! wildcard picks a random hunter and a random runner and takes them to a
 | Combat | Underdog | Neutral | On each side, the player with the most deaths gets double max health plus Resistance II, Strength II and Speed II until the card ends |
 | Mobility | Flash | Runner | Everyone gets Speed X |
 | Mobility | Shadow Step | Runner | Dodges a hit and blinks to a safe spot 6–16 blocks away; 3 dodges each, one back every 20 seconds. Dodges left and the time to the next one show under the wildcard card |
-| Mobility | Space Shift | Neutral | At intervals, everyone in a dimension swaps to another player's position, always onto safe ground. The time to the next swap shows under the wildcard card |
+| Mobility | Space Shift | Hunter | At intervals, everyone in a dimension swaps to another player's position, always onto safe ground. The time to the next swap shows under the wildcard card |
 | Mobility | Portals | Hunter | Hunters and runners are paired first; a single-use rift gate near each leads to the other |
 | Mobility | Pearl Frenzy | Runner | A temporary Ender Pearl every 20 seconds, up to 8, with possible side effects; unused grants are taken back at the end, your own pearls stay |
 | Mobility | Wind Charge Brawl | Neutral | Wind Charges at intervals, with stronger blasts |
 | Mobility | Hunger Chase | Runner | Eating any food grants Speed X for 15 seconds |
-| Mobility | Rubber Band | Neutral | The farther hunters are from the nearest runner, the faster they run: Speed III, VI and X from 100, 300 and 800 blocks; runners get Speed V when a hunter comes within 32 blocks |
+| Mobility | Rubber Band | Hunter | The farther hunters are from the nearest runner, the faster they run: Speed III, VI and X from 100, 300 and 800 blocks; runners get Speed V when a hunter comes within 32 blocks |
 | Mobility | Airdrop | Hunter | While the nearest runner is more than 200 blocks away, hunters get an Airdrop Beacon every 45 seconds; 3 seconds after use it lands them 40–70 blocks from that runner. The landing spot shows on the compass rail in advance, and the runner is warned. The hunter and the warned runners see the time to landing under the wildcard card |
 | Vision | Still Glow | Hunter | Standing still for over 1 second makes you glow until 5 seconds after you move; every second a runner stands still gives all hunters 2 more seconds of Speed V, up to 30 seconds |
 | Vision | Sneak Freeze | Runner | Sneaking makes you invisible and invulnerable but unable to move; up to 5 seconds, then a 15-second cooldown. The freeze and the cooldown show under the wildcard card |
@@ -385,7 +387,9 @@ Minecraft `26.1–26.2`（2.0）· `1.21.1–1.21.11`（1.4.6）· Fabric · 30 
 
 2.0 共 30 张外卡，分战斗、机动、视野、环境与道具四类。「地动山摇」「后室！」「决斗！」为大事件：抽中概率较低，每局最多一次，有人在末地时不会抽出。
 
-规则页的「按局势抽卡」默认开启。最近的猎人与逃亡者相距 300 格以上或不在同一维度时，不抽近战类外卡（背水一战、武器过热、别过来！、移形换影、潜行冻结、掉落物炸弹、你是谁？）。逃亡者剩余生命不足一半或 3 分钟内有逃亡者阵亡时，视为逃亡者落后；5 分钟内无逃亡者阵亡且双方相距 500 格以上，或有逃亡者进入末地时，视为猎人落后。只有一方落后时，利于该方的外卡抽中权重乘 3，利于另一方的乘 0.25。
+每张外卡在一轮中只抽出一次，所有可抽的外卡都抽过后开始新一轮。
+
+规则页的「按局势抽卡」默认开启。最近的猎人与逃亡者相距 64 格以上或不在同一维度时，不抽近战类外卡（背水一战、武器过热、别过来！、移形换影、潜行冻结、掉落物炸弹、你是谁？、风弹乱斗）。逃亡者剩余生命不足一半或 3 分钟内有逃亡者阵亡时，视为逃亡者落后；5 分钟内无逃亡者阵亡且双方相距 500 格以上，或有逃亡者进入末地时，视为猎人落后。只有一方落后时，利于该方的外卡抽中权重乘 3，利于另一方的乘 0.25。本局已抽出的外卡中，利于某一方的比利于另一方的多 2 张时，该方外卡的权重乘 0.25，直至双方张数持平。
 
 | 地动山摇 | 后室！ |
 | --- | --- |
@@ -408,12 +412,12 @@ Minecraft `26.1–26.2`（2.0）· `1.21.1–1.21.11`（1.4.6）· Fabric · 30 
 | 战斗 | 不屈 | 中立 | 双方各自死亡次数最多的玩家生命上限翻倍，并获得抗性提升 II、力量 II 与速度 II，直至外卡结束 |
 | 机动 | 闪电侠 | 利逃亡者 | 全体玩家速度 X |
 | 机动 | 移形换影 | 利逃亡者 | 受到伤害时闪避该次伤害，并传送到 6～16 格外的安全位置；每人 3 次，每 20 秒恢复 1 次；外卡卡片下方显示剩余次数与恢复倒计时 |
-| 机动 | 空间波动 | 中立 | 定期随机交换同一维度内所有玩家的位置，只落在安全地点；外卡卡片下方显示下次交换的倒计时 |
+| 机动 | 空间波动 | 利猎人 | 定期随机交换同一维度内所有玩家的位置，只落在安全地点；外卡卡片下方显示下次交换的倒计时 |
 | 机动 | 传送门 | 利猎人 | 猎人与逃亡者优先两两配对，各自附近出现一次性裂隙门，通往同组另一人 |
 | 机动 | 珍珠狂潮 | 利逃亡者 | 每 20 秒发放一颗临时末影珍珠，最多 8 颗，投掷可能有副作用；结束时收回未用的赠送珍珠，自有珍珠保留 |
 | 机动 | 风弹乱斗 | 中立 | 定期发放风弹，爆炸更强 |
 | 机动 | 饥饿追逐 | 利逃亡者 | 吃任意食物获得 15 秒速度 X |
-| 机动 | 橡皮筋 | 中立 | 猎人离最近的逃亡者越远速度越高：100、300、800 格以上分别为速度 III、VI、X；有猎人进入 32 格内时，逃亡者获得速度 V |
+| 机动 | 橡皮筋 | 利猎人 | 猎人离最近的逃亡者越远速度越高：100、300、800 格以上分别为速度 III、VI、X；有猎人进入 32 格内时，逃亡者获得速度 V |
 | 机动 | 空降 | 利猎人 | 最近的逃亡者在 200 格外时，猎人每 45 秒获得一枚空降信标，使用后 3 秒落在该逃亡者 40～70 格处；落点提前标在罗盘条上，该逃亡者收到预警；猎人与收到预警的逃亡者在外卡卡片下方看到降落倒计时 |
 | 视野 | 静止发光 | 利猎人 | 原地不动超过 1 秒就发光，重新移动后仍持续 5 秒；逃亡者每静止 1 秒，所有猎人获得 2 秒速度 V，最多累积 30 秒 |
 | 视野 | 潜行冻结 | 利逃亡者 | 潜行时隐身且无敌但不能移动，每次最多 5 秒，之后冷却 15 秒；外卡卡片下方显示冻结与冷却时间 |
