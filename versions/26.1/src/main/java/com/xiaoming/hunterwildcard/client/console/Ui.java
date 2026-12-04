@@ -310,6 +310,11 @@ public final class Ui {
                 Patterns.SCAN_W, Patterns.SCAN_H, faded(color));
     }
 
+    /** A whole texture drawn at w x h units, its colours multiplied by {@code color}, faded with the console. */
+    public static void image(GuiGraphicsExtractor g, Identifier texture, int x, int y, int w, int h, int color) {
+        g.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, 0.0F, 0.0F, w, h, w, h, faded(color));
+    }
+
     // ---------------------------------------------------------------- text
 
     public static void text(GuiGraphicsExtractor g, Font font, String s, int x, int y, int color, boolean shadow) {

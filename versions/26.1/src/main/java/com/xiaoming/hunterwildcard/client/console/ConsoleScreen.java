@@ -1,5 +1,6 @@
 package com.xiaoming.hunterwildcard.client.console;
 
+import com.xiaoming.hunterwildcard.HunterWildcardMod;
 import com.xiaoming.hunterwildcard.client.ClientGameStatus;
 import com.xiaoming.hunterwildcard.client.ui.ConfigDraft;
 import com.xiaoming.hunterwildcard.game.GameState;
@@ -21,6 +22,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
 import org.lwjgl.glfw.GLFW;
 
 /**
@@ -41,6 +43,15 @@ import org.lwjgl.glfw.GLFW;
  */
 public final class ConsoleScreen extends Screen {
     public static final int LW = 122;
+    /**
+     * The mod's title in the top left corner, drawn by scripts/make_title_assets.py at {@link #LOGO_W} x
+     * {@link #LOGO_H} units, 4 texels each.
+     */
+    public static final Identifier LOGO = Identifier.fromNamespaceAndPath(HunterWildcardMod.MOD_ID, "textures/gui/console/logo.png");
+    public static final int LOGO_W = 90;
+    public static final int LOGO_H = 23;
+    /** What the logo reads; a language whose name for the mod says the same does not repeat it under the logo. */
+    private static final String LOGO_WORDS = "Manhunt Wildcard";
     private static final long STATUS_MS = 2600L;
 
     /** A page index entry; {@code num} 00 is the result page, shown only after a round. */
@@ -549,15 +560,16 @@ public final class ConsoleScreen extends Screen {
         if (ot < 2 * Ui.FRAME_MS && !Ui.reduce()) {
             return;
         }
-        String name = tr("console.title");
-        int k = Ui.scaleToFit(font, name, 2, LW - 20);
         if (Ui.first(ot - (long) (2 * Ui.FRAME_MS), 3)) {
-            Ui.big(g, font, name, 11, 14, k, Ui.HUNT, false);
+            Ui.image(g, LOGO, 8, 9, LOGO_W, LOGO_H, Ui.HUNT);
         }
-        Ui.big(g, font, name, 14, 14, k, Ui.PAPER, true);
-        Ui.chevron(g, 14, 33, 1, acc(Ui.LIME), 5);
-        Ui.chevron(g, 19, 33, 1, acc(Ui.LIME), 5);
-        Ui.textFit(g, font, "MANHUNT WILDCARD", 27, 32, LW - 30, Ui.MUTED, false);
+        Ui.image(g, LOGO, 11, 9, LOGO_W, LOGO_H, 0xFFFFFFFF);
+        String name = tr("console.title");
+        if (!name.equalsIgnoreCase(LOGO_WORDS)) {
+            Ui.chevron(g, 14, 37, 1, acc(Ui.LIME), 5);
+            Ui.chevron(g, 19, 37, 1, acc(Ui.LIME), 5);
+            Ui.textFit(g, font, name, 27, 36, LW - 30, Ui.MUTED, false);
+        }
     }
 
     private void drawIndex(GuiGraphicsExtractor g, long ot, List<Tab> list) {

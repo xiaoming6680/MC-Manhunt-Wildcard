@@ -9,6 +9,10 @@ Writes:
     src/main/resources/assets/hunterwildcard/icon.png   the mod icon shown in mod lists (256x256)
     brand/logo.png                                      title and strip put together, for the README (2048 wide)
     brand/cover.png                                     the 1:1 cover for Modrinth (1024x1024)
+    versions/26.1/src/main/resources/assets/hunterwildcard/textures/gui/console/logo.png
+                                                        the title in the console's top left corner, 90x23 units
+                                                        (360x92), painted again on a smaller block grid rather
+                                                        than scaled down, which would lose the joints and outlines
 
 The vanilla LogoRenderer draws minecraft.png as 256x44 GUI units out of a 256x64 UV space and edition.png as
 128x14 units out of 128x16, centred, the strip 7 units over the bottom of the title. The textures are 4 texels per
@@ -34,6 +38,7 @@ U = 4  # texels per GUI unit; every picture keeps to this pixel grid
 CANVAS_W, CANVAS_H = 256 * U, 51 * U
 LOGO_H = 44 * U  # rows of minecraft.png that are drawn
 STRIP_X, STRIP_Y, STRIP_W, STRIP_H = 64 * U, 37 * U, 128 * U, 14 * U
+CONSOLE_LOGO_W, CONSOLE_LOGO_H = 90 * U, 23 * U  # ConsoleScreen.LOGO_W and LOGO_H
 
 INK = np.array((10, 10, 16))
 PANEL = np.array((21, 21, 28))
@@ -292,10 +297,11 @@ def seams(face, origin, cell, joint, rng, share):
     return dark & face, lit & face & ~dark
 
 
-def block_letters(canvas, parts, origin, cell, vp, back, outline, rng):
+def block_letters(canvas, parts, origin, cell, vp, back, outline, rng, grain=U):
     """Paints letters as stone blocks: outline, perspective sides, then faces.
 
-    parts: (mask, sides) pairs on the canvas; origin: the top left of the cell grid, for the joints.
+    parts: (mask, sides) pairs on the canvas; origin: the top left of the cell grid, for the joints; grain: the
+    size in pixels of the stone's speckles and the least depth of the lit and shaded edges.
     """
     shape = canvas.shape[:2]
     face = np.logical_or.reduce([m for m, _ in parts])
@@ -310,8 +316,8 @@ def block_letters(canvas, parts, origin, cell, vp, back, outline, rng):
     paint(canvas, dilate(silhouette, outline) & ~silhouette, INK)
     paint(canvas, sides, side_color)
 
-    bevel = max(U, cell // 3)
-    shade = 1.0 + blocky_noise(shape, cell, rng, 0.02) + blocky_noise(shape, U, rng, 0.012)
+    bevel = max(grain, cell // 3)
+    shade = 1.0 + blocky_noise(shape, cell, rng, 0.02) + blocky_noise(shape, grain, rng, 0.012)
     shade = np.where(face & ~shifted(face, 0, bevel), shade + 0.04, shade)
     shade = np.where(face & ~shifted(face, 0, -bevel), shade - 0.09, shade)
     dark, lit = seams(face, origin, cell, max(2, cell // 6), rng, 0.12)
@@ -320,7 +326,7 @@ def block_letters(canvas, parts, origin, cell, vp, back, outline, rng):
     paint(canvas, face, np.clip(PAPER[None, None, :] * shade[..., None], 0, 255))
 
 
-def lime_card(canvas, centre_x, top, cell, pad, vp, back, outline, rng):
+def lime_card(canvas, centre_x, top, cell, pad, vp, back, outline, rng, grain=U):
     """Paints WILDCARD in ink on a lime card."""
     shape = canvas.shape[:2]
     masks, xs, width, height = word(SMALL, "WILDCARD", cell)
@@ -333,7 +339,7 @@ def lime_card(canvas, centre_x, top, cell, pad, vp, back, outline, rng):
     silhouette = card | sides
     paint(canvas, dilate(silhouette, outline) & ~silhouette, INK)
     paint(canvas, sides, side_color)
-    paint(canvas, card, np.clip(LIME[None, None, :] * (1 + blocky_noise(shape, U, rng, 0.02))[..., None], 0, 255))
+    paint(canvas, card, np.clip(LIME[None, None, :] * (1 + blocky_noise(shape, grain, rng, 0.02))[..., None], 0, 255))
     paint(canvas, text, INK)
 
 
@@ -411,6 +417,31 @@ def render_cover(rng, size=1024):
     return canvas
 
 
+def render_console_logo(rng):
+    """The title for the console's top left corner, painted again with letter cells of 5 pixels instead of 12 (and
+    3 instead of 6 on the card) with everything else in proportion, at 4 pixels per GUI unit like the title."""
+    cell, card_cell, grain = 5, 3, U // 2
+    s = cell / (3 * U)  # the size against the title
+    outline = round(6 * s)
+    width = word(BIG, "MANHUNT", cell)[2]
+    # room for the outlines, the sides and the card; cropped to what is painted below
+    w, h = width + 8 * outline + 40, 9 * cell + 7 * card_cell + 200
+    canvas = np.zeros((h, w, 4), dtype=np.uint8)
+    left, top = (w - width) // 2, outline + 2
+    vp = (w / 2, top + (300 * U - 2 * U) * s)
+    parts = manhunt_parts(canvas.shape[:2], [("MANHUNT", left, top)], cell)
+    block_letters(canvas, parts, (left, top), cell, vp, 0.97, outline, rng, grain)
+    pad = (round(4 * U * s), round(3 * U * s))
+    lime_card(canvas, w / 2, top + 9 * cell + round(10 * s), card_cell, pad, vp, 0.988, outline, rng, grain)
+    ys, xs = np.nonzero(canvas[..., 3])
+    used = canvas[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+    out = np.zeros((CONSOLE_LOGO_H, CONSOLE_LOGO_W, 4), dtype=np.uint8)
+    if used.shape[0] > out.shape[0] or used.shape[1] > out.shape[1]:
+        raise SystemExit(f"console logo is {used.shape[1]}x{used.shape[0]}, more than {out.shape[1]}x{out.shape[0]}")
+    out[:used.shape[0], :used.shape[1]] = used
+    return out
+
+
 def split(canvas):
     logo = np.zeros((64 * U, 256 * U, 4), dtype=np.uint8)
     logo[:LOGO_H] = canvas[:LOGO_H]
@@ -444,6 +475,10 @@ def main():
     cover = render_cover(np.random.default_rng(20261204))
     save(cover, os.path.join(root, "brand", "cover.png"))
     save(cover, os.path.join(root, "src", "main", "resources", "assets", "hunterwildcard", "icon.png"), (256, 256))
+
+    console = render_console_logo(np.random.default_rng(20261203))
+    save(console, os.path.join(root, "versions", "26.1", "src", "main", "resources", "assets", "hunterwildcard",
+                               "textures", "gui", "console", "logo.png"))
 
 
 if __name__ == "__main__":
