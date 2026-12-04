@@ -13,12 +13,15 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ConnectScreen;
+import net.minecraft.client.gui.screens.LevelLoadingScreen;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.util.Mth;
 
 /**
- * Plays the mod's music, one scene at a time. The title screen's music follows the screens by itself; the moments of
- * a round are cued by the code that shows them ({@link #cue}) and end with the level.
+ * Plays the mod's music, one scene at a time. The title screen's music follows the screens by itself and fades out as
+ * soon as a world starts loading or a server is joined, well before the game stops every sound on entering the world;
+ * the tutorial and the moments of a round are cued by the code that shows them ({@link #cue}) and end with the level.
  *
  * <p>Within a scene one track hands over to the next on a bar line of the first: the next one is set up held a moment
  * before and released by a timer thread exactly when its first beat falls on that bar line. Both start times are taken
@@ -60,6 +63,7 @@ public final class MusicDirector {
     private static final int RETRY_TICKS = 40;
     /** After this many tracks in a row that never started, the scene stays silent until it changes. */
     private static final int MAX_FAILURES = 3;
+    /** The tutorial plays the lobby loop under its own sounds and text. */
     private static final float INTRO_GAIN = 0.6F;
     private static final float HUNTER_WAIT_GAIN = 0.4F;
 
@@ -78,6 +82,8 @@ public final class MusicDirector {
     private static boolean restartPreview;
     private static boolean introPlayed;
     private static boolean silenced;
+    /** A world is loading or a server being joined, with no level yet. */
+    private static boolean enteringWorld;
     private static int retryIn = -1;
     private static int failures;
 
@@ -142,9 +148,13 @@ public final class MusicDirector {
         return track != null && mc.getSoundManager() != null && mc.getSoundManager().getSoundEvent(track.id()) != null;
     }
 
-    /** Whether the game's own music should keep out: something of ours sounds, waits or is about to start again. */
+    /**
+     * Whether the game's own music should keep out: something of ours sounds, waits or is about to start again, or the
+     * title music has just faded out for a world that is loading (the game would start its menu music there, only to
+     * cut it off when the world is entered).
+     */
     public static boolean holdsMusic() {
-        return !VOICES.isEmpty() || retryIn >= 0;
+        return !VOICES.isEmpty() || retryIn >= 0 || enteringWorld && DisplayPreferences.get.modMusic && available();
     }
 
     public static Optional<Playing> playing() {
@@ -179,6 +189,7 @@ public final class MusicDirector {
         if (mc.level == null) {
             requested = Scene.NONE;
         }
+        enteringWorld = mc.level == null && enteringWorld(mc);
         long now = System.nanoTime();
         Scene want = wanted(mc);
         if (want != scene || restartPreview) {
@@ -203,9 +214,18 @@ public final class MusicDirector {
             return Scene.PREVIEW;
         }
         if (mc.level == null) {
-            return mc.getOverlay() == null ? Scene.TITLE : Scene.NONE;
+            return mc.getOverlay() == null && !enteringWorld ? Scene.TITLE : Scene.NONE;
         }
         return requested;
+    }
+
+    /**
+     * Whether a world is being loaded (the integrated server exists from the start of the load to the disconnect) or a
+     * server joined. The game stops every sound when the world is entered, so the title music has to be gone by then.
+     */
+    private static boolean enteringWorld(Minecraft client) {
+        return client.getSingleplayerServer() != null || client.screen instanceof ConnectScreen
+                || client.screen instanceof LevelLoadingScreen;
     }
 
     private static void enter(Minecraft mc, Scene from, Scene to, long now) {
@@ -226,7 +246,7 @@ public final class MusicDirector {
                     keep(mc, Track.MENU_LOOP, 1.0F, beats(Track.MENU_LOOP, 4), out, now);
                 }
             }
-            case INTRO -> keep(mc, Track.MENU_LOOP, INTRO_GAIN, beats(Track.MENU_LOOP, 8), out, now);
+            case INTRO -> keep(mc, Track.LOBBY_LOOP, INTRO_GAIN, beats(Track.LOBBY_LOOP, 8), out, now);
             case LOBBY -> enterLobby(mc, out, now);
             case LOBBY_COUNTDOWN -> enterCountdown(mc, out, now);
             case HUNTER_WAIT -> keep(mc, Track.LOBBY_LOOP, HUNTER_WAIT_GAIN, HUNTER_WAIT_FADE_IN, out, now);

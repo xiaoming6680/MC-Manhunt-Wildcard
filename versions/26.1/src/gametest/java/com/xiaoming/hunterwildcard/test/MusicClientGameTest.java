@@ -1,6 +1,7 @@
 package com.xiaoming.hunterwildcard.test;
 
 import com.xiaoming.hunterwildcard.HunterWildcardMod;
+import com.xiaoming.hunterwildcard.client.intro.IntroScreen;
 import com.xiaoming.hunterwildcard.client.music.BeatMap;
 import com.xiaoming.hunterwildcard.client.music.MusicDirector;
 import com.xiaoming.hunterwildcard.client.music.MusicDirector.Scene;
@@ -9,6 +10,7 @@ import com.xiaoming.hunterwildcard.client.music.Track;
 import com.xiaoming.hunterwildcard.client.ui.DisplayPreferences;
 import java.util.Arrays;
 import java.util.function.Predicate;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -16,15 +18,24 @@ import net.minecraft.client.Minecraft;
 
 /**
  * The mod's music ({@code HW_MUSIC_TEST_ONLY=1} runs only this). A build without the private music stays silent and
- * leaves the game's own music alone. A build with it plays the title music and lets it go in a world; hands over from
- * one track to the next on a bar line of the first, to within a few milliseconds, and lets the next track go when the
- * handover is called off before the bar line; plays the result track of the own side and fades it out when the result
+ * leaves the game's own music alone. A build with it plays the title music and fades it out while the world loads (gone
+ * before the world is entered, with the game's own music kept out meanwhile); hands over from one track to the next on
+ * a bar line of the first, to within a few milliseconds, and lets the next track go when the handover is called off
+ * before the bar line; plays the result track of the own side and fades it out when the result
  * ends, fades the defeat track over its last bar and does not start it again; stops when the music switch is turned
- * off; and on the title screen again fades the title loop in.
+ * off; plays the lobby loop, quieter, while the tutorial is open and fades it out when it closes; and on the title
+ * screen again fades the title loop in.
  */
 public final class MusicClientGameTest implements FabricClientGameTest {
     /** How far the second track's first beat may land from the first track's bar line. */
     private static final double HANDOVER_TOLERANCE_MS = 5.0;
+    /** What the client saw on each tick while the world loaded, recorded by a tick listener. */
+    private static volatile boolean watchingLoad;
+    private static int loadingTicks;
+    private static boolean titleWhileLoading;
+    private static boolean gameMusicWhileLoading;
+    private static float lastLoadingGain = -1.0F;
+    private static boolean listening;
 
     @Override
     public void runTest(ClientGameTestContext c) {
@@ -36,7 +47,9 @@ public final class MusicClientGameTest implements FabricClientGameTest {
             return;
         }
         title(c);
+        watchLoading(c);
         try (TestSingleplayerContext world = c.worldBuilder().create()) {
+            loadedWorld(c);
             world.getClientLevel().waitForChunksRender();
             waitFor(c, "the title music to stop in a world", client -> MusicDirector.voices().isEmpty(), 100);
             barLineHandover(c);
@@ -44,6 +57,7 @@ public final class MusicClientGameTest implements FabricClientGameTest {
             result(c);
             switchedOff(c);
             c.runOnClient(client -> MusicDirector.end(Scene.HUNTER_WAIT));
+            tutorial(c);
         }
         waitFor(c, "the title loop to start again", client -> mainStarted(Track.MENU_LOOP), 200);
     }
@@ -72,6 +86,67 @@ public final class MusicClientGameTest implements FabricClientGameTest {
         }
         require(c, "the game's own music keeps out while the title music plays",
                 client -> client.getMusicManager().getCurrentMusicTranslationKey() == null);
+    }
+
+    /**
+     * Starts recording, on every client tick while a world loads (no level yet, the integrated server up), the scene,
+     * whether the game's own music plays and the level of the title music.
+     */
+    private static void watchLoading(ClientGameTestContext c) {
+        c.runOnClient(client -> {
+            loadingTicks = 0;
+            titleWhileLoading = false;
+            gameMusicWhileLoading = false;
+            lastLoadingGain = -1.0F;
+            watchingLoad = true;
+            if (!listening) {
+                listening = true;
+                ClientTickEvents.END_CLIENT_TICK.register(MusicClientGameTest::recordLoading);
+            }
+        });
+    }
+
+    private static void recordLoading(Minecraft client) {
+        if (!watchingLoad || client.level != null || client.getSingleplayerServer() == null) {
+            return;
+        }
+        loadingTicks++;
+        titleWhileLoading |= MusicDirector.scene() == Scene.TITLE;
+        gameMusicWhileLoading |= client.getMusicManager().getCurrentMusicTranslationKey() != null;
+        lastLoadingGain = (float) MusicDirector.voices().stream()
+                .filter(v -> v.track() == Track.MENU_INTRO || v.track() == Track.MENU_LOOP)
+                .mapToDouble(VoiceState::gain).max().orElse(0.0);
+    }
+
+    /**
+     * The world has loaded: the title music faded out while it loaded instead of being cut off when the game stopped
+     * every sound on entering it, and the game's own menu music did not start in between.
+     */
+    private static void loadedWorld(ClientGameTestContext c) {
+        c.runOnClient(client -> watchingLoad = false);
+        int ticks = c.computeOnClient(client -> loadingTicks);
+        float gain = c.computeOnClient(client -> lastLoadingGain);
+        HunterWildcardMod.LOGGER.info("Music test: the world loaded in {} ticks; the title music was at {} on the last one",
+                ticks, String.format("%.3f", gain));
+        require(c, "the title music is not wanted while the world loads", client -> !titleWhileLoading);
+        require(c, "the game's own music keeps out while the world loads", client -> !gameMusicWhileLoading);
+        // The fade takes 1.5 s; a load that short cannot show the end of it.
+        if (ticks > 40 && gain > 0.02F) {
+            throw new AssertionError("Music: the title music was still at " + gain + " when the world was entered");
+        }
+    }
+
+    /** The tutorial plays the lobby loop at its quieter level while it is open, and lets it go when it closes. */
+    private static void tutorial(ClientGameTestContext c) {
+        waitFor(c, "the waiting music to fade out", client -> MusicDirector.voices().isEmpty(), 100);
+        c.runOnClient(client -> client.setScreen(new IntroScreen()));
+        waitFor(c, "the tutorial's music to start", client -> MusicDirector.scene() == Scene.INTRO
+                && mainStarted(Track.LOBBY_LOOP), 100);
+        waitFor(c, "the tutorial's music to reach its level", client -> MusicDirector.voices().stream()
+                .anyMatch(v -> v.main() && v.track() == Track.LOBBY_LOOP && v.gain() > 0.55F && v.gain() <= 0.61F), 120);
+        c.runOnClient(client -> client.setScreen(null));
+        waitFor(c, "the tutorial's music to fade out when it closes", client -> MusicDirector.scene() != Scene.INTRO
+                && MusicDirector.voices().isEmpty(), 100);
     }
 
     /** The lobby loop hands over to the entrance on its next bar line: the entrance's first beat lands on it. */
