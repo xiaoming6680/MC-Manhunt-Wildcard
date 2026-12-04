@@ -17,9 +17,10 @@ import net.minecraft.client.Minecraft;
 /**
  * The mod's music ({@code HW_MUSIC_TEST_ONLY=1} runs only this). A build without the private music stays silent and
  * leaves the game's own music alone. A build with it plays the title music and lets it go in a world; hands over from
- * one track to the next on a bar line of the first, to within a few milliseconds; plays the result track of the own
- * side and fades it out when the result ends, fades the defeat track over its last bar and does not start it again;
- * stops when the music switch is turned off; and on the title screen again fades the title loop in.
+ * one track to the next on a bar line of the first, to within a few milliseconds, and lets the next track go when the
+ * handover is called off before the bar line; plays the result track of the own side and fades it out when the result
+ * ends, fades the defeat track over its last bar and does not start it again; stops when the music switch is turned
+ * off; and on the title screen again fades the title loop in.
  */
 public final class MusicClientGameTest implements FabricClientGameTest {
     /** How far the second track's first beat may land from the first track's bar line. */
@@ -39,6 +40,7 @@ public final class MusicClientGameTest implements FabricClientGameTest {
             world.getClientLevel().waitForChunksRender();
             waitFor(c, "the title music to stop in a world", client -> MusicDirector.voices().isEmpty(), 100);
             barLineHandover(c);
+            cancelledHandover(c);
             result(c);
             switchedOff(c);
             c.runOnClient(client -> MusicDirector.end(Scene.HUNTER_WAIT));
@@ -93,6 +95,27 @@ public final class MusicClientGameTest implements FabricClientGameTest {
         }
         waitFor(c, "the lobby loop to fade out after the handover",
                 client -> MusicDirector.voices().stream().noneMatch(v -> v.track() == Track.LOBBY_LOOP), 60);
+    }
+
+    /**
+     * A handover called off before its bar line (a countdown stopped just after it started): the next track, held until
+     * then, is let go at once rather than left behind as a voice that never plays and keeps the music from ending.
+     */
+    private static void cancelledHandover(ClientGameTestContext c) {
+        c.runOnClient(client -> MusicDirector.cue(Scene.HUNTER_WAIT));
+        waitFor(c, "the lobby loop to start again", client -> mainStarted(Track.LOBBY_LOOP), 100);
+        c.runOnClient(client -> MusicDirector.cue(Scene.LOBBY_COUNTDOWN));
+        // Called off in the same client task that sees the entrance held, so the bar line cannot pass in between.
+        waitFor(c, "the entrance to be held for the bar line and then called off", client -> {
+            boolean held = MusicDirector.voices().stream().anyMatch(v -> v.track() == Track.LOBBY_IN && v.startedAt() == 0L);
+            if (held) {
+                MusicDirector.cue(Scene.HUNTER_WAIT);
+            }
+            return held;
+        }, 40);
+        waitFor(c, "the called-off entrance to be let go", client -> MusicDirector.voices().stream()
+                .noneMatch(v -> v.track() == Track.LOBBY_IN && v.startedAt() == 0L), 40);
+        require(c, "the lobby loop plays on", client -> mainStarted(Track.LOBBY_LOOP));
     }
 
     /** Winning plays the victory track until the result ends; losing fades over the last bar and stays silent. */

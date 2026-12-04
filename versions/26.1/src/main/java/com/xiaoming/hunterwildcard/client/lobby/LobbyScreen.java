@@ -48,8 +48,10 @@ public final class LobbyScreen extends Screen {
     private static final long WIPE_OUT_MS = 117L;
     private static final long MAX_HOLD_MS = 800L;
     private static final int STEPS = LobbyStep.values().length;
+    /** The bottom bar's height: the bar with the step's hint and buttons starts this far above the screen's bottom. */
+    public static final int BAR_H = 22;
 
-    record Hit(int x1, int y1, int x2, int y2, Runnable click) {
+    record Hit(String id, int x1, int y1, int x2, int y2, Runnable click) {
     }
 
     final List<Hit> hits = new ArrayList<>();
@@ -74,6 +76,8 @@ public final class LobbyScreen extends Screen {
     private long countdownAt = -100_000L;
     private String armed;
     private long armedAt;
+    /** The hit box under the mouse in the last frame: moving onto another one plays the hover sound. */
+    private String hoveredId;
     private String status;
     private int statusColor;
     private long statusAt = -100_000L;
@@ -205,8 +209,28 @@ public final class LobbyScreen extends Screen {
         return null;
     }
 
-    void hit(int x1, int y1, int x2, int y2, Runnable click) {
-        hits.add(new Hit(x1, y1, x2, y2, click));
+    void hit(String id, int x1, int y1, int x2, int y2, Runnable click) {
+        hits.add(new Hit(id, x1, y1, x2, y2, click));
+    }
+
+    /** The box registered under {@code id} in the last frame as {x1, y1, x2, y2} in GUI pixels, for the tests; or null. */
+    public int[] hitRect(String id) {
+        for (Hit h : hits) {
+            if (id.equals(h.id())) {
+                return new int[]{h.x1(), h.y1(), h.x2(), h.y2()};
+            }
+        }
+        return null;
+    }
+
+    /** The member the host picked to move to a side, for the tests; or null. */
+    public UUID selectedMember() {
+        return selected;
+    }
+
+    /** The card whose enlarged description was drawn in the last frame, for the tests; or null. */
+    public String previewCard() {
+        return stage.previewShown();
     }
 
     boolean hover(int x, int y, int w, int h) {
@@ -288,7 +312,7 @@ public final class LobbyScreen extends Screen {
         if (rule != Integer.MIN_VALUE) {
             backdrop.belt(g, x0, 63, x1 - x0, beat);
         }
-        int barY = height - 22;
+        int barY = height - BAR_H;
         int bodyY = 70;
         int bodyH = barY - 6 - bodyY;
         int rw = Math.clamp(width / 4, 96, 132);
@@ -296,7 +320,24 @@ public final class LobbyScreen extends Screen {
         int sx = x0 + rw + 8;
         stageArea(g, s, sx, bodyY, x1 - sx, bodyH, now);
         bottomBar(g, s, x0, x1, barY);
+        // Above everything and outside the stage's clip: it may reach over the roster, but not over the bottom bar's
+        // buttons.
+        stage.preview(g, width, barY, now);
+        hoverSound();
         super.extractRenderState(g, mouseX, mouseY, partialTick);
+    }
+
+    private void hoverSound() {
+        String now = null;
+        for (Hit h : hits) {
+            if (mouseX >= h.x1() && mouseX < h.x2() && mouseY >= h.y1() && mouseY < h.y2()) {
+                now = h.id();
+            }
+        }
+        if (now != null && !now.equals(hoveredId)) {
+            Sfx.hover();
+        }
+        hoveredId = now;
     }
 
     private List<String> marqueeTokens(LobbyStatePayload s) {
@@ -417,7 +458,7 @@ public final class LobbyScreen extends Screen {
                 Ui.frame(g, x + 1, ry - 2, w - 2, rowH + 1, Ui.LIME);
             }
             if (isHost && s.step() == LobbyStep.SIDES.ordinal() && s.countdown() < 0) {
-                hit(x, ry - 1, x + w, ry + rowH - 1, () -> pick(m.id()));
+                hit("member:" + m.id(), x, ry - 1, x + w, ry + rowH - 1, () -> pick(m.id()));
             }
         }
         if (more) {
@@ -462,8 +503,9 @@ public final class LobbyScreen extends Screen {
         stage.draw(g, s, stageStep, x + 6 + dx, y + 4, w - 12, h - 8, inv);
         Ui.fade = 1.0F;
         if (counting || pendingStep >= 0) {
-            // Nothing on a covered or dimmed stage takes clicks.
+            // Nothing on a covered or dimmed stage takes clicks or shows a card's description.
             hits.subList(hitsBefore, hits.size()).clear();
+            stage.dropHover();
         }
         wipe(g, x, y, w, h, now);
         g.disableScissor();
@@ -629,7 +671,7 @@ public final class LobbyScreen extends Screen {
         }
         Ui.fade = 1.0F;
         if (enabled) {
-            hit(x, y, x + w + 7, y + 14, () -> {
+            hit("btn:" + key, x, y, x + w + 7, y + 14, () -> {
                 mark("btn:" + key);
                 Sfx.play(Sfx.CLICK, 0.55F);
                 click.run();

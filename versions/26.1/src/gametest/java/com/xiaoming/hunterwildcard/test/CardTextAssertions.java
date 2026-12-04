@@ -3,7 +3,9 @@ package com.xiaoming.hunterwildcard.test;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.xiaoming.hunterwildcard.client.console.CardPreview;
 import com.xiaoming.hunterwildcard.client.hud.WildcardDrawOverlay;
+import com.xiaoming.hunterwildcard.client.lobby.LobbyScreen;
 import com.xiaoming.hunterwildcard.wildcard.WildcardCatalog;
 import java.io.IOException;
 import java.io.InputStream;
@@ -21,12 +23,15 @@ import net.minecraft.client.gui.Font;
  * and the game's English fallback would hide a key missing only in Chinese, so the files are read directly.
  *
  * <p>The short description also has to show whole, in the reveal and on the current card, at their narrowest: the
- * smallest GUI width the game picks by itself and the narrowest card. A cut one ends in an ellipsis.</p>
+ * smallest GUI width the game picks by itself and the narrowest card. So does the full description in the enlarged
+ * card of the console and the lobby, above the lobby's bottom bar on the lowest GUI the game picks by itself, under the
+ * longest big-event note. A cut one ends in an ellipsis.</p>
  */
 final class CardTextAssertions {
     private static final List<String> LANGUAGES = List.of("zh_cn", "en_us");
-    /** The game keeps the scaled GUI at least this wide when it picks the scale itself. */
+    /** The game keeps the scaled GUI at least this wide and this high when it picks the scale itself. */
     private static final int MIN_GUI_WIDTH = 320;
+    private static final int MIN_GUI_HEIGHT = 240;
 
     private CardTextAssertions() {
     }
@@ -67,6 +72,11 @@ final class CardTextAssertions {
                 }
                 if (!shown(text, WildcardDrawOverlay.cardLines(font, WildcardDrawOverlay.MIN_CARD_WIDTH, text))) {
                     cut.add(language + " card " + card.id());
+                }
+                String desc = strings.get("hunterwildcard.console.card." + card.id() + ".desc").getAsString();
+                int note = card.event() ? CardPreview.NOTE_LINES : 0;
+                if (!shown(desc, CardPreview.descLines(font, desc, note, MIN_GUI_HEIGHT - LobbyScreen.BAR_H))) {
+                    cut.add(language + " enlarged " + card.id());
                 }
             }
         }
