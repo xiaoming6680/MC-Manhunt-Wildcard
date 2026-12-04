@@ -1,26 +1,23 @@
 package com.xiaoming.hunterwildcard.test;
 
-import com.google.gson.JsonObject;
 import com.xiaoming.hunterwildcard.client.console.ConsoleScreen;
-import com.xiaoming.hunterwildcard.client.console.Ui;
 import com.xiaoming.hunterwildcard.client.intro.IntroScreen;
 import com.xiaoming.hunterwildcard.client.ui.DisplayPreferences;
-import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * The new-player tutorial ({@code HW_INTRO_TEST_ONLY=1}). First, no Chinese string wraps with an opening bracket or
- * quote at the end of a line. Then the tutorial opens by itself the first time a world with the mod is
- * entered, the cold open is screenshotted at fixed moments, every step is played through with real clicks and key
- * presses (picking a side, catching the runner, drawing a card, pressing the three keys), leaving marks it as seen,
- * and the console's Display page opens it again. Then the settled steps in English, at GUI scale 2 and in a small
- * window, and the reduced-motion end state.
+ * The new-player tutorial ({@code HW_INTRO_TEST_ONLY=1}). The tutorial opens by itself the first time a world with
+ * the mod is entered, the cold open is screenshotted at fixed moments, every step is played through with real clicks
+ * and key presses (picking a side, catching the runner, drawing a card, pressing the three keys), leaving marks it as
+ * seen, and the console's Display page opens it again. Then, in English, at GUI scale 2 and in a small window, the
+ * cold open midway (its skip line has to stay readable on the halves) and settled and every step, and the
+ * reduced-motion end state. How the tutorial's Chinese strings wrap is checked with the rest of the mod's by
+ * {@link TextWrapAssertions} in the console suite.
  */
 public final class IntroClientGameTest implements FabricClientGameTest {
     @Override
@@ -34,7 +31,6 @@ public final class IntroClientGameTest implements FabricClientGameTest {
         }
         c.getInput().resizeWindow(1920, 1080);
         setLanguage(c, "zh_cn");
-        wrapKeepsOpeningMarks(c);
         c.runOnClient(client -> DisplayPreferences.get.introSeen = false);
         try (TestSingleplayerContext world = c.worldBuilder()
                 .adjustSettings(creator -> {
@@ -69,34 +65,6 @@ public final class IntroClientGameTest implements FabricClientGameTest {
             reducedMotion(c);
             setLanguage(c, "en_us");
         }
-    }
-
-    /**
-     * An opening quote or bracket stays with the text it opens: in the last step, a line ending 单击「 with 开始对局」
-     * on the next read as a stray mark. Every Chinese string, wrapped at a range of widths, has no line but its last
-     * ending on one.
-     */
-    private static void wrapKeepsOpeningMarks(ClientGameTestContext c) {
-        JsonObject zh = CardTextAssertions.load("zh_cn");
-        c.runOnClient(client -> {
-            Font font = client.font;
-            List<String> stray = new ArrayList<>();
-            for (String key : zh.keySet()) {
-                String text = zh.get(key).getAsString();
-                for (int max = 80; max <= 320; max += 10) {
-                    List<String> lines = Ui.wrap(font, text, max, 200);
-                    for (int i = 0; i < lines.size() - 1; i++) {
-                        String line = lines.get(i);
-                        if (!line.isEmpty() && "（「『《〈【“‘(".indexOf(line.charAt(line.length() - 1)) >= 0) {
-                            stray.add(key + " at " + max + ": " + line + " / " + lines.get(i + 1));
-                        }
-                    }
-                }
-            }
-            if (!stray.isEmpty()) {
-                throw new AssertionError(stray.size() + " lines end on an opening mark, e.g. " + stray.subList(0, Math.min(5, stray.size())));
-            }
-        });
     }
 
     /** The cold open at fixed moments of its timeline, then settled with its two buttons. */
@@ -253,11 +221,16 @@ public final class IntroClientGameTest implements FabricClientGameTest {
         check(c.computeOnClient(client -> client.screen == null), "Esc leaves the cold open");
     }
 
-    /** After {@code setup}: the settled cold open and every step settled, opened again from the replay entry. */
+    /**
+     * After {@code setup}: the cold open midway (with its skip line) and settled, and every step settled, opened again
+     * from the replay entry.
+     */
     private static void settledSteps(ClientGameTestContext c, String p, Runnable setup) {
         setup.run();
         c.runOnClient(client -> com.xiaoming.hunterwildcard.client.intro.IntroGate.replay());
         c.waitTicks(2);
+        c.runOnClient(client -> ((IntroScreen) client.screen).seekOpening(1750));
+        c.takeScreenshot(p + "intro-open-1750");
         c.runOnClient(client -> ((IntroScreen) client.screen).seekOpening(6000));
         c.waitTicks(2);
         c.takeScreenshot(p + "intro-open-settled");
