@@ -25,11 +25,12 @@ import net.minecraft.client.resources.sounds.SoundInstance;
  * <li>Reveal (centre slot, on the draw packet): the card drops in fast-then-slow with one lime band frame and a
  * four-frame magenta outline, flips in one-frame width steps from its striped back ("?") to the lime face (name,
  * lean, big-event mark) and shows the whole description below; in a small window, where it would cover a panel of
- * the left column, the description moves just right of that panel. The face is the hit: the impact sounds, the world
- * punches in and shakes ({@link ScreenFx}), burns out to white on one frame and turns red for blue for two (the
- * rules just changed; both only with one-frame flashes allowed), and shards in the HUD's and the sides' colours fly
- * off the card, slowing and falling, for about half a second. The face holds until the server activates the card
- * (the intro packet), at least 1.75 s, then the card collapses upward in four one-frame steps.</li>
+ * the left column, the description wraps narrower and stays centred under the card, so the right-hand column keeps
+ * its room, and only where that leaves too little does it move just right of that panel. The face is the hit: the
+ * impact sounds, the world punches in and shakes ({@link ScreenFx}), burns out to white on one frame and turns red
+ * for blue for two (the rules just changed; both only with one-frame flashes allowed), and shards in the HUD's and
+ * the sides' colours fly off the card, slowing and falling, for about half a second. The face holds until the server
+ * activates the card (the intro packet), at least 1.75 s, then the card collapses upward in four one-frame steps.</li>
  * <li>Current card (top left, from the intro packet until the card ends), the reveal's face docked as a card: a lime
  * head with the card's pixel icon, its name and the time left (the head turns magenta with one paper frame for the
  * last ten seconds), and under it a dark body with the whole description, the lean ribbon down the right edge
@@ -56,8 +57,9 @@ public final class WildcardDrawOverlay {
      */
     private static final int MAX_LINES = 12;
     /**
-     * The narrowest the reveal's description gets beside the left column in a small window; with less room it stays
-     * centred under the card.
+     * The narrowest the reveal's description is wrapped to in a small window to keep clear of the left column: centred
+     * under the card while that leaves this much, otherwise just right of the panel; with less room there as well it
+     * stays as it is.
      */
     private static final int MIN_SIDE_TEXT = 120;
     /** From the draw packet to the frame the card shows its face: six frames of drop, three of flip. */
@@ -375,8 +377,17 @@ public final class WildcardDrawOverlay {
             Ui.big(g, font, previous, cx - font.width(previous) * 4 / 2.0F, y - 3, 4, Ui.alpha(Ui.MAG, 0.9F), false);
         }
         shadowedDigit(g, font, s, cx - font.width(s) * k / 2, y + (4 - k) * 3.5F, k);
-        Ui.textCentered(g, font, HudLayout.tr("hud2.countdown.label"), Math.round(cx), y + 33, Ui.MUTED, true);
+        String label = HudLayout.tr("hud2.countdown.label");
+        Ui.textCentered(g, font, label, Math.round(cx), y + 33, Ui.MUTED, true);
+        // A drop alert, the kill feed and the points toasts keep clear of it, as of a card's reveal.
+        int half = Math.max(font.width(label), font.width(s) * 4) / 2 + 3;
+        f.revealRight = Math.max(f.revealRight, Math.round(cx) + half);
+        f.revealBottom = Math.max(f.revealBottom, y + COUNTDOWN_H);
+        f.box("countdown", Math.round(cx) - half, y, 2 * half, COUNTDOWN_H);
     }
+
+    /** From the top of the countdown's digit to below its label. */
+    private static final int COUNTDOWN_H = 44;
 
     /** A large digit in paper over a lime copy half a pixel down and right (shared with the respawn countdown). */
     static void shadowedDigit(GuiGraphicsExtractor g, Font font, String s, float x, float y, float k) {
@@ -446,17 +457,24 @@ public final class WildcardDrawOverlay {
             y = Math.round(baseY - (1 - sy) * 30);
         }
         // The settled card and its description, so the right-hand column can keep clear of them. In a small window,
-        // where the description would cover a panel of the left column, it moves right of that panel, wrapped to the
-        // room left there.
+        // where the description would cover a panel of the left column, it wraps narrower and stays centred, so it
+        // reaches no further right than before and the kill feed keeps its room beside it; only where that leaves too
+        // little does it move just right of the panel.
         String text = I18n.get(HunterWildcardText.wildcardDescriptionKey(revealId));
         List<String> lines = descriptionLines(f, text);
         int top = baseY + CARD_H + 3;
         float textMid = f.gw / 2.0F;
         int left = lines.isEmpty() ? 0 : f.leftColumnRight(top, top + descriptionHeight(lines));
-        if (textMid - descriptionWidth(font, lines) / 2.0F < left && f.gw - left - 14 >= MIN_SIDE_TEXT) {
-            // As close under the card as the panel allows.
-            lines = Ui.wrap(font, text, Math.min(f.gw - left - 14, 240), MAX_LINES);
-            textMid = Math.max(textMid, left + descriptionWidth(font, lines) / 2.0F);
+        if (textMid - descriptionWidth(font, lines) / 2.0F < left) {
+            // Narrower lines run longer, so the panels are looked up again down to the tallest the description gets.
+            left = Math.max(left, f.leftColumnRight(top, top + descriptionHeight(Ui.wrap(font, text, MIN_SIDE_TEXT, MAX_LINES))));
+            int room = (int) (2 * (textMid - left)) - 10;
+            if (room >= MIN_SIDE_TEXT) {
+                lines = Ui.wrap(font, text, room, MAX_LINES);
+            } else if (f.gw - left - 14 >= MIN_SIDE_TEXT) {
+                lines = Ui.wrap(font, text, Math.min(f.gw - left - 14, 240), MAX_LINES);
+                textMid = Math.max(textMid, left + descriptionWidth(font, lines) / 2.0F);
+            }
         }
         int center = Math.round(f.gw / 2.0F);
         int boxLeft = center - cw / 2 - 3;

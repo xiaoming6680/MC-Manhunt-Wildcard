@@ -115,8 +115,9 @@ public final class EncounterHud {
     }
 
     /**
-     * The reveal, over the play area; drawn after the round's own bands and after a situation card's reveal, whose
-     * bottom {@link HudFrame#revealBottom} then holds: while that card is on screen the band runs below it.
+     * The reveal, over the play area; drawn after the round's own bands and after a situation card's countdown and
+     * reveal and a drop alert, whose bottom {@link HudFrame#revealBottom} then holds: while one of them is on screen the
+     * band runs below it.
      */
     static void renderReveal(HudFrame f) {
         if (!revealing(f.now)) {

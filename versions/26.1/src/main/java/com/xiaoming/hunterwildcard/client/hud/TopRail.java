@@ -48,12 +48,12 @@ import net.minecraft.world.phys.Vec3;
  * card adds its own marks: where each runner stood at the last exposure scan (hollow blue, with the name; a runner
  * sees their own exposed spot in magenta, and a scan sweeps the rail once in four steps), the bounty runner's face in
  * a magenta frame with name and distance, the rally point as a lime square with the player gathered at. While the
- * tracking compass is blacked out (「静默」 or a Signal Jammer) static runs over a hunter's rail. Targets off the rail
+ * tracking compass is blacked out by 「静默」 static runs over a hunter's rail. Targets off the rail
  * become a chevron at its edge. Motion: the plate opens and closes in three width
  * steps two frames apart; a marker appears with one inverted frame, and so does the tracking target when it changes; a
  * lime tick under the centre marks the heading once the rail is fully open.</li>
  * <li>Chips under the rail, one line each: waiting for the round, preparation clock, what the tracking compass cannot
- * show on the rail (silenced or jammed, the target's exit, the target in another dimension, no runner to track),
+ * show on the rail (silenced, the target's exit, the target in another dimension, no runner to track),
  * the running card's task, spectating, the
  * next wildcard within 30 seconds. A new chip drops in from 4 px in two one-frame steps, its first frame
  * inverted.</li>
@@ -77,7 +77,6 @@ final class TopRail {
     private static final String PORTAL_KEY = HunterWildcardText.key("item.tracking_compass.targeting_portal");
     private static final String EXIT_KEY = HunterWildcardText.key("item.tracking_compass.targeting_exit");
     private static final String NONE_KEY = HunterWildcardText.key("item.tracking_compass.no_target");
-    private static final String JAMMED_KEY = HunterWildcardText.key("item.tracking_compass.jammed");
     private static final String SILENCED_KEY = HunterWildcardText.key("item.tracking_compass.silenced");
     /** Marker shapes: a filled diamond, a square (the goal, a rally point), a hollow diamond (a past position). */
     private static final int DIAMOND = 0;
@@ -110,8 +109,6 @@ final class TopRail {
         ELSEWHERE,
         /** No runner can be tracked (all waiting to respawn); the compass spins. */
         NONE,
-        /** A Signal Jammer runs; the compass spins. */
-        JAMMED,
         /** The 「静默」 card runs; the compass spins. */
         SILENCED,
         /** A title the rail does not know, such as a compass not updated yet. */
@@ -120,9 +117,9 @@ final class TopRail {
 
     /**
      * The tracking compass: what it says, the runner it names (null when it names none), its lodestone position, and
-     * the seconds of the blackout left (-1: neither jammed nor silenced).
+     * the seconds of 「静默」 left (-1: not silenced).
      */
-    private record Track(Mode mode, String name, GlobalPos target, int jamSeconds) {
+    private record Track(Mode mode, String name, GlobalPos target, int silenceSeconds) {
     }
 
     private TopRail() {
@@ -218,7 +215,7 @@ final class TopRail {
             trackMarker(f, track, rx, rw, cx, ppd);
         }
         bountyMarkers(f, rx, rw, cx, ppd);
-        if (track != null && (track.mode() == Mode.JAMMED || track.mode() == Mode.SILENCED)) {
+        if (track != null && track.mode() == Mode.SILENCED) {
             blackoutStatic(f, rx, rw);
         }
         g.disableScissor();
@@ -594,22 +591,21 @@ final class TopRail {
                     : key.equals(PORTAL_KEY) || key.equals(EXIT_KEY) ? Mode.EXIT
                     : key.equals(ELSEWHERE_KEY) ? Mode.ELSEWHERE
                     : key.equals(NONE_KEY) ? Mode.NONE
-                    : key.equals(JAMMED_KEY) ? Mode.JAMMED
                     : key.equals(SILENCED_KEY) ? Mode.SILENCED
                     : Mode.UNKNOWN;
             String first = title == null || title.getArgs().length == 0 ? null : argText(title.getArgs()[0]);
-            int jam = -1;
-            if (mode == Mode.JAMMED || mode == Mode.SILENCED) {
+            int silence = -1;
+            if (mode == Mode.SILENCED) {
                 try {
-                    jam = first == null ? 0 : Integer.parseInt(first);
+                    silence = first == null ? 0 : Integer.parseInt(first);
                 } catch (NumberFormatException e) {
                     // The countdown is only shown on the chip; an unreadable one still marks the compass as blacked out.
-                    jam = 0;
+                    silence = 0;
                 }
             }
             // The runner is the first argument of the targeting titles; under "Who are you?" it reads "Player".
             String runner = mode == Mode.TARGET || mode == Mode.EXIT || mode == Mode.ELSEWHERE ? first : null;
-            return new Track(mode, runner, tracker == null ? null : tracker.target().orElse(null), jam);
+            return new Track(mode, runner, tracker == null ? null : tracker.target().orElse(null), silence);
         }
         return null;
     }
@@ -677,7 +673,7 @@ final class TopRail {
     }
 
     /**
-     * What the tracking compass cannot show on the rail: silenced or jammed (alert, with the time left), the target's exit (the
+     * What the tracking compass cannot show on the rail: silenced (alert, with the time left), the target's exit (the
      * rail marks the spot, the chip names the runner), the target in another dimension, no runner to track. A runner
      * on the rail needs no chip; the marker names them.
      */
@@ -688,10 +684,8 @@ final class TopRail {
         Part tracking = new Part(HudLayout.tr("hud2.chip.track"), Ui.MUTED);
         String runner = track.name() == null ? "" : track.name();
         return cy + switch (track.mode()) {
-            case JAMMED -> chip(f, "jam", cy, true, new Part(HudLayout.tr("hud2.chip.jammed"), Ui.MAG),
-                    new Part(HudLayout.clock(track.jamSeconds() * 1000L), Ui.PAPER));
             case SILENCED -> chip(f, "silence", cy, true, new Part(HudLayout.tr("hud2.chip.silenced"), Ui.MAG),
-                    new Part(HudLayout.clock(track.jamSeconds() * 1000L), Ui.PAPER));
+                    new Part(HudLayout.clock(track.silenceSeconds() * 1000L), Ui.PAPER));
             case EXIT -> chip(f, "track_exit", cy, tracking, new Part(runner, Ui.RUN),
                     new Part(HudLayout.tr("hud2.chip.track_portal"), Ui.MUTED));
             case ELSEWHERE -> chip(f, "track_elsewhere", cy, tracking, new Part(runner, Ui.RUN),
@@ -773,11 +767,14 @@ final class TopRail {
         String sub = HudLayout.tr("hud2.drop.detail", HudLayout.dirName(HudLayout.bearing(f.eye, p.getX() + 0.5, p.getZ() + 0.5)),
                 distance(f, p), Math.max(0, alert.etaSeconds() - (int) (at / 1000L)));
         int w = Math.max(f.font.width(title) * 2, f.font.width(sub)) + 30;
-        int baseY = f.slotY;
+        // Below a situation card's countdown or reveal while one shows (drawn before it, they keep the top of the
+        // centre column); like them, below the encounter strip, a duel's bar and the out plate through slotY.
+        int baseY = f.revealBottom > 0 ? Math.max(f.slotY, f.revealBottom + 4) : f.slotY;
         int y = Math.round(baseY - 22 * (1 - Ui.remain(at)));
         // The kill feed and the points toasts keep clear of it, as of a wildcard reveal.
         f.revealRight = Math.max(f.revealRight, f.gw / 2 + w / 2 + 2);
         f.revealBottom = Math.max(f.revealBottom, baseY + ALERT_H + 2);
+        f.box("drop_alert", Math.round(f.gw / 2.0F - w / 2.0F), baseY, w, ALERT_H);
         // Threat colour against the lime frame: the flash band and the hatching are magenta.
         if (Ui.first(at)) {
             Ui.fill(g, 0, baseY - 6, f.gw, baseY + ALERT_H + 6, Ui.alpha(Ui.MAG, 0.2F));

@@ -98,9 +98,9 @@ A hunter's runner kills in one round pay 5, 4, then 3 points for every further k
 
 | Item | Side | Price | Per round | Effect |
 | --- | --- | --- | --- | --- |
-| Decoy Signal | Runners | 10 | 3 | For 3 minutes every hunter's compass and compass rail place the user where it was put down; it ends once a hunter comes within 10 blocks of it. |
+| Decoy Signal | Runners | 10 | 3 | For 3 minutes every hunter's compass and compass rail place the user where it was put down; it ends once a hunter comes within 10 blocks of it. It cannot be used during Silence. |
 | Flashbang | Runners | 8 | 3 | Thrown; hunters within 8 blocks of where it lands are blinded for 8 seconds. |
-| Cloak | Runners | 15 | 2 | Invisible for 3 minutes, armor and held items included; no compass or Locator Pulse finds the user. Attacking anyone ends it. |
+| Cloak | Runners | 15 | 2 | Invisible for 3 minutes, armor and held items included; no compass or Locator Pulse finds the user. Attacking anyone ends it. A wildcard's glow and marks on the user (such as Last Stand's) are hidden from the hunters as well. |
 | Emergency Evac | Runners | 25 | 1 | After 2 seconds of channelling, lands the user on safe ground 300 to 500 blocks away in the same dimension, away from the hunters. |
 | Extra Life | Runners | 15 | 1 | With limited lives, the user's lives go up by 1 at once. |
 | Team Life | Runners | 28 | 1 per side | With limited lives, every runner still in the field gains 1 life. |
@@ -176,7 +176,7 @@ The share that drops, the items always kept and the grace time can be changed in
 | Situation | Exposure | Hunter | When the card starts and every 30 seconds after, each runner's real position (a Decoy Signal does not move it) is marked on the hunters' compass rail with a hollow blue diamond and the runner's name until the next scan; a scanned runner sees magenta brackets flash in the screen corners and their own marked position on their rail |
 | Situation | Regroup | Neutral | After 5 seconds, runners are teleported to the teammate furthest along the route and hunters to the teammate nearest a runner; the meeting point shows on the side's compass rail beforehand as a lime square. A side with fewer than 2 players in the field is not moved |
 | Situation | Bounty | Neutral | A random runner has a bounty on them for 120 seconds: their live position shows on every other player's compass rail as their face in a magenta frame, and a magenta border runs around their own screen. Surviving it grants an extra life; dying during it ends the card at once |
-| Situation | Silence | Runner | Hunters' tracking compasses stop pointing at runners, the compass rail shows no tracked target and fills with noise, and hunters cannot choose a target; the compasses do not point at a runner's Decoy Signal either; everything returns as soon as the card ends |
+| Situation | Silence | Runner | Hunters' tracking compasses stop pointing at runners, the compass rail shows no tracked target and fills with noise, and hunters cannot choose a target; the compasses do not point at a runner's Decoy Signal either, and no Decoy Signal can be placed (the item is kept); everything returns as soon as the card ends |
 | Situation | World Tilt | Neutral | After 30 seconds gravity turns sideways; view and controls turn with it. The countdown shows under the wildcard card (big event) |
 | Situation | Backrooms | Neutral | Everyone drops into a yellow maze; a false floor takes you back to the Overworld. Every 20 seconds both sides are revealed for 5 seconds, with a countdown under the wildcard card (big event) |
 | Encounter | Wind Charge Brawl | Neutral | Members get Wind Charges at intervals, with stronger blasts |
@@ -339,9 +339,9 @@ Minecraft `26.1–26.2`（2.0）· `1.21.1–1.21.11`（1.4.6）· Fabric · 22 
 
 | 商品 | 阵营 | 价格 | 每局上限 | 效果 |
 | --- | --- | --- | --- | --- |
-| 假信号 | 逃亡者 | 10 | 3 | 3 分钟内，全体猎人的追踪指南针与罗盘条将使用者定位于放置处；有猎人进入其 10 格内即失效。 |
+| 假信号 | 逃亡者 | 10 | 3 | 3 分钟内，全体猎人的追踪指南针与罗盘条将使用者定位于放置处；有猎人进入其 10 格内即失效。「静默」期间不可使用。 |
 | 闪光弹 | 逃亡者 | 8 | 3 | 投掷使用，落点 8 格内的猎人失明 8 秒。 |
-| 隐匿 | 逃亡者 | 15 | 2 | 完全隐身 3 分钟，盔甲与手持物品一并隐藏，指南针与定位脉冲均无法找到使用者；攻击他人即现形。 |
+| 隐匿 | 逃亡者 | 15 | 2 | 完全隐身 3 分钟，盔甲与手持物品一并隐藏，指南针与定位脉冲均无法找到使用者；攻击他人即现形。外卡加在使用者身上的发光与标记（如「背水一战」）对猎人同样隐藏。 |
 | 紧急撤离 | 逃亡者 | 25 | 1 | 引导 2 秒后，传送至同一维度 300 至 500 格外远离猎人的安全地面。 |
 | 个人续命 | 逃亡者 | 15 | 1 | 命数有限时，使用者的命数立即加 1。 |
 | 全队续命 | 逃亡者 | 28 | 每队 1 | 命数有限时，场上每名逃亡者的命数各加 1。 |
@@ -417,7 +417,7 @@ Minecraft `26.1–26.2`（2.0）· `1.21.1–1.21.11`（1.4.6）· Fabric · 22 
 | 局势卡 | 暴露 | 利猎人 | 开始时与此后每 30 秒扫描一次逃亡者的真实位置（不受假信号影响），以蓝色空心菱形与名字标在猎人的罗盘条上，保留到下一次扫描；被扫描的逃亡者屏幕四角闪现品红色括号，罗盘条标出自己被标记的位置 |
 | 局势卡 | 会师 | 中立 | 5 秒后逃亡者传送到路线进度最快的队友身边，猎人传送到距逃亡者最近的队友身边；集合点提前以青柠色方块标在本方罗盘条上。在场不足 2 人的一方不传送 |
 | 局势卡 | 悬赏 | 中立 | 随机一名逃亡者被悬赏 120 秒，其实时位置以品红框头像标在其他所有玩家的罗盘条上，本人屏幕四周显示品红色边框；存活到悬赏结束获得 1 条额外生命，期间阵亡则外卡立即结束 |
-| 局势卡 | 静默 | 利逃亡者 | 猎人的追踪指南针不再指向逃亡者，罗盘条不显示追踪目标并出现噪点，猎人不能选择追踪目标，指南针也不指向逃亡者放置的假信号；外卡结束后立即恢复 |
+| 局势卡 | 静默 | 利逃亡者 | 猎人的追踪指南针不再指向逃亡者，罗盘条不显示追踪目标并出现噪点，猎人不能选择追踪目标，指南针也不指向逃亡者放置的假信号，期间也不可放置假信号（道具保留）；外卡结束后立即恢复 |
 | 局势卡 | 地动山摇 | 中立 | 30 秒后重力转向随机水平方向，视角与操作随之翻转；外卡卡片下方显示倒计时（大事件） |
 | 局势卡 | 后室 | 中立 | 全员掉进黄色迷宫，踩中假地板回到主世界；每 20 秒双方位置暴露 5 秒，外卡卡片下方显示倒计时（大事件） |
 | 交战卡 | 风弹乱斗 | 中立 | 交战成员定期获得风弹，爆炸更强 |

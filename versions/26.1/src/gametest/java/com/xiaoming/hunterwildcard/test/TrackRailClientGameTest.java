@@ -42,7 +42,8 @@ import net.minecraft.world.phys.Vec3;
  * hotbar: the runner's face in the runner's direction, without name or distance; a target behind the hunter at the rail's end; the chosen runner
  * and the fallback to the nearest one when the chosen runner leaves; nothing but a chip when there is no runner to
  * track and when the runner is in another dimension; the exit marker of the Rift Tracker; a Decoy marked as the runner;
- * the anonymous name during "Who are you?"; nothing while the hunter is a spectator. On the server: a full backpack gets
+ * the anonymous name during "Who are you?"; no target but static and a chip with the time left during 「静默」;
+ * nothing while the hunter is a spectator. On the server: a full backpack gets
  * one compass at the hunter's feet, not one per update; with no runner to track the compass forgets the last target.
  * Screenshots in Chinese, named
  * {@code track-*}.
@@ -113,6 +114,7 @@ public final class TrackRailClientGameTest implements FabricClientGameTest {
             exit(c, world, base.get());
             decoy(c, world, runnerA.get(), base.get());
             anonymous(c, world);
+            silenced(c, world);
             hunterSpectating(c, world);
 
             world.getServer().runOnServer(server -> {
@@ -354,6 +356,18 @@ public final class TrackRailClientGameTest implements FabricClientGameTest {
         waitTarget(c, "Runner_A");
     }
 
+    /** During 「静默」 the rail shows no target, static runs over it and a chip gives the time left; the target returns after. */
+    private static void silenced(ClientGameTestContext c, TestSingleplayerContext world) {
+        world.getServer().runOnServer(server -> GameManager.getInstance().getCompassTracker().silence(server, 20 * 20));
+        c.waitFor(client -> GameHud.chips().contains("silence") && GameHud.trackMark() == null, 100);
+        c.waitTicks(10);
+        shot(c, "track-silenced");
+        world.getServer().runOnServer(server -> GameManager.getInstance().getCompassTracker().endSilence());
+        waitTarget(c, "Runner_A");
+        c.runOnClient(client -> check(!GameHud.chips().contains("silence"),
+                "The silence chip goes once the silence ends: " + GameHud.chips()));
+    }
+
     /** A hunter waiting to respawn watches as a spectator; the compass is not updated then, so the rail shows nothing. */
     private static void hunterSpectating(ClientGameTestContext c, TestSingleplayerContext world) {
         world.getServer().runOnServer(server -> player(server).setGameMode(GameType.SPECTATOR));
@@ -361,7 +375,7 @@ public final class TrackRailClientGameTest implements FabricClientGameTest {
         c.waitTicks(5);
         c.runOnClient(client -> {
             check(GameHud.trackMark() == null, "A spectating hunter sees no target: " + GameHud.trackMark());
-            check(GameHud.chips().stream().noneMatch(k -> k.startsWith("track") || k.equals("jam")),
+            check(GameHud.chips().stream().noneMatch(k -> k.startsWith("track") || k.equals("silence")),
                     "A spectating hunter sees no tracking chip: " + GameHud.chips());
         });
         world.getServer().runOnServer(server -> player(server).setGameMode(GameType.SURVIVAL));

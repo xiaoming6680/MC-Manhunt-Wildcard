@@ -155,6 +155,10 @@ public final class ShopEffects {
     public Use use(GameContext context, ServerPlayer player, ItemStack stack) {
         Item item = stack.getItem();
         if (item == ShopItems.DECOY) {
+            // During Silence the compasses track nobody: a Decoy would only run out unseen, so it is kept for later.
+            if (compass.silenced(context.getServer())) {
+                return Use.fail("shop.error.decoy_silenced");
+            }
             compass.refreshSoon();
             return stealth.placeDecoy(context, player);
         } else if (item == ShopItems.FLASHBANG || item == ShopItems.SLOW_SPLASH) {
