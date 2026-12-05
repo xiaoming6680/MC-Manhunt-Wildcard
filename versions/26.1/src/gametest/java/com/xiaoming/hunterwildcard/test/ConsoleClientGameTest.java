@@ -195,12 +195,28 @@ public final class ConsoleClientGameTest implements FabricClientGameTest {
         }
     }
 
-    /** Shop, tracking radar and the result page (with a made-up finished round). */
+    /**
+     * Shop (the mouse on Chase Swiftness, so its description shows under the grid), tracking radar and the result page
+     * (with a made-up finished round).
+     */
     private static void otherScreens(ClientGameTestContext c, String p) {
         shopCatalog();
         c.runOnClient(client -> client.setScreen(new ShopScreen()));
         c.waitTicks(40);
+        double[] at = c.computeOnClient(client -> {
+            int[] r = client.screen instanceof ShopScreen shop ? shop.hitRect("chase_swiftness") : null;
+            if (r == null) {
+                throw new AssertionError("The shop shows Chase Swiftness");
+            }
+            double k = client.getWindow().getGuiScale();
+            return new double[]{(r[0] + r[2]) / 2.0 * k, (r[1] + r[3]) / 2.0 * k};
+        });
+        c.getInput().setCursorPos(at[0], at[1]);
+        c.waitTicks(5);
         c.takeScreenshot(p + "shop");
+        // Back to the middle of the window, where opening the shop put it, for the screens after it.
+        double[] middle = c.computeOnClient(client -> new double[]{client.getWindow().getWidth() / 2.0, client.getWindow().getHeight() / 2.0});
+        c.getInput().setCursorPos(middle[0], middle[1]);
         c.runOnClient(client -> {
             // Rank instead of distance, direction scaled to a fixed length: the menu gives no distance away.
             List<HunterWildcardPackets.CompassTargetEntry> entries = List.of(

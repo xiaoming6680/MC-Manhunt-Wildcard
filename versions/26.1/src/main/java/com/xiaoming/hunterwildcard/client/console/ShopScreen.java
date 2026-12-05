@@ -51,7 +51,8 @@ public final class ShopScreen extends Screen {
     /** Offer id -> price of every offer on sale, in catalog order; null until the server has sent them. */
     private static Map<String, Integer> prices;
 
-    private record Hit(int x1, int y1, int x2, int y2, Runnable click) {
+    /** A clickable offer card on screen, {@code id} being the offer's. */
+    private record Hit(String id, int x1, int y1, int x2, int y2, Runnable click) {
     }
 
     private final List<Hit> hits = new ArrayList<>();
@@ -238,6 +239,16 @@ public final class ShopScreen extends Screen {
             lines = Math.max(lines, footerLines(font, description(offer), cw).size());
         }
         return lines;
+    }
+
+    /** The visible part of the card of offer {@code id} in the last frame, {x1, y1, x2, y2} in GUI pixels, or null. */
+    public int[] hitRect(String id) {
+        for (Hit h : hits) {
+            if (id.equals(h.id())) {
+                return new int[]{h.x1(), h.y1(), h.x2(), h.y2()};
+            }
+        }
+        return null;
     }
 
     /** Server answers to purchases. */
@@ -543,7 +554,7 @@ public final class ShopScreen extends Screen {
             int top = Math.max(y, gy0);
             int bottom = Math.min(y + ch, gy1);
             if (bottom > top) {
-                hits.add(new Hit(x, top, x + cwid, bottom, () -> buy(it, only)));
+                hits.add(new Hit(it.id(), x, top, x + cwid, bottom, () -> buy(it, only)));
             }
         }
         g.disableScissor();
