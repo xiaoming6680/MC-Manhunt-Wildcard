@@ -61,7 +61,8 @@ import static com.xiaoming.hunterwildcard.test.ShopTestKit.*;
  *
  * <p>Round 2, the test client is a hunter against one runner: items of round 1 are gone; Chase Swiftness shows its
  * running time; the Rift Tracker points the compass at the spot where the runner left for the Nether; the Pulse; a
- * Flashbang whites out the client's screen; a cloaked runner is not drawn for the client until they attack; Instant
+ * Flashbang whites out the client's screen; a cloaked runner is not drawn for the client until they attack, nor are a
+ * card's marks on them; Instant
  * Respawn is offered under the respawn band and bought by holding the shop key; the result page lists the
  * purchases.</p>
  */

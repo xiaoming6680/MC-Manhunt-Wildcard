@@ -2,6 +2,7 @@ package com.xiaoming.hunterwildcard.client.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.xiaoming.hunterwildcard.HunterWildcardMod;
+import com.xiaoming.hunterwildcard.client.shop.ClientShop;
 import com.xiaoming.hunterwildcard.network.FxBurstPayload;
 import com.xiaoming.hunterwildcard.network.FxMarksPayload;
 import com.xiaoming.hunterwildcard.wildcard.rules.DropBombRule;
@@ -31,6 +32,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 
@@ -57,6 +59,8 @@ public final class WorldFxClient {
     private static List<Marked> marks = List.of();
     private static long ticks;
     private static int bursts;
+    /** Marks drawn in the last frame (for tests). */
+    private static int drawnMarks;
 
     private WorldFxClient() {
     }
@@ -102,6 +106,11 @@ public final class WorldFxClient {
     /** Marks received for the current set, of {@code kind} ({@link FxMarksPayload#BOMB} and so on; for tests). */
     public static int markCount(int kind) {
         return (int) marks.stream().filter(mark -> mark.kind() == kind).count();
+    }
+
+    /** Marks drawn in the last frame, of every kind (for tests). */
+    public static int drawnMarkCount() {
+        return drawnMarks;
     }
 
     private static void clear() {
@@ -199,6 +208,7 @@ public final class WorldFxClient {
     private static void submit(LevelRenderContext context) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || (BURSTS.isEmpty() && marks.isEmpty())) {
+            drawnMarks = 0;
             return;
         }
         Camera camera = mc.gameRenderer.getMainCamera();
@@ -208,6 +218,7 @@ public final class WorldFxClient {
         boolean firstPerson = !camera.isDetached();
         List<Burst> bursts = List.copyOf(BURSTS);
         List<Placed> placed = place(mc, cam, now);
+        drawnMarks = placed.size();
         Map<Integer, Fuse> fuses = Map.copyOf(FUSES);
         PoseStack pose = context.poseStack();
         SubmitNodeCollector out = context.submitNodeCollector();
@@ -239,6 +250,11 @@ public final class WorldFxClient {
             }
             Entity entity = mc.level.getEntity(mark.entityId());
             if (entity == null || entity.isRemoved()) {
+                continue;
+            }
+            // A runner under the shop's Cloak is not drawn for this player, so neither are a card's marks on them:
+            // a red pulse or a reason badge in mid-air would show where the runner stands.
+            if (entity instanceof Player player && ClientShop.hidden(player.getUUID())) {
                 continue;
             }
             Vec3 at = entity.getPosition(partial);

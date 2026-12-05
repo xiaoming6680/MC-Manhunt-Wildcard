@@ -100,7 +100,7 @@ A hunter's runner kills in one round pay 5, 4, then 3 points for every further k
 | --- | --- | --- | --- | --- |
 | Decoy Signal | Runners | 10 | 3 | For 3 minutes every hunter's compass and compass rail place the user where it was put down; it ends once a hunter comes within 10 blocks of it. It cannot be used during Silence. |
 | Flashbang | Runners | 8 | 3 | Thrown; hunters within 8 blocks of where it lands are blinded for 8 seconds. |
-| Cloak | Runners | 15 | 2 | Invisible for 3 minutes, armor and held items included; no compass or Locator Pulse finds the user. Attacking anyone ends it. |
+| Cloak | Runners | 15 | 2 | Invisible for 3 minutes, armor and held items included; no compass or Locator Pulse finds the user. Attacking anyone ends it. A wildcard's glow and marks on the user (such as Last Stand's) are hidden from the hunters as well. |
 | Emergency Evac | Runners | 25 | 1 | After 2 seconds of channelling, lands the user on safe ground 300 to 500 blocks away in the same dimension, away from the hunters. |
 | Extra Life | Runners | 15 | 1 | With limited lives, the user's lives go up by 1 at once. |
 | Team Life | Runners | 28 | 1 per side | With limited lives, every runner still in the field gains 1 life. |

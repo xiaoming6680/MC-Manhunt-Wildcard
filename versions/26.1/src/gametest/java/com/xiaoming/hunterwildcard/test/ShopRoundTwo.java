@@ -5,15 +5,20 @@ import com.xiaoming.hunterwildcard.client.console.ConsoleScreen;
 import com.xiaoming.hunterwildcard.client.console.ShopScreen;
 import com.xiaoming.hunterwildcard.client.hud.DeathWaitOverlay;
 import com.xiaoming.hunterwildcard.client.hud.GameHud;
+import com.xiaoming.hunterwildcard.client.render.WorldFxClient;
 import com.xiaoming.hunterwildcard.client.shop.ClientShop;
 import com.xiaoming.hunterwildcard.config.ModConfig;
+import com.xiaoming.hunterwildcard.fx.FxMarks;
 import com.xiaoming.hunterwildcard.game.GameManager;
 import com.xiaoming.hunterwildcard.game.GameState;
+import com.xiaoming.hunterwildcard.network.FxMarksPayload;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.network.ShopPayloads;
 import com.xiaoming.hunterwildcard.shop.ShopCatalog;
 import com.xiaoming.hunterwildcard.shop.ShopItems;
 import com.xiaoming.hunterwildcard.team.PlayerRole;
+import com.xiaoming.hunterwildcard.util.HunterWildcardText;
+import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
@@ -167,21 +172,42 @@ final class ShopRoundTwo {
         c.takeScreenshot("shop-flashbang");
     }
 
-    /** A cloaked runner is not drawn for the client (a hunter) until the runner attacks. */
+    /**
+     * A cloaked runner is not drawn for the client (a hunter) until the runner attacks, nor are the marks a card puts on
+     * them (Last Stand's red pulse and the reason they glow), which would show where the runner stands.
+     */
     private static void cloakedRunner(ClientGameTestContext c, TestSingleplayerContext world, ServerPlayer runnerBot) {
         UUID runnerId = runnerBot.getUUID();
         world.getServer().runOnServer(server -> {
+            place(runnerBot, player(server).position().add(6, 0, 6));
             bought(GameManager.getInstance().buy(runnerBot, "cloak"), "cloak");
             check(works(use(runnerBot, ShopItems.CLOAK)), "The runner's Cloak works");
+            FxMarks.rage(runnerBot, MARK_TICKS);
+            FxMarks.tag(runnerBot, HunterWildcardText.wildcardNameKey(WildcardIds.BLOOD_RAGE), MARK_TICKS);
         });
-        c.waitFor(client -> ClientShop.hidden(runnerId), 20);
+        // The Pulse earlier left its own reason on the runner as well, so there may be two tags.
+        c.waitFor(client -> ClientShop.hidden(runnerId) && WorldFxClient.markCount(FxMarksPayload.RAGE) == 1
+                && WorldFxClient.markCount(FxMarksPayload.TAG) >= 1, 40);
+        c.waitTicks(2);
+        c.runOnClient(client -> check(WorldFxClient.drawnMarkCount() == 0,
+                "No mark is drawn on a cloaked runner: " + WorldFxClient.drawnMarkCount()));
         world.getServer().runOnServer(server -> {
             ServerPlayer hunter = player(server);
             hunter.hurtServer(hunter.level(), hunter.damageSources().playerAttack(runnerBot), 1.0F);
             check(!GameManager.getInstance().getShopEffects().cloaked(runnerId), "The runner's attack ends the Cloak");
         });
         c.waitFor(client -> !ClientShop.hidden(runnerId), 20);
+        // Seen again, the runner shows the card's marks.
+        c.waitFor(client -> WorldFxClient.drawnMarkCount() >= 2, 20);
+        world.getServer().runOnServer(server -> {
+            FxMarks.remove(runnerBot, FxMarksPayload.RAGE);
+            FxMarks.remove(runnerBot, FxMarksPayload.TAG);
+        });
+        c.waitFor(client -> WorldFxClient.markCount(FxMarksPayload.RAGE) == 0 && WorldFxClient.markCount(FxMarksPayload.TAG) == 0, 40);
     }
+
+    /** Long enough for the cloaked part of {@link #cloakedRunner}; the marks are removed by hand afterwards. */
+    private static final int MARK_TICKS = 20 * 20;
 
     /**
      * The client dies: while it waits to respawn, Instant Respawn is offered under the respawn band, and holding the
