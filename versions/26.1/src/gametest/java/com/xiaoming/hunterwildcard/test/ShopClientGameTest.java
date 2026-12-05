@@ -54,7 +54,7 @@ import static com.xiaoming.hunterwildcard.test.ShopTestKit.*;
  * shop screen with the fitting offers first; Cloak, Decoy (neither offered nor usable during Silence), a really thrown
  * Flashbang, Slow Splash, the Raid with its choice of runner, Evac; the Supply Flare by a real right-click; a Recall
  * broken by damage and then completed; Extra Life and Team Life; Pick a Wildcard through its list on screen, never
- * with an encounter card; bought pearls make no Eye of Ender; an item of
+ * with an encounter card, and a flare's alert below the card it plays; bought pearls make no Eye of Ender; an item of
  * another round is deleted.</p>
  *
  * <p>Between the rounds the config file changes a price and switches a category off; a reload applies both.</p>
@@ -511,7 +511,10 @@ public final class ShopClientGameTest implements FabricClientGameTest {
         c.takeScreenshot("shop-recall");
     }
 
-    /** Pick a Wildcard by a real right-click: the list opens on screen, key 1 plays the first card. */
+    /**
+     * Pick a Wildcard by a real right-click: the list opens on screen, key 1 plays the first card. A Supply Flare called
+     * during the card's reveal raises its alert below the card.
+     */
     private static void pickWildcard(ClientGameTestContext c, TestSingleplayerContext world, Bots bots) {
         world.getServer().runOnServer(server -> {
             GameManager manager = GameManager.getInstance();
@@ -525,6 +528,8 @@ public final class ShopClientGameTest implements FabricClientGameTest {
             // Nor can a choice sent by hand play one.
             check(!manager.getWildcardManager().playNow(context, ENCOUNTER_CARD) && !manager.getWildcardManager().hasRuleInProgress(),
                     "An encounter card cannot be played through Pick a Wildcard");
+            place(bots.runnerB(), runner.position().add(8, 0, 0));
+            bought(manager.buy(bots.runnerB(), "supply_flare"), "supply_flare");
             bought(manager.buy(runner, "pick_wildcard"), "pick_wildcard");
             hold(runner, ShopItems.PICK_WILDCARD);
         });
@@ -536,6 +541,7 @@ public final class ShopClientGameTest implements FabricClientGameTest {
         c.getInput().pressKey(GLFW.GLFW_KEY_1);
         TestWait.untilServer(c, world, server -> GameManager.getInstance().getWildcardManager().hasRuleInProgress(), 20,
                 "the chosen card to be played");
+        world.getServer().runOnServer(server -> check(works(use(bots.runnerB(), ShopItems.SUPPLY_FLARE)), "Runner_B's flare works"));
         // The chosen row flashes for 80 real milliseconds before the list closes.
         c.waitFor(client -> !(client.screen instanceof ShopPickScreen), 200);
         world.getServer().runOnServer(server -> {
@@ -547,8 +553,11 @@ public final class ShopClientGameTest implements FabricClientGameTest {
             check(use(bots.hunterA(), ShopItems.PICK_WILDCARD) == InteractionResult.FAIL, "No card can be picked while one is in play");
             check(count(bots.hunterA(), ShopItems.PICK_WILDCARD) == 1, "A refused pick is kept");
         });
-        c.waitTicks(25);
-        feedClearOfReveal(c, "Pick a Wildcard");
+        // The alert's box is where it settles, so it is compared from its first frame on.
+        c.waitFor(client -> GameHud.layoutBoxes().containsKey("reveal") && GameHud.layoutBoxes().containsKey("drop_alert"), 40);
+        apart(c, "Supply Flare during a reveal", "drop_alert", "reveal");
+        apart(c, "Pick a Wildcard", "feed", "reveal");
+        c.takeScreenshot("shop-flare-reveal");
     }
 
     /** Bought pearls make no Eye of Ender; an item of another round is deleted when used. */
@@ -575,17 +584,16 @@ public final class ShopClientGameTest implements FabricClientGameTest {
         return server.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, CraftingInput.of(2, 1, List.of(pearl, blaze)), level).isPresent();
     }
 
-    /** The notices of Pick a Wildcard come during the card's reveal; the kill feed must keep clear of it. */
-    private static void feedClearOfReveal(ClientGameTestContext c, String when) {
+    /** The HUD boxes {@code a} and {@code b} of the last frame are both drawn and do not overlap. */
+    private static void apart(ClientGameTestContext c, String when, String a, String b) {
         c.runOnClient(client -> {
             var boxes = GameHud.layoutBoxes();
-            int[] reveal = boxes.get("reveal");
-            int[] feed = boxes.get("feed");
-            check(reveal != null && feed != null, when + ": the reveal and the kill feed are drawn");
-            boolean overlap = reveal[0] < feed[0] + feed[2] && feed[0] < reveal[0] + reveal[2]
-                    && reveal[1] < feed[1] + feed[3] && feed[1] < reveal[1] + reveal[3];
-            check(!overlap, when + ": the kill feed " + java.util.Arrays.toString(feed) + " overlaps the reveal "
-                    + java.util.Arrays.toString(reveal));
+            int[] p = boxes.get(a);
+            int[] q = boxes.get(b);
+            check(p != null && q != null, when + ": " + a + " and " + b + " are drawn: " + boxes.keySet());
+            boolean overlap = p[0] < q[0] + q[2] && q[0] < p[0] + p[2] && p[1] < q[1] + q[3] && q[1] < p[1] + p[3];
+            check(!overlap, when + ": " + a + " " + java.util.Arrays.toString(p) + " overlaps " + b + " "
+                    + java.util.Arrays.toString(q));
         });
     }
 }

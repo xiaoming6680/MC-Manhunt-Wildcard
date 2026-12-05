@@ -770,11 +770,14 @@ final class TopRail {
         String sub = HudLayout.tr("hud2.drop.detail", HudLayout.dirName(HudLayout.bearing(f.eye, p.getX() + 0.5, p.getZ() + 0.5)),
                 distance(f, p), Math.max(0, alert.etaSeconds() - (int) (at / 1000L)));
         int w = Math.max(f.font.width(title) * 2, f.font.width(sub)) + 30;
-        int baseY = f.slotY;
+        // Below a situation card's countdown or reveal while one shows (drawn before it, they keep the top of the
+        // centre column); like them, below the encounter strip, a duel's bar and the out plate through slotY.
+        int baseY = f.revealBottom > 0 ? Math.max(f.slotY, f.revealBottom + 4) : f.slotY;
         int y = Math.round(baseY - 22 * (1 - Ui.remain(at)));
         // The kill feed and the points toasts keep clear of it, as of a wildcard reveal.
         f.revealRight = Math.max(f.revealRight, f.gw / 2 + w / 2 + 2);
         f.revealBottom = Math.max(f.revealBottom, baseY + ALERT_H + 2);
+        f.box("drop_alert", Math.round(f.gw / 2.0F - w / 2.0F), baseY, w, ALERT_H);
         // Threat colour against the lime frame: the flash band and the hatching are magenta.
         if (Ui.first(at)) {
             Ui.fill(g, 0, baseY - 6, f.gw, baseY + ALERT_H + 6, Ui.alpha(Ui.MAG, 0.2F));

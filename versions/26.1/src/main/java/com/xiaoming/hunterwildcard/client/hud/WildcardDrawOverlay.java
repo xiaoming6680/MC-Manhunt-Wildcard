@@ -351,8 +351,17 @@ public final class WildcardDrawOverlay {
             Ui.big(g, font, previous, cx - font.width(previous) * 4 / 2.0F, y - 3, 4, Ui.alpha(Ui.MAG, 0.9F), false);
         }
         shadowedDigit(g, font, s, cx - font.width(s) * k / 2, y + (4 - k) * 3.5F, k);
-        Ui.textCentered(g, font, HudLayout.tr("hud2.countdown.label"), Math.round(cx), y + 33, Ui.MUTED, true);
+        String label = HudLayout.tr("hud2.countdown.label");
+        Ui.textCentered(g, font, label, Math.round(cx), y + 33, Ui.MUTED, true);
+        // A drop alert, the kill feed and the points toasts keep clear of it, as of a card's reveal.
+        int half = Math.max(font.width(label), font.width(s) * 4) / 2 + 3;
+        f.revealRight = Math.max(f.revealRight, Math.round(cx) + half);
+        f.revealBottom = Math.max(f.revealBottom, y + COUNTDOWN_H);
+        f.box("countdown", Math.round(cx) - half, y, 2 * half, COUNTDOWN_H);
     }
+
+    /** From the top of the countdown's digit to below its label. */
+    private static final int COUNTDOWN_H = 44;
 
     /** A large digit in paper over a lime copy half a pixel down and right (shared with the respawn countdown). */
     static void shadowedDigit(GuiGraphicsExtractor g, Font font, String s, float x, float y, float k) {
