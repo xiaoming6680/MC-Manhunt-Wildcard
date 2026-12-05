@@ -19,6 +19,7 @@ import com.xiaoming.hunterwildcard.game.RoundMoments;
 import com.xiaoming.hunterwildcard.network.EncounterPayload;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.team.PlayerRole;
+import com.xiaoming.hunterwildcard.util.HunterWildcardText;
 import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
 import java.util.List;
 import java.util.Set;
@@ -57,6 +58,8 @@ import net.minecraft.world.phys.Vec3;
  * <li>During a fight (the client side of an encounter): a moment shows below the encounter strip; an encounter card's
  * reveal coming in over a moment takes the screen from it, and the moment shows again after the reveal; a reveal that
  * comes while the player waits to respawn is left out, and not shown after the revive.</li>
+ * <li>In a small window (a GUI 427 and 320 wide) the band keeps clear of the left column: the current card, its
+ * meters and the status card.</li>
  * <li>The round's music asks for the quieter lobby loop after the late game and for the finale once a runner is in the
  * End, and for nothing once the round is over.</li>
  * </ul>
@@ -111,6 +114,7 @@ public final class MomentsClientGameTest implements FabricClientGameTest {
             moments(c, world);
             yields(c);
             encounterYields(c);
+            narrow(c);
             world.getServer().runOnServer(server -> {
                 GameManager.getInstance().stop(server.createCommandSourceStack());
                 // As /hw stop does: a waiting server sends no status on its own.
@@ -430,6 +434,37 @@ public final class MomentsClientGameTest implements FabricClientGameTest {
             EncounterClient.accept(new EncounterPayload(3, "", false, 0, 0, List.of(), List.of(), EncounterPayload.STOPPED));
             EncounterClient.reset();
         });
+    }
+
+    /** A band in a small window, where the left column reaches into the band's height. */
+    private static void narrow(ClientGameTestContext c) {
+        for (int width : new int[]{1280, 960}) {
+            c.getInput().resizeWindow(width, 720);
+            c.waitTicks(5);
+            c.runOnClient(client -> MomentBanner.push(RoundMoments.LATE_GAME, HunterWildcardText.spec("hud.moment.late_game.line")));
+            waitFor(c, "the band in a " + width + " pixel wide window", client -> RoundMoments.LATE_GAME.equals(MomentBanner.showing()), 40);
+            c.runOnClient(client -> MomentBanner.seek(900));
+            c.waitTicks(2);
+            c.runOnClient(client -> {
+                int[] moment = GameHud.layoutBoxes().get("moment");
+                check(moment != null && GameHud.layoutBoxes().containsKey("status"),
+                        "The band and the status card show in a " + width + " pixel wide window: " + GameHud.layoutBoxes().keySet());
+                for (String key : List.of("card", "meters", "status")) {
+                    int[] panel = GameHud.layoutBoxes().get(key);
+                    check(panel == null || !overlap(panel, moment), "In a " + width + " pixel wide window the band keeps clear of the "
+                            + key + ": " + box(panel) + " " + box(moment));
+                }
+            });
+            c.takeScreenshot("moments-narrow-" + width);
+            c.runOnClient(client -> MomentBanner.seek(100_000));
+            waitFor(c, "the band to be gone", client -> MomentBanner.showing().isEmpty(), 10);
+        }
+        c.getInput().resizeWindow(1920, 1080);
+        c.waitTicks(5);
+    }
+
+    private static boolean overlap(int[] a, int[] b) {
+        return a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
     }
 
     private static EncounterPayload fight(int serial, String card, List<String> hunters, List<String> runners) {
