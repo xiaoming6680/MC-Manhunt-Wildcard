@@ -106,6 +106,11 @@ public final class DuelClientGameTest implements FabricClientGameTest {
             });
             // The reveal of the card (1.75 s) is over by then; the countdown runs 5 s.
             c.waitTicks(40);
+            // The README shows the next two screenshots: the setup's messages and toasts would only cover the arena.
+            c.runOnClient(client -> {
+                client.gui.getChat().clearMessages(false);
+                client.getToastManager().clear();
+            });
             c.takeScreenshot("duel-countdown");
             c.runOnClient(client -> check(RoundMusic.wanted() == MusicDirector.Scene.DUEL, "A fighter hears the duel's music in the countdown"));
             c.waitTicks(90);
