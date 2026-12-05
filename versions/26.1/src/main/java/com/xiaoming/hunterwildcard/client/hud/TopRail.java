@@ -309,7 +309,8 @@ final class TopRail {
      * The own side, in this dimension only: the side's end portals as teal squares, its two nearest nether portals as
      * purple diamonds, and each teammate's face in a frame of the side's colour, all with the distance beside them. Off
      * the rail they become chevrons at its ends, still with the distance. A teammate within 2 blocks of the camera is
-     * left out: that is the teammate a player waiting to respawn watches.
+     * left out: that is the teammate a player waiting to respawn watches. So is the teammate a rally point of 「会师」
+     * stands at: the rally point names them and would be covered by their face.
      */
     private static void teamMarkers(HudFrame f, int rx, int rw, int cx, float ppd) {
         String here = f.dimension.identifier().toString();
@@ -329,8 +330,10 @@ final class TopRail {
             portalMarker(f, "nether", nether.get(i), NETHER_PORTAL, false, rx, rw, cx, ppd);
         }
         int color = "hunter".equals(f.team) ? Ui.HUNT : Ui.RUN;
+        CardHintsPayload.Mark rally = CardHints.first(CardHintsPayload.RALLY);
+        String rallyAt = rally != null && rally.dimension().equals(here) ? rally.label() : "";
         for (TeamMarksPayload.Mate mate : TeamMarks.mates()) {
-            if (!mate.dimension().equals(here)) {
+            if (!mate.dimension().equals(here) || mate.name().equals(rallyAt)) {
                 continue;
             }
             int dist = distance(f, new BlockPos(mate.x(), mate.y(), mate.z()));

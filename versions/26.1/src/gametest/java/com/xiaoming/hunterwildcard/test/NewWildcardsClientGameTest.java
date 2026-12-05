@@ -3,6 +3,7 @@ package com.xiaoming.hunterwildcard.test;
 import com.xiaoming.hunterwildcard.client.hud.CardHints;
 import com.xiaoming.hunterwildcard.client.hud.EncounterClient;
 import com.xiaoming.hunterwildcard.client.hud.CardMeters;
+import com.xiaoming.hunterwildcard.client.hud.GameHud;
 import com.xiaoming.hunterwildcard.config.ModConfig;
 import com.xiaoming.hunterwildcard.game.GameContext;
 import com.xiaoming.hunterwildcard.game.GameManager;
@@ -26,6 +27,7 @@ import com.xiaoming.hunterwildcard.wildcard.rules.AirdropRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.DeadlineRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.HarvestRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.LoanerGearRule;
+import com.xiaoming.hunterwildcard.wildcard.rules.RegroupRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.RubberBandRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.SignpostRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.UnderdogRule;
@@ -67,12 +69,12 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The wildcards added together (rubber band, airdrop, signpost, loaner gear, underdog, deadline, harvest), the
+ * The wildcards added together (rubber band, airdrop, signpost, loaner gear, underdog, regroup, deadline, harvest), the
  * weighted draw and the encounter deck (a fight starting by sight or by a hit, a wall or invisibility keeping one from
  * starting, who joins a fight, the cooldown, a stalemate duel holding fights off, the ways a fight ends, a card
  * applying to the fight's members only). Most cards are driven directly with stand-in players; the airdrop and the deadline
  * also run in a real round so the compass rail mark and the task chip reach the client, and so do the new cards'
- * own HUD (exposure, bounty, silence, an encounter's reveal and panel).
+ * own HUD (exposure, bounty, silence, regroup's rally point and move, an encounter's reveal and panel).
  */
 public final class NewWildcardsClientGameTest implements FabricClientGameTest {
     private static final int PLATFORM_Y = 180;
@@ -113,6 +115,7 @@ public final class NewWildcardsClientGameTest implements FabricClientGameTest {
                 rubberBand(server);
                 loanerGear(server);
                 underdog(server);
+                regroup(server);
                 encounters(server);
                 harvest(server);
                 deadline(server);
@@ -289,6 +292,60 @@ public final class NewWildcardsClientGameTest implements FabricClientGameTest {
         } finally {
             CardItems.endSession(LoanerGearRule.CARD_ID);
             drop(server, bot);
+        }
+    }
+
+    // ---------------------------------------------------------------- regroup
+
+    /**
+     * 「会师」 with stand-in players: the runner farther from the hunters and the hunter nearest to a runner are the
+     * anchors. Nobody moves before the delay runs out; then the others of each side land within a few blocks of their
+     * anchor, and a runner already close stays where they are. With one player on each side the card does not start.
+     */
+    private static void regroup(MinecraftServer server) {
+        Vec3 home = home(server);
+        ServerLevel level = player(server).level();
+        // The hunters' anchor stands on a floor of its own 30 blocks south; the runners' anchor on the test platform.
+        BlockPos floor = BlockPos.containing(home.x, PLATFORM_Y, home.z + 30);
+        pad(level, floor, true);
+        ServerPlayer anchorRunner = TestBots.add(server, "RgRunner", PlayerRole.RUNNER, home);
+        ServerPlayer closeRunner = TestBots.add(server, "RgClose", PlayerRole.RUNNER, home.add(2, 0, 2));
+        ServerPlayer farRunner = TestBots.add(server, "RgFar", PlayerRole.RUNNER, home.add(0, 0, 40));
+        ServerPlayer anchorHunter = TestBots.add(server, "RgHunter", PlayerRole.HUNTER, home.add(0, 0, 30));
+        ServerPlayer farHunter = TestBots.add(server, "RgTrail", PlayerRole.HUNTER, home.add(0, 0, 60));
+        ModConfig config = new ModConfig();
+        GameContext context = context(server, config, teams(anchorRunner, closeRunner, farRunner, anchorHunter, farHunter));
+        RegroupRule rule = new RegroupRule();
+        try {
+            check(!rule.canStart(context(server, config, teams(anchorRunner, anchorHunter))),
+                    "With one player on each side, 「会师」 does not start");
+            check(rule.canStart(context), "With two players on a side, 「会师」 starts");
+            Vec3 closeAt = closeRunner.position();
+            rule.onStart(context);
+            check(rule.runnerAnchor() == anchorRunner, "The runner farthest from the hunters is the runners' anchor: " + rule.runnerAnchor());
+            check(rule.hunterAnchor() == anchorHunter, "The hunter nearest to a runner is the hunters' anchor: " + rule.hunterAnchor());
+            int delay = ModConfig.ticksOf(config.regroupDelaySeconds);
+            for (int tick = 1; tick < delay; tick++) {
+                rule.onTick(context, 100);
+            }
+            check(Reach.flat(farRunner, anchorRunner) > 30 && Reach.flat(farHunter, anchorHunter) > 20,
+                    "Nobody moves before the delay runs out");
+            rule.onTick(context, 100);
+            check(Reach.flat(farRunner, anchorRunner) <= 4.5, "The far runner lands beside the anchor: " + Reach.flat(farRunner, anchorRunner));
+            check(Reach.flat(farHunter, anchorHunter) <= 4.5, "The far hunter lands beside the anchor: " + Reach.flat(farHunter, anchorHunter));
+            check(closeRunner.position().equals(closeAt), "A runner already beside the anchor stays where they are");
+            check(anchorRunner.position().equals(home), "The anchor stays where they are");
+            rule.onStop(context);
+        } finally {
+            drop(server, anchorRunner, closeRunner, farRunner, anchorHunter, farHunter);
+            pad(level, floor, false);
+        }
+    }
+
+    /** A 7 by 7 stone floor at {@code floor} with air above it, or with {@code stone} false, only air again. */
+    private static void pad(ServerLevel level, BlockPos floor, boolean stone) {
+        for (BlockPos pos : BlockPos.betweenClosed(floor.offset(-3, 0, -3), floor.offset(3, 3, 3))) {
+            level.setBlockAndUpdate(pos, (stone && pos.getY() == floor.getY() ? Blocks.STONE : Blocks.AIR).defaultBlockState());
         }
     }
 
@@ -591,7 +648,8 @@ public final class NewWildcardsClientGameTest implements FabricClientGameTest {
     /**
      * The new cards' own HUD in real rounds, saved as screenshots. As the runner: the exposure scan's corner brackets
      * and own mark, the bounty's screen edge, and an encounter's reveal, panel and end stamp. As the hunter: the exposed
-     * runner on the rail, the bounty runner's face, and the silenced compass's static and chip.
+     * runner on the rail, the bounty runner's face, the silenced compass's static and chip, and regroup's rally point at
+     * the hunter nearer to the runner, with the move there once the delay runs out.
      */
     private static void newCardHud(ClientGameTestContext c, TestSingleplayerContext world) {
         AtomicReference<ServerPlayer> other = new AtomicReference<>();
@@ -639,7 +697,43 @@ public final class NewWildcardsClientGameTest implements FabricClientGameTest {
         c.waitTicks(40);
         quiet(c);
         c.takeScreenshot("silence-hunter-rail");
+        regroupRally(c, world);
         endRound(c, world, other);
+    }
+
+    /**
+     * A second hunter 20 blocks ahead, nearer to the runner 40 blocks ahead, is the hunters' anchor: the client sees the
+     * rally point with the anchor's name on the rail, without the anchor's own teammate face on top of it, and the task
+     * chip; then lands beside the anchor and the hints go.
+     */
+    private static void regroupRally(ClientGameTestContext c, TestSingleplayerContext world) {
+        AtomicReference<ServerPlayer> anchor = new AtomicReference<>();
+        world.getServer().runOnServer(server -> {
+            ServerPlayer player = player(server);
+            BlockPos floor = BlockPos.containing(player.getX(), player.getY() - 1, player.getZ() + 20);
+            pad(player.level(), floor, true);
+            anchor.set(TestBots.add(server, "Pack", PlayerRole.HUNTER, Vec3.atBottomCenterOf(floor.above())));
+            start(server, WildcardIds.REGROUP);
+        });
+        c.waitFor(client -> CardHints.first(CardHintsPayload.RALLY) != null, 60);
+        c.runOnClient(client -> {
+            var rally = CardHints.first(CardHintsPayload.RALLY);
+            check("Pack".equals(rally.label()), "The rally point is the anchor's: " + rally.label());
+            check(!CardHints.task().isEmpty(), "The task chip tells the hunter where they gather");
+        });
+        // The card's reveal folds away first.
+        c.waitTicks(40);
+        c.runOnClient(client -> check(GameHud.teamMarks().stream().noneMatch(m -> "mate".equals(m.kind()) && "Pack".equals(m.name())),
+                "The rally point stands for the anchor on the rail, with no teammate face over it: " + GameHud.teamMarks()));
+        quiet(c);
+        c.takeScreenshot("regroup-hunter-rail");
+        TestWait.untilServer(c, world, server -> Reach.flat(player(server), anchor.get()) <= 4.5, 200,
+                "the hunter to land beside the anchor");
+        c.waitFor(client -> CardHints.first(CardHintsPayload.RALLY) == null, 40);
+        c.waitTicks(10);
+        quiet(c);
+        c.takeScreenshot("regroup-hunter-arrived");
+        world.getServer().runOnServer(server -> drop(server, anchor.get()));
     }
 
     /** A round with the client in {@code role} and one bot on the other side {@code ahead} blocks in front (south). */
@@ -651,7 +745,8 @@ public final class NewWildcardsClientGameTest implements FabricClientGameTest {
             config.preparingSeconds = 1;
             config.randomRespawnEnabled = false;
             config.hunterPrepareBoundaryEnabled = false;
-            var shown = java.util.Set.of(WildcardIds.EXPOSURE, WildcardIds.BOUNTY, WildcardIds.SILENCE, WildcardIds.BLOOD_RAGE);
+            var shown = java.util.Set.of(WildcardIds.EXPOSURE, WildcardIds.BOUNTY, WildcardIds.SILENCE, WildcardIds.REGROUP,
+                    WildcardIds.BLOOD_RAGE);
             WildcardIds.ALL.forEach(id -> config.setWildcardEnabled(id, shown.contains(id)));
             // The bot stands a few blocks off: no fight may start by sight before the test starts one itself.
             config.encounterTriggerBlocks = 4;
