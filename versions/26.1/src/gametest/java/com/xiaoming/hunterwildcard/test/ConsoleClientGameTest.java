@@ -9,6 +9,7 @@ import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.game.GameManager;
 import com.xiaoming.hunterwildcard.team.PlayerRole;
 import com.xiaoming.hunterwildcard.wildcard.WildcardCatalog;
+import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -66,6 +67,7 @@ public final class ConsoleClientGameTest implements FabricClientGameTest {
                     if (page.equals("wild")) {
                         hoverCard(c, false, p + "console-wild-hover");
                         hoverCard(c, true, p + "console-wild-hover-right");
+                        encounterTab(c, p + "console-wild-encounter");
                         c.getInput().setCursorPos(0, 0);
                         c.waitTicks(2);
                     }
@@ -128,6 +130,47 @@ public final class ConsoleClientGameTest implements FabricClientGameTest {
         c.getInput().setCursorPos(at[0], at[1]);
         c.waitTicks(12);
         c.takeScreenshot(shot);
+    }
+
+    /**
+     * The encounter tab lists only the encounter deck, Sneak Vanish and Shadow Step among it, to check their icons; the
+     * tab with every card is chosen again afterwards.
+     */
+    private static void encounterTab(ClientGameTestContext c, String shot) {
+        clickConsole(c, "wcat:encounter");
+        c.getInput().setCursorPos(0, 0);
+        c.waitTicks(40);
+        String missing = c.computeOnClient(client -> {
+            ConsoleScreen screen = (ConsoleScreen) client.screen;
+            for (String id : List.of(WildcardIds.SNEAK_FREEZE, WildcardIds.SHADOW_STEP)) {
+                if (screen.hitRect("card:" + id) == null) {
+                    return id;
+                }
+            }
+            return screen.hitRect("card:" + WildcardIds.SUPPLY_DROP) != null ? WildcardIds.SUPPLY_DROP + " (a situation card)" : null;
+        });
+        if (missing != null) {
+            throw new AssertionError("The encounter tab shows the wrong cards: " + missing);
+        }
+        c.takeScreenshot(shot);
+        clickConsole(c, "wcat:all");
+        c.waitTicks(10);
+    }
+
+    /** Moves the mouse onto the hit box {@code id} of the open console and clicks it. */
+    private static void clickConsole(ClientGameTestContext c, String id) {
+        double[] at = c.computeOnClient(client -> {
+            int[] r = client.screen instanceof ConsoleScreen screen ? screen.hitRect(id) : null;
+            if (r == null) {
+                throw new AssertionError("The console shows " + id);
+            }
+            double k = client.getWindow().getGuiScale();
+            return new double[]{(r[0] + r[2]) / 2.0 * k, (r[1] + r[3]) / 2.0 * k};
+        });
+        c.getInput().setCursorPos(at[0], at[1]);
+        c.waitTicks(2);
+        c.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+        c.waitTicks(1);
     }
 
     /**

@@ -82,7 +82,10 @@ public final class Icons {
             Map.entry("chestbox", new String[]{"YYYYYYYY", "YyyyyyyY", "YyyyyyyY", "YYYggYYY", "YyyggyyY", "YyyyyyyY", "YyyyyyyY", "YYYYYYYY"}),
             Map.entry("wind", new String[]{"........", ".cccc...", "c....c..", "...cc.c.", ".cc...c.", "c...cc..", ".ccc....", "........"}),
             Map.entry("eye", new String[]{"........", "..wwww..", ".wwccww.", "wwckkcww", "wwckkcww", ".wwccww.", "..wwww..", "........"}),
-            Map.entry("ice", new String[]{"cCCCCCCc", "CccCCcCC", "CCcCCCcC", "CCCccCCC", "CcCCcCCC", "CCcCCCcC", "cCCCCcCC", "cCCCCCCc"}),
+            // Sneak Vanish: a figure whose right half dissolves into a pale dither.
+            Map.entry("vanish", new String[]{"..wwv...", "..ww.v..", ".wwwv.v.", "w.ww.v.v", "w.wwv...", "..ww.v..", "..w.....", "..w..v.."}),
+            // Shadow Step: the figure has stepped aside from the dark afterimage that took the hit.
+            Map.entry("afterimage", new String[]{".QQ.....", ".QQ..ww.", "QQQQ.ww.", "QQQQwwww", ".QQ.wwww", "Q..Q.ww.", "Q..Qw..w", "....w..w"}),
             Map.entry("swap", new String[]{"...g....", "..gg....", ".ggggggg", "..gg....", "....rr..", "rrrrrrr.", "....rr..", "....r..."}),
             Map.entry("ybox", new String[]{"tttttttt", "tYYYYYYt", "tYttttYt", "tYtYYtYt", "tYtYYtYt", "tYttttYt", "tYYYYYYt", "tttttttt"}),
             Map.entry("dragon", new String[]{"n......n", "nn....nn", "nnnnnnnn", "nVnnnnVn", "nnnnnnnn", "nwnnnnwn", "nnkkkknn", ".nnnnnn."}),
@@ -107,8 +110,8 @@ public final class Icons {
 
     private static final Map<String, String> WILDCARD_ICONS = Map.ofEntries(
             Map.entry("blood_rage", "heart"), Map.entry("weapon_overheat", "axe"), Map.entry("duel", "xsword"),
-            Map.entry("shadow_step", "pearl"), Map.entry("breakaway", "pearl"), Map.entry("wind_charge_brawl", "wind"),
-            Map.entry("sneak_freeze", "ice"), Map.entry("exposure", "compass"), Map.entry("who_are_you", "eye"),
+            Map.entry("shadow_step", "afterimage"), Map.entry("breakaway", "pearl"), Map.entry("wind_charge_brawl", "wind"),
+            Map.entry("sneak_freeze", "vanish"), Map.entry("exposure", "compass"), Map.entry("who_are_you", "eye"),
             Map.entry("world_tilt", "swap"), Map.entry("supply_drop", "chestbox"), Map.entry("drop_bomb", "tnt"),
             Map.entry("backrooms", "ybox"), Map.entry("rubber_band", "band"), Map.entry("airdrop", "chute"),
             Map.entry("signpost", "sign"), Map.entry("loaner_gear", "chest"), Map.entry("underdog", "uparrow"),

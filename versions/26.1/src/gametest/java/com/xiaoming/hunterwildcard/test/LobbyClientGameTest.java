@@ -1,6 +1,7 @@
 package com.xiaoming.hunterwildcard.test;
 
 import com.xiaoming.hunterwildcard.HunterWildcardMod;
+import com.xiaoming.hunterwildcard.client.console.CardFace;
 import com.xiaoming.hunterwildcard.client.console.Ui;
 import com.xiaoming.hunterwildcard.client.lobby.LobbyClient;
 import com.xiaoming.hunterwildcard.client.lobby.LobbyEntrance;
@@ -285,33 +286,39 @@ public final class LobbyClientGameTest implements FabricClientGameTest {
     }
 
     /**
-     * Scrolled down, the list shows the encounter deck below the situation cards: Loaner Gear, whole, with its diamond
-     * chestplate; scrolled back afterwards.
+     * Scrolled down, the list shows the encounter deck below the situation cards: Sneak Vanish and, in the row below,
+     * Shadow Step and Loaner Gear (that row cut by the list's bottom edge), all with their icons whole, to check them;
+     * scrolled back afterwards.
      */
     private static void encounterCards(ClientGameTestContext c, String firstCard) {
+        // CardFace draws a card's icon 8 to 24 units below the card's top; hit areas are cut to the visible part of the list.
+        int iconTop = 8;
+        int iconBottom = 24;
+        String vanish = "card:" + WildcardIds.SNEAK_FREEZE;
+        String step = "card:" + WildcardIds.SHADOW_STEP;
         String loaner = "card:" + WildcardIds.LOANER_GEAR;
-        // Hit areas are cut to the visible part of the list: the first card, at the top, gives a whole card's height.
-        int[] first = c.computeOnClient(client -> client.screen instanceof LobbyScreen lobby ? lobby.hitRect("card:" + firstCard) : null);
-        check(first != null, "The first card is on the list");
-        int whole = first[3] - first[1];
         cursorOn(c, "card:" + firstCard);
         c.getInput().scroll(-20);
         c.waitTicks(SETTLE);
-        // At the end the row above the last one is cut by the list's top edge: back up a notch at a time until the card is whole.
-        int[] r = null;
-        for (int i = 0; i < 8; i++) {
-            r = c.computeOnClient(client -> client.screen instanceof LobbyScreen lobby ? lobby.hitRect(loaner) : null);
-            if (r != null && r[3] - r[1] >= whole) {
-                break;
+        // From the end, back up a notch at a time until the icon of the upper card is below the top edge and that of the
+        // lower card above the bottom edge: a notch (16 units) is less than the slack the two icons leave in the list.
+        boolean shown = false;
+        for (int i = 0; i < 12 && !shown; i++) {
+            int[] up = lobbyRect(c, vanish);
+            int[] down = lobbyRect(c, step);
+            shown = up != null && down != null && up[3] - up[1] >= CardFace.H - iconTop && down[3] - down[1] >= iconBottom;
+            if (!shown) {
+                c.getInput().scroll(1);
+                c.waitTicks(5);
             }
-            c.getInput().scroll(1);
-            c.waitTicks(5);
         }
-        check(r != null && r[3] - r[1] >= whole, "Scrolled down, the list shows Loaner Gear whole");
+        check(shown, "Scrolled down, the list shows the icons of Sneak Vanish and, a row below, Shadow Step whole");
+        int[] l = lobbyRect(c, loaner);
+        check(l != null && l[3] - l[1] >= iconBottom, "Loaner Gear, in Shadow Step's row, shows its icon whole");
         c.getInput().setCursorPos(0, 0);
         c.waitTicks(5);
         c.takeScreenshot("lobby-cards-encounter");
-        cursorOn(c, loaner);
+        cursorOn(c, step);
         c.getInput().scroll(20);
         c.getInput().setCursorPos(0, 0);
         c.waitTicks(5);
@@ -343,6 +350,11 @@ public final class LobbyClientGameTest implements FabricClientGameTest {
         }
         c.getInput().setCursorPos(0, 0);
         c.waitTicks(5);
+    }
+
+    /** The lobby's hit box {@code id} as registered in the last frame, cut to the visible part of its list; null when absent. */
+    private static int[] lobbyRect(ClientGameTestContext c, String id) {
+        return c.computeOnClient(client -> client.screen instanceof LobbyScreen lobby ? lobby.hitRect(id) : null);
     }
 
     /** Moves the mouse to the middle of the lobby's hit box {@code id}, as registered in the last frame. */
