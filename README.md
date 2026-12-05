@@ -158,6 +158,8 @@ The share that drops, the items always kept and the grace time can be changed in
 
 **Adaptive draw** on the rules page is on by default. Runners count as behind when their lives are below half or a runner died in the last 3 minutes; hunters count as behind when no runner died for 5 minutes and the sides are more than 500 blocks apart, or when a runner is in the End. When exactly one side is behind, cards leaning towards it weigh 3 times as much and cards leaning towards the other side a quarter, in both decks. Once the situation cards drawn in the round lean towards one side 2 cards more than towards the other, that side's situation cards weigh a quarter until the count is level again.
 
+The Airdrop Beacon, Guiding Eye and Parachute that wildcards hand out are the mod's own items; their tooltip says what they do, and they are taken back when the card ends.
+
 | World Tilt | Backrooms | Supply Drop |
 | --- | --- | --- |
 | ![World Tilt](screenshot/2.0/world-tilt.webp) | ![Backrooms](screenshot/2.0/backrooms.webp) | ![Supply Drop](screenshot/2.0/supply-drop.webp) |
@@ -398,6 +400,8 @@ Minecraft `26.1–26.2`（2.0）· `1.21.1–1.21.11`（1.4.6）· Fabric · 22 
 - **交战卡**（10 张）：猎人与逃亡者在触发距离内互相看见（默认 24 格），或一方在任意距离对另一方造成伤害时，当场抽一张，只对这场交战的玩家生效。是否互相看见每秒检查一次，方块遮挡视线或带有隐身效果时不算看见。开始时距当事人 32 格以内的参赛者一起加入，之后在触发距离内与对方成员互相看见或交手的玩家中途加入；双方连续 20 秒既没有互相造成伤害、也没有在触发距离内互相看见，或相距超过 64 格、一方没有在场玩家、交战满 90 秒时结束，此后 90 秒内不开始新的交战。僵持决斗揭示或进行期间不开始交战，决斗开始时正在进行的交战随即结束。成员离开交战或交战结束时，交战卡发的物品收回、效果清除。同一张交战卡不会连续抽出。规则页的「交战卡」开关默认开启，关闭后只抽局势卡；开关上的箭头可调整触发距离，不得超过加入交战的距离（默认 32 格）。
 
 规则页的「按局势抽卡」默认开启。逃亡者剩余生命不足一半或 3 分钟内有逃亡者阵亡时，视为逃亡者落后；5 分钟内无逃亡者阵亡且双方相距 500 格以上，或有逃亡者进入末地时，视为猎人落后。只有一方落后时，利于该方的外卡抽中权重乘 3，利于另一方的乘 0.25，两套牌都按此计算。本局已抽出的局势卡中，利于某一方的比利于另一方的多 2 张时，该方局势卡的权重乘 0.25，直至双方张数持平。
+
+外卡发放的空降信标、指路之眼与跳伞均为模组专用物品，物品说明写明效果，外卡结束时收回。
 
 | 地动山摇 | 后室 | 补给空投 |
 | --- | --- | --- |

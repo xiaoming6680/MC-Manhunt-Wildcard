@@ -3,14 +3,10 @@ package com.xiaoming.hunterwildcard.shop;
 import com.xiaoming.hunterwildcard.HunterWildcardMod;
 import com.xiaoming.hunterwildcard.game.GameManager;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
+import com.xiaoming.hunterwildcard.util.ModItems;
 import java.util.List;
-import net.minecraft.ChatFormatting;
-import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -20,7 +16,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.component.CustomData;
-import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.level.Level;
 
 /**
@@ -60,13 +55,9 @@ public final class ShopItems {
 
     /** A fresh stack of {@code count} with its two tooltip lines (what it does, how to use it). */
     public static ItemStack create(Item item, int count) {
-        ItemStack stack = new ItemStack(item, count);
         String path = BuiltInRegistries.ITEM.getKey(item).getPath();
-        stack.set(DataComponents.LORE, new ItemLore(List.of(
-                HunterWildcardText.translatable("item.shop." + path + ".lore").withStyle(ChatFormatting.GRAY),
-                HunterWildcardText.translatable(isThrown(item) ? "item.shop.throw_hint" : "item.shop.use_hint")
-                        .withStyle(ChatFormatting.DARK_GRAY))));
-        return stack;
+        return ModItems.describe(new ItemStack(item, count), HunterWildcardText.translatable("item.shop." + path + ".lore"),
+                HunterWildcardText.translatable(isThrown(item) ? "item.shop.throw_hint" : "item.shop.use_hint"));
     }
 
     public static ItemStack create(Item item) {
@@ -162,9 +153,7 @@ public final class ShopItems {
     }
 
     private static Item register(String path, Rarity rarity) {
-        ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(HunterWildcardMod.MOD_ID, path));
-        Item item = new ShopItem(new Item.Properties().setId(key).stacksTo(16).rarity(rarity));
-        return Registry.register(BuiltInRegistries.ITEM, key, item);
+        return ModItems.register(path, rarity, ShopItem::new);
     }
 
     /** Right-click hands the stack to {@link GameManager#useShopItem}; the client only swings the arm. */

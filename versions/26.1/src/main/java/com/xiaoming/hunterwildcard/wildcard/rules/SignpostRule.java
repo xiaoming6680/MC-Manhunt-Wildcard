@@ -7,25 +7,19 @@ import com.xiaoming.hunterwildcard.util.HunterWildcardText;
 import com.xiaoming.hunterwildcard.wildcard.CardItems;
 import com.xiaoming.hunterwildcard.wildcard.Landings;
 import com.xiaoming.hunterwildcard.wildcard.RunProgress;
+import com.xiaoming.hunterwildcard.wildcard.WildcardItems;
 import com.xiaoming.hunterwildcard.wildcard.WildcardRule;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import net.fabricmc.fabric.api.event.player.UseBlockCallback;
-import net.fabricmc.fabric.api.event.player.UseItemCallback;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -35,8 +29,8 @@ import net.minecraft.world.phys.Vec3;
  * pearls, the nearest Overworld stronghold once they are ready. A hunter's eye lands them 100 to 150 blocks from the
  * structure some runner is heading for. Hunters see those structures on their compass rail; a runner sees their own.
  *
- * <p>The eye is an eye of ender marked as a card item: it is never thrown and never fits an end portal frame, and
- * every copy is taken back when the card ends. Structure searches can generate chunks, so a runner's target is looked
+ * <p>The eye is the mod's own item ({@link WildcardItems}) with no use of its own, so it is never thrown and never fits
+ * an end portal frame; as a card item ({@link CardItems}) every copy is taken back when the card ends. Structure searches can generate chunks, so a runner's target is looked
  * up again only when their stage changes, and at most every {@link #RELOCATE_TICKS}.</p>
  */
 public class SignpostRule implements WildcardRule {
@@ -50,33 +44,12 @@ public class SignpostRule implements WildcardRule {
     private record Route(RunProgress.Stage stage, RunProgress.Located located, int at) {
     }
 
-    /**
-     * Runs after the game manager's own use handler (which forwards the use to the card), so the card has already
-     * acted; this only stops vanilla from throwing the eye or putting it into a portal frame.
-     */
-    public static void registerEvents() {
-        UseItemCallback.EVENT.register((player, world, hand) -> {
-            ItemStack stack = player.getItemInHand(hand);
-            if (world.isClientSide() || !CardItems.isCardItem(stack, CARD_ID)) {
-                return InteractionResult.PASS;
-            }
-            if (CardItems.isExpired(stack)) {
-                player.setItemInHand(hand, ItemStack.EMPTY);
-            }
-            return InteractionResult.FAIL;
-        });
-        UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
-            if (!world.isClientSide() && CardItems.isCardItem(player.getItemInHand(hand), CARD_ID)
-                    && world.getBlockState(hit.getBlockPos()).is(Blocks.END_PORTAL_FRAME)) {
-                return InteractionResult.FAIL;
-            }
-            return InteractionResult.PASS;
-        });
-    }
-
-    public static ItemStack eye() {
-        ItemStack stack = new ItemStack(Items.ENDER_EYE);
-        stack.set(DataComponents.ITEM_NAME, HunterWildcardText.translatable("item.signpost_eye").withStyle(ChatFormatting.AQUA));
+    /** An eye whose tooltip says where it leads a runner, or a hunter with the landing ring of {@code config}. */
+    public static ItemStack eye(boolean runner, ModConfig config) {
+        ItemStack stack = WildcardItems.create(WildcardItems.SIGNPOST_EYE, runner
+                ? HunterWildcardText.translatable("item.card.signpost_eye.runner.lore")
+                : HunterWildcardText.translatable("item.card.signpost_eye.hunter.lore", config.signpostHunterMinBlocks,
+                        config.signpostHunterMaxBlocks));
         return CardItems.tag(stack, CARD_ID);
     }
 
@@ -91,11 +64,11 @@ public class SignpostRule implements WildcardRule {
         routes.clear();
         for (ServerPlayer runner : context.getActiveRunners()) {
             if (runnerHasRoute(runner, context.getConfig())) {
-                give(runner);
+                give(runner, eye(true, context.getConfig()));
             }
         }
         for (ServerPlayer hunter : context.getActiveHunters()) {
-            give(hunter);
+            give(hunter, eye(false, context.getConfig()));
         }
         refreshRoutes(context, true);
         sendHints(context);
@@ -228,8 +201,8 @@ public class SignpostRule implements WildcardRule {
         }
     }
 
-    private static void give(ServerPlayer player) {
-        player.getInventory().placeItemBackInInventory(eye());
+    private static void give(ServerPlayer player, ItemStack eye) {
+        player.getInventory().placeItemBackInInventory(eye);
         player.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.signpost.granted"), false);
     }
 }

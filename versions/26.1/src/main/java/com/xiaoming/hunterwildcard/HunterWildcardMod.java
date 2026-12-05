@@ -23,6 +23,7 @@ public class HunterWildcardMod implements ModInitializer {
         BackroomsBlocks.register();
         com.xiaoming.hunterwildcard.duel.Arena.register();
         com.xiaoming.hunterwildcard.shop.ShopItems.register();
+        com.xiaoming.hunterwildcard.wildcard.WildcardItems.register();
         BackroomsDimension.register();
         BackroomsSession.initialize();
         HunterWildcardPackets.registerPayloadTypes();
@@ -45,8 +46,6 @@ public class HunterWildcardMod implements ModInitializer {
         GameManager.getInstance().registerEvents();
         // After the game manager: the lobby's tick sees the state the game's tick left.
         com.xiaoming.hunterwildcard.lobby.LobbyManager.getInstance().register();
-        // After the game manager: the signpost blocks the vanilla eye only once the card has handled the use.
-        com.xiaoming.hunterwildcard.wildcard.rules.SignpostRule.registerEvents();
         com.xiaoming.hunterwildcard.wildcard.rules.HarvestRule.registerEvents();
         HunterWildcardCommand.register();
         LOGGER.info("Manhunt Wildcard loaded. Server commands registered.");

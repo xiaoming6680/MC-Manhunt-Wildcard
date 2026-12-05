@@ -69,6 +69,7 @@ For Minecraft **26.1–26.2** only; 1.21.x stays on 1.4.6.
 - Each situation card is drawn at most once per cycle; once every drawable situation card has come, a new cycle starts.
 - Rebalanced: Shadow Step dodges a hit and blinks 6–16 blocks away, with 3 dodges each and one back every 20 seconds. Last Stand starts once an enemy player brings you to 4 hearts or less and makes you glow; it no longer kills in one blow but doubles your melee damage on enemy players and mobs (configurable), not on the Ender Dragon. Sneak Freeze is renamed Sneak Vanish and lets you move while sneaking; it lasts up to 5 seconds with a 15-second cooldown. Weapon Overheat only builds heat when attacking players.
 - Supply Drop chests glow gold through walls and list their best items on the HUD; the loot leans towards speedrun items and gear, and every player in the drop's dimension gets a Parachute during the warning. During Harvest, mining an ore also breaks the connected ore of the same kind (diagonal neighbours included, up to 64 blocks), and iron, gold and copper ore drop ingots, with Fortune applying as usual. Every block wears the tool and mining stops when the tool breaks; blocks within spawn protection or beyond the world border are skipped, and the extra blocks drop enchanted loot and experience as normal mining does.
+- The Airdrop Beacon, the Guiding Eye and the Parachute are now the mod's own items, each with its own texture and a tooltip that says what it does; the Guiding Eye no longer behaves like a vanilla Eye of Ender.
 - **Fixes.** Drop Bomb arms only items thrown with **Q** or dragged out of the inventory, so overflow from a full inventory no longer explodes, and its blasts no longer destroy item frames, paintings, armour stands or minecarts. World Tilt knockback follows the player's own tilted frame. Wildcard sounds meant for one player now reach that player instead of only the players around them. Items handed out by wildcards no longer complete item advancements or earn points for them, and the recipe book neither counts nor moves them.
 - With a full inventory, hunters no longer get a new tracking compass dropped at their feet on every refresh; only one is kept nearby. When no runner can be tracked, the compass clears its target and spins instead of pointing at the last position.
 
@@ -141,6 +142,7 @@ Install the 2.0 file for your exact Minecraft version on both the client and the
 - 每张局势卡在一轮中只抽出一次，所有可抽的局势卡都抽过后开始新一轮。
 - 数值与规则调整：「移形换影」改为受到伤害时闪避并传送到 6～16 格外，每人 3 次，每 20 秒恢复 1 次。「背水一战」在被敌方玩家打到 4 颗心及以下时触发并持续发光；不再一击必杀，改为近战攻击敌方玩家与其他生物的伤害提高至 2 倍（可配置），对末影龙无效。「潜行冻结」更名为「潜行隐身」，潜行期间可移动；每次最多 5 秒，冷却 15 秒。「武器过热」只在攻击玩家时积累热量。
 - 「补给空投」的箱子金色发光、隔墙可见，HUD 显示箱内高价值物资；物资以通关物品与装备为主，预告期间空投所在维度的每名玩家获得一个跳伞。「丰收」期间挖掘矿石时，相连的同种矿石一并破坏（斜向相连亦计入，最多 64 块），铁、金、铜矿直接掉落锭，时运照常生效；每块消耗工具耐久，工具损坏即停止，跳过出生点保护范围与世界边界外的方块，额外破坏的方块与正常挖掘一样计算附魔掉落与经验。
+- 空降信标、指路之眼与跳伞改为模组专用物品，各有独立贴图与说明效果的物品提示；指路之眼不再具有原版末影之眼的行为。
 - **修复**：「掉落物炸弹」只武装按 **Q** 键或拖出界面丢出的物品，背包已满时溢出的物品不再爆炸，爆炸不再炸毁展示框、画、盔甲架与矿车。「地动山摇」期间的击退改按玩家自身倾斜后的方向计算。外卡发给单个玩家的提示音改为由本人听到，不再只有周围玩家听到。外卡发放的物品不再完成「获得物品」类进度，也不再因此获得积分；合成书不再计入或移动外卡发放的物品。
 - 背包已满时，猎人脚边不再随每次刷新掉落新的追踪指南针，只保留一个。没有可追踪的逃亡者时，指南针清除目标并转动，不再指向最后的位置。
 

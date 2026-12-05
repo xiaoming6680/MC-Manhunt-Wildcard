@@ -1,5 +1,6 @@
 package com.xiaoming.hunterwildcard.test;
 
+import com.xiaoming.hunterwildcard.HunterWildcardMod;
 import com.xiaoming.hunterwildcard.compass.CompassTracker;
 import com.xiaoming.hunterwildcard.config.ModConfig;
 import com.xiaoming.hunterwildcard.duel.Arena;
@@ -13,15 +14,19 @@ import com.xiaoming.hunterwildcard.team.TeamManager;
 import com.xiaoming.hunterwildcard.wildcard.CardItems;
 import com.xiaoming.hunterwildcard.wildcard.WildcardCatalog;
 import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
+import com.xiaoming.hunterwildcard.wildcard.WildcardItems;
+import com.xiaoming.hunterwildcard.wildcard.rules.AirdropRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.BloodRageRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.DropBombRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.ShadowStepRule;
+import com.xiaoming.hunterwildcard.wildcard.rules.SignpostRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.SneakFreezeRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.HarvestRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.SupplyDropRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.SupplyLoot;
 import com.xiaoming.hunterwildcard.wildcard.rules.SupplyParachute;
 import com.xiaoming.hunterwildcard.wildcard.rules.WeaponOverheatRule;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
@@ -31,12 +36,14 @@ import java.util.concurrent.atomic.AtomicReference;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -54,6 +61,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.component.LodestoneTracker;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
@@ -67,7 +75,8 @@ import net.minecraft.world.phys.Vec3;
  * The balance pass on existing cards: weapon overheat, drop bomb, the melee list, supply drop (parachute and loot),
  * the compass under Exposure, duel, the two decks and Harvest's vein mining, and the config migration that moves saved
  * files still holding the old defaults. The second pass: Last Stand from four hearts and Shadow Step blinking 6 to 16
- * blocks. Sneak Vanish with the real client: the vanished player still walks while sneaking.
+ * blocks. Sneak Vanish with the real client: the vanished player still walks while sneaking. The wildcards' own
+ * items (airdrop beacon, guiding eye, parachute) held, in the inventory and in their Chinese and English tooltips.
  * Runs with the new-card tests ({@code HW_CARDS_TEST_ONLY=1}).
  */
 public final class CardTuningClientGameTest implements FabricClientGameTest {
@@ -106,6 +115,7 @@ public final class CardTuningClientGameTest implements FabricClientGameTest {
             });
             parachute(c, world);
             sneakVanish(c, world);
+            cardItems(c, world);
             duel(c, world);
         }
     }
@@ -402,6 +412,8 @@ public final class CardTuningClientGameTest implements FabricClientGameTest {
             rule.onStart(context.get());
             check(parachutes(player) == 1 && parachutes(hunter.get()) == 1, "Everyone in the drop's dimension gets one parachute");
             ItemStack chute = parachuteStack(player);
+            String id = BuiltInRegistries.ITEM.getKey(chute.getItem()).toString();
+            check(id.equals("hunterwildcard:supply_parachute"), "The parachute is the mod's own item: " + id);
             int startY = player.blockPosition().getY();
             rule.onItemUse(context.get(), player, InteractionHand.MAIN_HAND, chute);
             check(player.getY() >= startY + SupplyParachute.HEIGHT - 2, "The parachute lifts the player above the drop: " + player.getY());
@@ -418,6 +430,114 @@ public final class CardTuningClientGameTest implements FabricClientGameTest {
             CardItems.endSession(WildcardIds.SUPPLY_DROP);
             drop(server, hunter.get());
         });
+    }
+
+    // ---------------------------------------------------------------- the wildcards' own items (real client)
+
+    /**
+     * The airdrop beacon, the guiding eye and the parachute are the mod's own items with their model and texture, held
+     * in the hand one after another and hovered in the inventory, in Chinese and English, with every tooltip line fitting
+     * the screen (screenshots). The parachute comes from a drop announced for the purpose, since parachutes of no
+     * announced drop are taken back.
+     */
+    private static void cardItems(ClientGameTestContext c, TestSingleplayerContext world) {
+        List<Item> items = List.of(WildcardItems.AIRDROP_BEACON, WildcardItems.SIGNPOST_EYE, WildcardItems.SUPPLY_PARACHUTE);
+        c.runOnClient(client -> {
+            for (Item item : items) {
+                Identifier id = BuiltInRegistries.ITEM.getKey(item);
+                check(id.getNamespace().equals(HunterWildcardMod.MOD_ID), "A wildcard item has the mod's own id: " + id);
+                for (String file : List.of("items/" + id.getPath() + ".json", "models/item/" + id.getPath() + ".json",
+                        "textures/item/" + id.getPath() + ".png")) {
+                    check(client.getResourceManager().getResource(Identifier.fromNamespaceAndPath(HunterWildcardMod.MOD_ID, file))
+                            .isPresent(), "The item has its " + file);
+                }
+            }
+        });
+        List<String> cards = List.of(AirdropRule.CARD_ID, SignpostRule.CARD_ID, WildcardIds.SUPPLY_DROP);
+        AtomicReference<ServerPlayer> hunter = new AtomicReference<>();
+        AtomicReference<GameContext> context = new AtomicReference<>();
+        SupplyDropRule drop = new SupplyDropRule();
+        world.getServer().runOnServer(server -> {
+            ServerPlayer player = player(server);
+            ModConfig config = new ModConfig();
+            hunter.set(TestBots.add(server, "CiHunter", PlayerRole.HUNTER, player.position().add(3, 0, 0)));
+            TeamManager teams = runnerTeam(player);
+            teams.join(hunter.get(), PlayerRole.HUNTER);
+            context.set(context(server, config, teams));
+            cards.forEach(CardItems::beginSession);
+            player.getInventory().clearContent();
+            drop.onStart(context.get());
+            ItemStack chute = parachuteStack(player).copy();
+            player.getInventory().clearContent();
+            player.getInventory().setItem(0, AirdropRule.beacon(config));
+            player.getInventory().setItem(1, SignpostRule.eye(true, config));
+            player.getInventory().setItem(2, chute);
+        });
+        List<String> names = List.of("beacon", "eye", "parachute");
+        try {
+            ShopTestKit.setLanguage(c, "zh_cn");
+            for (int slot = 0; slot < items.size(); slot++) {
+                int selected = slot;
+                c.runOnClient(client -> client.player.getInventory().setSelectedSlot(selected));
+                c.waitTicks(10);
+                // Cleared only now: the drop's chat lines arrive after the setup and would cover the held item's name.
+                c.runOnClient(client -> client.gui.getChat().clearMessages(false));
+                c.waitTick();
+                c.runOnClient(client -> check(client.player.getMainHandItem().is(items.get(selected)),
+                        "The client holds " + items.get(selected)));
+                c.takeScreenshot("card-item-" + names.get(slot) + "-hand");
+            }
+            c.runOnClient(client -> client.setScreen(new InventoryScreen(client.player)));
+            c.waitTicks(5);
+            c.getInput().setCursorPos(2, 2);
+            c.waitTicks(2);
+            c.takeScreenshot("card-items-inventory");
+            hoverCardItems(c, names, "zh");
+            ShopTestKit.setLanguage(c, "en_us");
+            c.runOnClient(client -> client.setScreen(new InventoryScreen(client.player)));
+            c.waitTicks(5);
+            hoverCardItems(c, names, "en");
+        } finally {
+            ShopTestKit.setLanguage(c, "en_us");
+            c.runOnClient(client -> client.setScreen(null));
+        }
+        world.getServer().runOnServer(server -> {
+            drop.onStop(context.get());
+            player(server).getInventory().clearContent();
+            cards.forEach(CardItems::endSession);
+            drop(server, hunter.get());
+        });
+    }
+
+    /**
+     * Hovers the first hotbar slots of the open inventory screen one after another (8 px in and 142 px down from the
+     * panel's corner, 18 px apart) and checks that every tooltip line fits the screen.
+     */
+    private static void hoverCardItems(ClientGameTestContext c, List<String> names, String language) {
+        for (int slot = 0; slot < names.size(); slot++) {
+            int hovered = slot;
+            double[] at = c.computeOnClient(client -> {
+                double k = client.getWindow().getGuiScale();
+                int left = (client.getWindow().getGuiScaledWidth() - 176) / 2;
+                int top = (client.getWindow().getGuiScaledHeight() - 166) / 2;
+                return new double[] {(left + 16 + 18 * hovered) * k, (top + 150) * k};
+            });
+            c.getInput().setCursorPos(at[0], at[1]);
+            c.waitTicks(3);
+            c.runOnClient(client -> {
+                ItemStack stack = client.player.getInventory().getItem(hovered);
+                List<Component> lines = new ArrayList<>();
+                lines.add(stack.getHoverName());
+                lines.addAll(stack.getOrDefault(DataComponents.LORE, ItemLore.EMPTY).lines());
+                check(lines.size() == 3, "A wildcard item's tooltip has its name and two lines: " + lines);
+                int room = client.getWindow().getGuiScaledWidth() - 8;
+                for (Component line : lines) {
+                    check(client.font.width(line) <= room, "The tooltip line fits the screen (" + language + "): "
+                            + line.getString() + " is " + client.font.width(line) + " px of " + room);
+                }
+            });
+            c.takeScreenshot("card-item-" + names.get(slot) + "-tooltip-" + language);
+        }
     }
 
     private static int parachutes(ServerPlayer player) {

@@ -52,7 +52,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -61,6 +60,8 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.projectile.EyeOfEnder;
+import net.minecraft.world.item.EnderEyeItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
@@ -533,7 +534,11 @@ public final class NewWildcardsClientGameTest implements FabricClientGameTest {
             CardItems.beginSession(SignpostRule.CARD_ID);
             rule.onStart(context);
             for (ServerPlayer p : List.of(ready, fresh, hunter)) {
-                check(!find(p, SignpostRule.CARD_ID, Items.ENDER_EYE).isEmpty(), "Everyone receives a guiding eye: " + p.getScoreboardName());
+                ItemStack eye = find(p, SignpostRule.CARD_ID);
+                check(!eye.isEmpty(), "Everyone receives a guiding eye: " + p.getScoreboardName());
+                String id = BuiltInRegistries.ITEM.getKey(eye.getItem()).toString();
+                check(id.equals("hunterwildcard:signpost_eye") && !(eye.getItem() instanceof EnderEyeItem),
+                        "The guiding eye is the mod's own item, not a vanilla eye of ender: " + id);
             }
             use(rule, context, ready);
             check(ready.level().dimension() == Level.OVERWORLD && flat(ready, stronghold) <= config.signpostRunnerRadius + 1,
@@ -549,11 +554,13 @@ public final class NewWildcardsClientGameTest implements FabricClientGameTest {
             check(gap >= config.signpostHunterMinBlocks - 1 && gap <= config.signpostHunterMaxBlocks + 1,
                     "The hunter lands 100 to 150 blocks from a runner's target: " + gap);
 
-            hunter.setItemInHand(InteractionHand.MAIN_HAND, SignpostRule.eye());
-            check(UseItemCallback.EVENT.invoker().interact(hunter, hunter.level(), InteractionHand.MAIN_HAND) == InteractionResult.FAIL,
-                    "The eye is never thrown like a vanilla eye");
+            // Outside a card's use the eye does nothing of its own: it flies to no stronghold and stays in the hand.
+            hunter.setItemInHand(InteractionHand.MAIN_HAND, SignpostRule.eye(false, config));
+            hunter.getMainHandItem().use(hunter.level(), hunter, InteractionHand.MAIN_HAND);
+            check(hunter.getMainHandItem().getCount() == 1 && hunter.level().getEntitiesOfClass(EyeOfEnder.class,
+                    hunter.getBoundingBox().inflate(16)).isEmpty(), "The eye is never thrown like a vanilla eye");
             rule.onStop(context);
-            check(find(hunter, SignpostRule.CARD_ID, Items.ENDER_EYE).isEmpty(), "Ending the card takes the eyes back");
+            check(find(hunter, SignpostRule.CARD_ID).isEmpty(), "Ending the card takes the eyes back");
         } finally {
             CardItems.endSession(SignpostRule.CARD_ID);
             for (ServerPlayer p : List.of(ready, fresh, hunter)) {
@@ -566,7 +573,7 @@ public final class NewWildcardsClientGameTest implements FabricClientGameTest {
     }
 
     private static void use(SignpostRule rule, GameContext context, ServerPlayer player) {
-        ItemStack eye = find(player, SignpostRule.CARD_ID, Items.ENDER_EYE);
+        ItemStack eye = find(player, SignpostRule.CARD_ID);
         check(!eye.isEmpty(), "Holds an eye: " + player.getScoreboardName());
         rule.onItemUse(context, player, InteractionHand.MAIN_HAND, eye);
         check(eye.isEmpty(), "The eye is used up: " + player.getScoreboardName());
@@ -612,10 +619,12 @@ public final class NewWildcardsClientGameTest implements FabricClientGameTest {
             start(server, WildcardIds.AIRDROP);
         });
         TestWait.untilServer(c, world, server -> WildcardIds.AIRDROP.equals(active())
-                && !find(dropper.get(), AirdropRule.CARD_ID, Items.FIREWORK_STAR).isEmpty(), 60, "the hunter to receive a beacon");
+                && !find(dropper.get(), AirdropRule.CARD_ID).isEmpty(), 60, "the hunter to receive a beacon");
         world.getServer().runOnServer(server -> {
             ServerPlayer bot = dropper.get();
-            ItemStack beacon = find(bot, AirdropRule.CARD_ID, Items.FIREWORK_STAR).copy();
+            ItemStack beacon = find(bot, AirdropRule.CARD_ID).copy();
+            String id = BuiltInRegistries.ITEM.getKey(beacon.getItem()).toString();
+            check(id.equals("hunterwildcard:airdrop_beacon"), "The airdrop beacon is the mod's own item: " + id);
             CardItems.removeAll(bot, AirdropRule.CARD_ID);
             bot.setItemInHand(InteractionHand.MAIN_HAND, beacon);
             UseItemCallback.EVENT.invoker().interact(bot, bot.level(), InteractionHand.MAIN_HAND);
@@ -1042,6 +1051,18 @@ public final class NewWildcardsClientGameTest implements FabricClientGameTest {
     }
 
     /** The first card item of {@code cardId} the player holds anywhere, or an empty stack. */
+    /** The first item in the player's inventory that {@code cardId} handed out, whatever item it is. */
+    private static ItemStack find(ServerPlayer player, String cardId) {
+        var inventory = player.getInventory();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (CardItems.isCardItem(stack, cardId)) {
+                return stack;
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
     private static ItemStack find(ServerPlayer player, String cardId, net.minecraft.world.item.Item item) {
         var inventory = player.getInventory();
         for (int slot = 0; slot < inventory.getContainerSize(); slot++) {

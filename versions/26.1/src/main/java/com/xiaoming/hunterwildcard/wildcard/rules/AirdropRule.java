@@ -11,6 +11,7 @@ import com.xiaoming.hunterwildcard.wildcard.Landings;
 import com.xiaoming.hunterwildcard.wildcard.Reach;
 import com.xiaoming.hunterwildcard.wildcard.SafeSpots;
 import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
+import com.xiaoming.hunterwildcard.wildcard.WildcardItems;
 import com.xiaoming.hunterwildcard.wildcard.WildcardRule;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -21,7 +22,6 @@ import java.util.Set;
 import java.util.UUID;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -31,7 +31,6 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
@@ -40,8 +39,8 @@ import net.minecraft.world.phys.Vec3;
  * picks safe ground 40 to 70 blocks from the nearest runner in the same dimension and drops the hunter there after a
  * short delay. The runners near that spot are warned and see the landing point on their compass rail.
  *
- * <p>The beacon is a card item ({@link CardItems}): it cannot be stored, and every copy is taken back when the card
- * ends. Hunters already within the landing ring cannot use it, since it would not bring them closer.</p>
+ * <p>The beacon is the mod's own item ({@link WildcardItems}) and a card item ({@link CardItems}): it cannot be
+ * stored, and every copy is taken back when the card ends. Hunters already within the landing ring cannot use it, since it would not bring them closer.</p>
  *
  * <p>The hunter sees the time to landing under the wildcard card, and so does every warned runner, for the soonest
  * drop coming at them (a countdown meter), refreshed every second; a hunter whose client cannot show it is told the
@@ -78,10 +77,10 @@ public class AirdropRule implements WildcardRule {
         }
     }
 
-    public static ItemStack beacon() {
-        ItemStack stack = new ItemStack(Items.FIREWORK_STAR);
-        stack.set(DataComponents.ITEM_NAME, HunterWildcardText.translatable("item.airdrop_beacon").withStyle(ChatFormatting.LIGHT_PURPLE));
-        stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+    /** A beacon whose tooltip gives the delay and the landing ring of {@code config}. */
+    public static ItemStack beacon(ModConfig config) {
+        ItemStack stack = WildcardItems.create(WildcardItems.AIRDROP_BEACON, HunterWildcardText.translatable(
+                "item.card.airdrop_beacon.lore", config.airdropDelaySeconds, config.airdropMinBlocks, config.airdropMaxBlocks));
         return CardItems.tag(stack, CARD_ID);
     }
 
@@ -234,7 +233,7 @@ public class AirdropRule implements WildcardRule {
         List<ServerPlayer> runners = context.getActiveRunners();
         for (ServerPlayer hunter : context.getActiveHunters()) {
             if (eligible(hunter, runners, context.getConfig()) && count(hunter) == 0) {
-                hunter.getInventory().placeItemBackInInventory(beacon());
+                hunter.getInventory().placeItemBackInInventory(beacon(context.getConfig()));
                 hunter.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.airdrop.granted"), false);
             }
         }
@@ -270,7 +269,7 @@ public class AirdropRule implements WildcardRule {
                 drop.spot = Landings.ring(world, center, config.airdropMinBlocks, config.airdropMaxBlocks, random);
                 if (drop.spot == null) {
                     hunter.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.airdrop.no_spot"), true);
-                    hunter.getInventory().placeItemBackInInventory(beacon());
+                    hunter.getInventory().placeItemBackInInventory(beacon(config));
                     it.remove();
                     continue;
                 }
