@@ -1,6 +1,7 @@
 package com.xiaoming.hunterwildcard.test;
 
 import com.xiaoming.hunterwildcard.HunterWildcardMod;
+import com.xiaoming.hunterwildcard.client.ClientGameStatus;
 import com.xiaoming.hunterwildcard.client.console.Sfx;
 import com.xiaoming.hunterwildcard.client.console.Ui;
 import com.xiaoming.hunterwildcard.client.hud.DeathWaitOverlay;
@@ -63,6 +64,8 @@ import net.minecraft.world.phys.Vec3;
  * comes while the player waits to respawn is left out, and not shown after the revive.</li>
  * <li>In a small window (a GUI 427 and 320 wide) the band keeps clear of the left column: the current card, its
  * meters and the status card.</li>
+ * <li>The round stops while a card's reveal and an encounter card's reveal are on screen: both go with the round at
+ * once, the fight's closing plate included, and the card folds away.</li>
  * <li>The round's music asks for the quieter lobby loop after the late game and for the finale once a runner is in the
  * End, and for nothing once the round is over.</li>
  * </ul>
@@ -119,10 +122,8 @@ public final class MomentsClientGameTest implements FabricClientGameTest {
             revealTakesOver(c);
             encounterYields(c);
             narrow(c);
+            stopClears(c, world);
             world.getServer().runOnServer(server -> {
-                GameManager.getInstance().stop(server.createCommandSourceStack());
-                // As /hw stop does: a waiting server sends no status on its own.
-                HunterWildcardPackets.syncAll(server);
                 for (String name : List.of("Rival", "Pal", "Ace")) {
                     ServerPlayer bot = server.getPlayerList().getPlayerByName(name);
                     if (bot != null) {
@@ -512,6 +513,40 @@ public final class MomentsClientGameTest implements FabricClientGameTest {
 
     private static boolean overlap(int[] a, int[] b) {
         return a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
+    }
+
+    /**
+     * The round stops while a card's reveal and an encounter card's reveal are on screen, the draw and the fight as the
+     * server reports them. The server ends a running fight before the round's status goes out, so its report comes first.
+     */
+    private static void stopClears(ClientGameTestContext c, TestSingleplayerContext world) {
+        // The revive of the checks before folds away first: a reveal that comes while it shows is left out.
+        c.waitTicks(30);
+        c.runOnClient(client -> {
+            WildcardDrawOverlay.start(WildcardIds.HARVEST);
+            String self = client.player.getGameProfile().name();
+            EncounterClient.accept(fight(4, WildcardIds.WEAPON_OVERHEAT, List.of("Rival"), List.of(self)));
+        });
+        c.waitTicks(3);
+        c.runOnClient(client -> check(GameHud.layoutBoxes().containsKey("reveal") && GameHud.layoutBoxes().containsKey("encounter_reveal"),
+                "Both reveals are on screen before the stop: " + GameHud.layoutBoxes().keySet()));
+        c.runOnClient(client -> EncounterClient.accept(new EncounterPayload(4, "", false, 0, 0, List.of(), List.of(),
+                EncounterPayload.STOPPED)));
+        world.getServer().runOnServer(server -> {
+            GameManager.getInstance().stop(server.createCommandSourceStack());
+            // As /hw stop does: a waiting server sends no status on its own.
+            HunterWildcardPackets.syncAll(server);
+        });
+        waitFor(c, "the round to stop on the client", client -> ClientGameStatus.latest() != null
+                && ClientGameStatus.latest().gameState() != GameState.RUNNING, 40);
+        c.waitTicks(3);
+        c.runOnClient(client -> {
+            Set<String> boxes = GameHud.layoutBoxes().keySet();
+            check(!boxes.contains("reveal") && !boxes.contains("encounter_reveal") && !boxes.contains("encounter"),
+                    "No reveal and no fight's plate stay on screen once the round stops: " + boxes);
+        });
+        c.takeScreenshot("moments-stop-clears");
+        waitFor(c, "the card to fold away with the round", client -> !GameHud.layoutBoxes().containsKey("card"), 40);
     }
 
     private static EncounterPayload fight(int serial, String card, List<String> hunters, List<String> runners) {

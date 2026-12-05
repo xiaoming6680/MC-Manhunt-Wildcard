@@ -153,12 +153,12 @@ The share that drops, the items always kept and the grace time can be changed in
 
 2.0 has 22 wildcards in two decks:
 
-- **Situation cards** (12): one is drawn every few minutes on the wildcard pace and applies to every player. World Tilt and Backrooms! are big events: they are drawn less often, at most once per round, and never while someone is in the End. Each situation card is drawn at most once per cycle; once every drawable situation card has come, a new cycle starts.
+- **Situation cards** (12): one is drawn every few minutes on the wildcard pace and applies to every player. World Tilt and Backrooms are big events: they are drawn less often, at most once per round, and never while someone is in the End. Each situation card is drawn at most once per cycle; once every drawable situation card has come, a new cycle starts.
 - **Encounter cards** (10): one is drawn on the spot when a hunter and a runner see each other within the trigger distance (24 blocks by default) or one hurts the other from any distance, and applies only to the players of that fight. Seeing each other is checked once a second; blocks in the way or an Invisibility effect count as not seeing. Participants within 32 blocks of the two at the start join it, and anyone who later sees a member of the other side within the trigger distance or trades hits with one joins midway. The fight ends when the sides have neither hurt nor seen each other within the trigger distance for 20 seconds, are more than 64 blocks apart, one side has nobody left in the field, or it has lasted 90 seconds; no new fight starts for 90 seconds afterwards. No fight starts while a stalemate duel is being revealed or fought, and a duel that begins ends the running fight. When a member leaves or the fight ends, the card's items are taken back and its effects cleared. The same encounter card is never drawn twice in a row. The **Encounter cards** switch on the Rules page is on by default; with it off, only situation cards are drawn. The arrows on the switch set the trigger distance, at most the join distance (32 blocks by default).
 
 **Adaptive draw** on the rules page is on by default. Runners count as behind when their lives are below half or a runner died in the last 3 minutes; hunters count as behind when no runner died for 5 minutes and the sides are more than 500 blocks apart, or when a runner is in the End. When exactly one side is behind, cards leaning towards it weigh 3 times as much and cards leaning towards the other side a quarter, in both decks. Once the situation cards drawn in the round lean towards one side 2 cards more than towards the other, that side's situation cards weigh a quarter until the count is level again.
 
-| World Tilt | Backrooms! | Supply Drop |
+| World Tilt | Backrooms | Supply Drop |
 | --- | --- | --- |
 | ![World Tilt](screenshot/2.0/world-tilt.webp) | ![Backrooms](screenshot/2.0/backrooms.webp) | ![Supply Drop](screenshot/2.0/supply-drop.webp) |
 
@@ -178,7 +178,7 @@ The share that drops, the items always kept and the grace time can be changed in
 | Situation | Bounty | Neutral | A random runner has a bounty on them for 120 seconds: their live position shows on every other player's compass rail as their face in a magenta frame, and a magenta border runs around their own screen. Surviving it grants an extra life; dying during it ends the card at once |
 | Situation | Silence | Runner | Hunters' tracking compasses stop pointing at runners, the compass rail shows no tracked target and fills with noise, and hunters cannot choose a target; the compasses do not point at a runner's Decoy Signal either, and no Decoy Signal can be placed (the item is kept); everything returns as soon as the card ends |
 | Situation | World Tilt | Neutral | After 30 seconds gravity turns sideways; view and controls turn with it. The countdown shows under the wildcard card (big event) |
-| Situation | Backrooms! | Neutral | Everyone drops into a yellow maze; a false floor takes you back to the Overworld. Every 20 seconds both sides are revealed for 5 seconds, with a countdown under the wildcard card (big event) |
+| Situation | Backrooms | Neutral | Everyone drops into a yellow maze; a false floor takes you back to the Overworld. Every 20 seconds both sides are revealed for 5 seconds, with a countdown under the wildcard card (big event) |
 | Encounter | Wind Charge Brawl | Neutral | Members get Wind Charges at intervals, with stronger blasts |
 | Encounter | Who Are You? | Runner | Members show the default skin, no name tag, and the name "Player" |
 | Encounter | Sneak Freeze | Runner | Sneaking makes you invisible and invulnerable but unable to move; up to 5 seconds, then a 15-second cooldown. The freeze and the cooldown show under the wildcard card |
@@ -394,12 +394,12 @@ Minecraft `26.1–26.2`（2.0）· `1.21.1–1.21.11`（1.4.6）· Fabric · 22 
 
 2.0 共 22 张外卡，分两套：
 
-- **局势卡**（12 张）：按外卡节奏每隔几分钟抽一张，对全体玩家生效。「地动山摇」「后室！」为大事件：抽中概率较低，每局最多一次，有人在末地时不会抽出。每张局势卡在一轮中只抽出一次，所有可抽的局势卡都抽过后开始新一轮。
+- **局势卡**（12 张）：按外卡节奏每隔几分钟抽一张，对全体玩家生效。「地动山摇」「后室」为大事件：抽中概率较低，每局最多一次，有人在末地时不会抽出。每张局势卡在一轮中只抽出一次，所有可抽的局势卡都抽过后开始新一轮。
 - **交战卡**（10 张）：猎人与逃亡者在触发距离内互相看见（默认 24 格），或一方在任意距离对另一方造成伤害时，当场抽一张，只对这场交战的玩家生效。是否互相看见每秒检查一次，方块遮挡视线或带有隐身效果时不算看见。开始时距当事人 32 格以内的参赛者一起加入，之后在触发距离内与对方成员互相看见或交手的玩家中途加入；双方连续 20 秒既没有互相造成伤害、也没有在触发距离内互相看见，或相距超过 64 格、一方没有在场玩家、交战满 90 秒时结束，此后 90 秒内不开始新的交战。僵持决斗揭示或进行期间不开始交战，决斗开始时正在进行的交战随即结束。成员离开交战或交战结束时，交战卡发的物品收回、效果清除。同一张交战卡不会连续抽出。规则页的「交战卡」开关默认开启，关闭后只抽局势卡；开关上的箭头可调整触发距离，不得超过加入交战的距离（默认 32 格）。
 
 规则页的「按局势抽卡」默认开启。逃亡者剩余生命不足一半或 3 分钟内有逃亡者阵亡时，视为逃亡者落后；5 分钟内无逃亡者阵亡且双方相距 500 格以上，或有逃亡者进入末地时，视为猎人落后。只有一方落后时，利于该方的外卡抽中权重乘 3，利于另一方的乘 0.25，两套牌都按此计算。本局已抽出的局势卡中，利于某一方的比利于另一方的多 2 张时，该方局势卡的权重乘 0.25，直至双方张数持平。
 
-| 地动山摇 | 后室！ | 补给空投 |
+| 地动山摇 | 后室 | 补给空投 |
 | --- | --- | --- |
 | ![地动山摇](screenshot/2.0/world-tilt.webp) | ![后室](screenshot/2.0/backrooms.webp) | ![补给空投](screenshot/2.0/supply-drop.webp) |
 
@@ -419,7 +419,7 @@ Minecraft `26.1–26.2`（2.0）· `1.21.1–1.21.11`（1.4.6）· Fabric · 22 
 | 局势卡 | 悬赏 | 中立 | 随机一名逃亡者被悬赏 120 秒，其实时位置以品红框头像标在其他所有玩家的罗盘条上，本人屏幕四周显示品红色边框；存活到悬赏结束获得 1 条额外生命，期间阵亡则外卡立即结束 |
 | 局势卡 | 静默 | 利逃亡者 | 猎人的追踪指南针不再指向逃亡者，罗盘条不显示追踪目标并出现噪点，猎人不能选择追踪目标，指南针也不指向逃亡者放置的假信号，期间也不可放置假信号（道具保留）；外卡结束后立即恢复 |
 | 局势卡 | 地动山摇 | 中立 | 30 秒后重力转向随机水平方向，视角与操作随之翻转；外卡卡片下方显示倒计时（大事件） |
-| 局势卡 | 后室！ | 中立 | 全员掉进黄色迷宫，踩中假地板回到主世界；每 20 秒双方位置暴露 5 秒，外卡卡片下方显示倒计时（大事件） |
+| 局势卡 | 后室 | 中立 | 全员掉进黄色迷宫，踩中假地板回到主世界；每 20 秒双方位置暴露 5 秒，外卡卡片下方显示倒计时（大事件） |
 | 交战卡 | 风弹乱斗 | 中立 | 交战成员定期获得风弹，爆炸更强 |
 | 交战卡 | 你是谁？ | 利逃亡者 | 交战成员显示为默认皮肤、隐藏名牌，名字统一显示为「玩家」 |
 | 交战卡 | 潜行冻结 | 利逃亡者 | 潜行时隐身且无敌但不能移动，每次最多 5 秒，之后冷却 15 秒；外卡卡片下方显示冻结与冷却时间 |

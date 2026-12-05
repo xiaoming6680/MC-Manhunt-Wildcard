@@ -66,8 +66,9 @@ import static com.xiaoming.hunterwildcard.test.ShopTestKit.*;
  * holding the shop key; the shop screen with the fitting offers first; Cloak, Decoy (neither offered nor usable during
  * Silence), a really thrown Flashbang, Slow Splash, the Raid with its choice of runner, Evac; the Supply Flare by a
  * real right-click; a Recall broken by damage and then completed; Extra Life and Team Life; Pick a Wildcard through
- * its list on screen, never with an encounter card, and a flare's alert below the card it plays; bought pearls make no
- * Eye of Ender; an item of another round is deleted.</p>
+ * its list on screen, never with an encounter card, and a flare's alert below the card it plays, whose description
+ * keeps clear of the status card centred under it; bought pearls make no Eye of Ender; an item of another round is
+ * deleted.</p>
  *
  * <p>Between the rounds the config file changes a price and switches a category off; a reload applies both.</p>
  *
@@ -543,7 +544,8 @@ public final class ShopClientGameTest implements FabricClientGameTest {
 
     /**
      * Pick a Wildcard by a real right-click: the list opens on screen, key 1 plays the first card. A Supply Flare called
-     * during the card's reveal raises its alert below the card.
+     * during the card's reveal raises its alert below the card. The card's description keeps clear of the status card by
+     * wrapping narrower under the card, not by moving right into the kill feed's room.
      */
     private static void pickWildcard(ClientGameTestContext c, TestSingleplayerContext world, Bots bots) {
         world.getServer().runOnServer(server -> {
@@ -587,6 +589,14 @@ public final class ShopClientGameTest implements FabricClientGameTest {
         c.waitFor(client -> GameHud.layoutBoxes().containsKey("reveal") && GameHud.layoutBoxes().containsKey("drop_alert"), 40);
         apart(c, "Supply Flare during a reveal", "drop_alert", "reveal");
         apart(c, "Pick a Wildcard", "feed", "reveal");
+        apart(c, "Pick a Wildcard", "status", "reveal_text");
+        c.runOnClient(client -> {
+            int[] text = GameHud.layoutBoxes().get("reveal_text");
+            int[] reveal = GameHud.layoutBoxes().get("reveal");
+            // The middle of the description is the middle of the card and description together.
+            check(Math.abs(2 * text[0] + text[2] - 2 * reveal[0] - reveal[2]) <= 2, "The card's description stays centred under it: "
+                    + java.util.Arrays.toString(text) + " in " + java.util.Arrays.toString(reveal));
+        });
         c.takeScreenshot("shop-flare-reveal");
     }
 

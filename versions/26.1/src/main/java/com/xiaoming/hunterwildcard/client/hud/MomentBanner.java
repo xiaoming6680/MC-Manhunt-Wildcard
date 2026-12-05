@@ -43,8 +43,6 @@ public final class MomentBanner {
     /** How far the band reaches above and below its centre line: the label over it, the line plate under it. */
     private static final int ABOVE = 29;
     private static final int BELOW = 31;
-    /** The panels of the left column, as the frame's boxes name them: the current card, its meters, the status card. */
-    private static final List<String> LEFT_COLUMN = List.of("card", "meters", "status");
     /** The narrowest the band gets beside the left column; with less room it runs across the whole width. */
     private static final int MIN_W = 160;
 
@@ -234,13 +232,7 @@ public final class MomentBanner {
      * the band's height: then just right of the widest such panel, while at least {@value #MIN_W} is left.
      */
     private static int bandLeft(HudFrame f, int bandY) {
-        int left = 0;
-        for (String key : LEFT_COLUMN) {
-            int[] b = f.boxes.get(key);
-            if (b != null && b[1] < bandY + BELOW && b[1] + b[3] > bandY - ABOVE) {
-                left = Math.max(left, b[0] + b[2] + 4);
-            }
-        }
+        int left = f.leftColumnRight(bandY - ABOVE, bandY + BELOW);
         return f.gw - left >= MIN_W ? left : 0;
     }
 

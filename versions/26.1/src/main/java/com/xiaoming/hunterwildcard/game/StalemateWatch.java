@@ -13,7 +13,7 @@ import net.minecraft.world.level.Level;
  * {@link ModConfig#stalemateDuelBlocks} of each other in the overworld or the nether, and starts again whenever a hunter
  * and a runner hurt each other, the two are farther apart, or anyone is in the End (the dragon fight is not a
  * stalemate). Thirty seconds before the end the two are warned; at the end, once no wildcard is being drawn or runs,
- * they go to a duel under the rules of 「决斗！」.
+ * they go to a duel under the rules of 「决斗」.
  */
 public final class StalemateWatch {
     static final int WARNING_SECONDS = 30;

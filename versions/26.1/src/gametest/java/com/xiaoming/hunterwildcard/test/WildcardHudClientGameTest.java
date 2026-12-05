@@ -18,6 +18,8 @@ import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -139,8 +141,31 @@ public final class WildcardHudClientGameTest implements FabricClientGameTest {
             c.runOnClient(client -> check(client.options.renderDistance().get() == 6, "View distance locked to 6 chunks"));
             c.runOnClient(client -> check(!com.xiaoming.hunterwildcard.client.BackroomsClient.isCovered(), "Blackout lifted after arrival"));
             c.runOnClient(client -> check(com.xiaoming.hunterwildcard.client.BackroomsClient.isAmbiencePlaying(), "Backrooms ambience loop is playing"));
+            // The README shows this screenshot: the player lands facing any way, often a wall close by, so turn down the longest corridor
+            // and turn back afterwards, so the rest of the test runs as before.
+            float[] facing = c.computeOnClient(client -> new float[] {client.player.getYRot(), client.player.getXRot()});
+            c.runOnClient(client -> {
+                BlockPos eye = BlockPos.containing(client.player.getEyePosition());
+                Direction longest = Direction.NORTH;
+                int best = -1;
+                for (Direction dir : Direction.Plane.HORIZONTAL) {
+                    int open = 0;
+                    while (open < 48 && client.level.getBlockState(eye.relative(dir, open + 1)).isAir()) open++;
+                    if (open > best) {
+                        best = open;
+                        longest = dir;
+                    }
+                }
+                client.player.setYRot(longest.toYRot());
+                client.player.setXRot(0);
+            });
+            c.waitTicks(5);
             clearChat(c);
             c.takeScreenshot("wildcard-backrooms");
+            c.runOnClient(client -> {
+                client.player.setYRot(facing[0]);
+                client.player.setXRot(facing[1]);
+            });
             stopWildcard(world);
             c.waitFor(client -> client.level != null && !com.xiaoming.hunterwildcard.backrooms.BackroomsDimension.isBackrooms(client.level), 400);
             c.waitTicks(20);

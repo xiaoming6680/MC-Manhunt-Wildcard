@@ -508,7 +508,7 @@ public class WildcardManager {
         return reveal(context, duel);
     }
 
-    /** A stalemate duel that is not going to start forgets its pair, so a later Duel! card picks at random again. */
+    /** A stalemate duel that is not going to start forgets its pair, so a later duel picks at random again. */
     private void forgetStalematePair() {
         if (pendingRule instanceof DuelRule duel) {
             duel.presetPair(null, null);

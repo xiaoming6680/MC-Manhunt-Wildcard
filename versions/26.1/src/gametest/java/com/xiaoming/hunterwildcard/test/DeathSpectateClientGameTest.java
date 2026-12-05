@@ -380,7 +380,7 @@ public final class DeathSpectateClientGameTest implements FabricClientGameTest {
         c.takeScreenshot("eliminated-out-docked");
         world.getServer().runOnServer(server -> GameManager.getInstance().stop(server.createCommandSourceStack()));c.waitTicks(10);
         world.getServer().runOnServer(server -> check(!((DuelRule) GameManager.getInstance().getWildcardManager().registeredRule(WildcardIds.DUEL)).hasPresetPair(),
-                "A stalemate duel cut short by the end of the round leaves no pair for a later Duel! card"));
+                "A stalemate duel cut short by the end of the round leaves no pair for a later duel"));
         c.runOnClient(client -> check(!DeathWaitOverlay.isSpectating()&&client.getCameraEntity()==client.player,"Eliminated free spectator clears on round stop"));
     }
 
