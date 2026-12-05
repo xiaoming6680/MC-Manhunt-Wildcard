@@ -20,6 +20,7 @@ import com.xiaoming.hunterwildcard.game.RoundMoments;
 import com.xiaoming.hunterwildcard.network.EncounterPayload;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.team.PlayerRole;
+import com.xiaoming.hunterwildcard.util.HunterWildcardText;
 import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
 import java.util.List;
 import java.util.Set;
@@ -47,6 +48,9 @@ import net.minecraft.world.phys.Vec3;
  * blue swapped for at most two frames, with the punch and the white strike) and throws shards; screenshots across the
  * reveal.</li>
  * <li>A moment that arrives during the reveal waits for it and shows once it is over.</li>
+ * <li>A reveal that starts while a moment is on screen, at any stage (the card's back as it drops, the flip, the
+ * face), takes the screen from it at once, without the band folding; the moment shows again after the reveal. The
+ * slam that starts the round goes at once too.</li>
  * <li>Every turning point from the real server path, in the order a round meets them: the late game, the stalemate
  * warning, the first runner in the Nether, the end portal (the opener's side learns where it is), the End, a runner
  * out and the last runner left. Each band is screenshotted once its title has landed; the heavy ones punch the world
@@ -58,6 +62,8 @@ import net.minecraft.world.phys.Vec3;
  * <li>During a fight (the client side of an encounter): a moment shows below the encounter strip; an encounter card's
  * reveal coming in over a moment takes the screen from it, and the moment shows again after the reveal; a reveal that
  * comes while the player waits to respawn is left out, and not shown after the revive.</li>
+ * <li>In a small window (a GUI 427 and 320 wide) the band keeps clear of the left column: the current card, its
+ * meters and the status card.</li>
  * <li>The round stops while a card's reveal and an encounter card's reveal are on screen: both go with the round at
  * once, the fight's closing plate included, and the card folds away.</li>
  * <li>The round's music asks for the quieter lobby loop after the late game and for the finale once a runner is in the
@@ -113,7 +119,9 @@ public final class MomentsClientGameTest implements FabricClientGameTest {
             waitsForReveal(c);
             moments(c, world);
             yields(c);
+            revealTakesOver(c);
             encounterYields(c);
+            narrow(c);
             stopClears(c, world);
             world.getServer().runOnServer(server -> {
                 for (String name : List.of("Rival", "Pal", "Ace")) {
@@ -211,6 +219,49 @@ public final class MomentsClientGameTest implements FabricClientGameTest {
         waitFor(c, "the band to be gone", client -> MomentBanner.showing().isEmpty(), 10);
     }
 
+    /**
+     * A reveal coming in over a moment (from its first frame, the card's back, or joined later) and over the slam that
+     * starts the round: both go at once, without folding.
+     */
+    private static void revealTakesOver(ClientGameTestContext c) {
+        for (long at : new long[] {0, 120, 600}) {
+            c.runOnClient(client -> MomentBanner.push(RoundMoments.NETHER, ""));
+            waitFor(c, "the nether band", client -> RoundMoments.NETHER.equals(MomentBanner.showing()), 20);
+            c.runOnClient(client -> {
+                MomentBanner.seek(300);
+                WildcardDrawOverlay.seekReveal(at);
+            });
+            c.waitTick();
+            c.runOnClient(client -> check(MomentBanner.showing().isEmpty() && MomentBanner.waiting() == 1
+                            && GameHud.layoutBoxes().containsKey("reveal") && !GameHud.layoutBoxes().containsKey("moment"),
+                    "A moment gives way to a reveal that starts " + at + " ms in and waits: showing '" + MomentBanner.showing()
+                            + "', waiting " + MomentBanner.waiting() + ", " + GameHud.layoutBoxes().keySet()));
+            if (at == 0) {
+                c.runOnClient(client -> WildcardDrawOverlay.seekReveal(60));
+                c.takeScreenshot("moments-reveal-over-moment");
+            }
+            c.runOnClient(client -> WildcardDrawOverlay.seekReveal(100_000));
+            waitFor(c, "the moment to show again after the reveal", client -> RoundMoments.NETHER.equals(MomentBanner.showing()), 40);
+            c.runOnClient(client -> MomentBanner.seek(100_000));
+            waitFor(c, "the band to be gone", client -> MomentBanner.showing().isEmpty(), 10);
+        }
+        c.runOnClient(client -> GameHud.previewSlam());
+        c.waitTicks(1);
+        c.runOnClient(client -> {
+            check(GameHud.layoutBoxes().containsKey("slam"), "The slam shows: " + GameHud.layoutBoxes().keySet());
+            WildcardDrawOverlay.seekReveal(0);
+        });
+        c.waitTick();
+        c.runOnClient(client -> {
+            check(GameHud.layoutBoxes().containsKey("reveal") && !GameHud.layoutBoxes().containsKey("slam"),
+                    "The slam goes at once for a reveal: " + GameHud.layoutBoxes().keySet());
+            WildcardDrawOverlay.seekReveal(60);
+        });
+        c.takeScreenshot("moments-reveal-over-slam");
+        c.runOnClient(client -> WildcardDrawOverlay.seekReveal(100_000));
+        c.waitTicks(10);
+    }
+
     // ---------------------------------------------------------------- B: the turning points
 
     private static void moments(ClientGameTestContext c, TestSingleplayerContext world) {
@@ -246,10 +297,6 @@ public final class MomentsClientGameTest implements FabricClientGameTest {
                 "The round goes on with the last runner"));
     }
 
-    /**
-     * Waits for the band of {@code kind}, screenshots it once its title and line are in, checks its punch of the world,
-     * and closes it.
-     */
     /** The respawn band comes in over a moment on screen (the client side of a death, as the debug page plays it). */
     private static void yields(ClientGameTestContext c) {
         c.runOnClient(client -> MomentBanner.push(RoundMoments.NETHER, ""));
@@ -298,6 +345,10 @@ public final class MomentsClientGameTest implements FabricClientGameTest {
         c.runOnClient(client -> DuelHud.reset());
     }
 
+    /**
+     * Waits for the band of {@code kind}, screenshots it once its title and line are in, checks its punch of the world,
+     * and closes it.
+     */
     private static void band(ClientGameTestContext c, String kind, boolean heavy) {
         waitFor(c, "the " + kind + " band", client -> kind.equals(MomentBanner.showing()), 200);
         c.runOnClient(client -> MomentBanner.seek(900));
@@ -431,6 +482,37 @@ public final class MomentsClientGameTest implements FabricClientGameTest {
             EncounterClient.accept(new EncounterPayload(3, "", false, 0, 0, List.of(), List.of(), EncounterPayload.STOPPED));
             EncounterClient.reset();
         });
+    }
+
+    /** A band in a small window, where the left column reaches into the band's height. */
+    private static void narrow(ClientGameTestContext c) {
+        for (int width : new int[]{1280, 960}) {
+            c.getInput().resizeWindow(width, 720);
+            c.waitTicks(5);
+            c.runOnClient(client -> MomentBanner.push(RoundMoments.LATE_GAME, HunterWildcardText.spec("hud.moment.late_game.line")));
+            waitFor(c, "the band in a " + width + " pixel wide window", client -> RoundMoments.LATE_GAME.equals(MomentBanner.showing()), 40);
+            c.runOnClient(client -> MomentBanner.seek(900));
+            c.waitTicks(2);
+            c.runOnClient(client -> {
+                int[] moment = GameHud.layoutBoxes().get("moment");
+                check(moment != null && GameHud.layoutBoxes().containsKey("status"),
+                        "The band and the status card show in a " + width + " pixel wide window: " + GameHud.layoutBoxes().keySet());
+                for (String key : List.of("card", "meters", "status")) {
+                    int[] panel = GameHud.layoutBoxes().get(key);
+                    check(panel == null || !overlap(panel, moment), "In a " + width + " pixel wide window the band keeps clear of the "
+                            + key + ": " + box(panel) + " " + box(moment));
+                }
+            });
+            c.takeScreenshot("moments-narrow-" + width);
+            c.runOnClient(client -> MomentBanner.seek(100_000));
+            waitFor(c, "the band to be gone", client -> MomentBanner.showing().isEmpty(), 10);
+        }
+        c.getInput().resizeWindow(1920, 1080);
+        c.waitTicks(5);
+    }
+
+    private static boolean overlap(int[] a, int[] b) {
+        return a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
     }
 
     /**

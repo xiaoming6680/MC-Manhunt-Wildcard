@@ -22,7 +22,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  * seconds and closes in three one-frame height steps. In the last five seconds of preparation it returns with a
  * countdown box: each digit lands large and drops back in two-frame steps with one inverted frame, the last one in
  * magenta, ticking. When the round starts running "追猎开始" slams onto the band, large then smaller in two-frame
- * steps, with one inverted frame of the band; in its last four frames the band folds shut onto its centre line.</li>
+ * steps, with one inverted frame of the band; in its last four frames the band folds shut onto its centre line. A
+ * situation card's reveal coming in takes the screen from the slam: it goes at once, without folding.</li>
  * <li>Result: when the round ends with a winner, a slab in the winning team's colour opens from the centre
  * fast-then-slow (two inverted frames), the title appears on it, then the reason, and after 2.4 s the key to open
  * the round report, lime for one frame. It stays until the round leaves the ending phase, then folds shut onto its
@@ -129,6 +130,10 @@ final class Banners {
 
     /** Countdown in the last seconds of preparation; the result once the round details name a winner. */
     static void tick(HudFrame f) {
+        long ft = f.now - slamAt;
+        if (ft >= 0 && ft < SLAM_MS && WildcardDrawOverlay.revealing(f.now)) {
+            slamAt = -100_000L;
+        }
         if (f.state == GameState.PREPARING && mode != Mode.COUNT) {
             long left = GameHud.PHASE.left(f.now);
             if (left >= 0 && left <= COUNT_MS) {
@@ -283,6 +288,7 @@ final class Banners {
         if (sy <= 0) {
             return;
         }
+        f.box("slam", 0, Math.round(bandY - 16 * sy), f.gw, Math.max(1, Math.round(32 * sy)));
         g.pose().pushMatrix();
         g.pose().translate(0.0F, bandY);
         g.pose().scale(1.0F, sy);

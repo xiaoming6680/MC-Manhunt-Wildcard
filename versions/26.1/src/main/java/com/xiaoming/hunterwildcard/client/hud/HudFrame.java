@@ -69,7 +69,10 @@ final class HudFrame {
      */
     int revealRight;
     int revealBottom;
-    /** The main panels drawn this frame as {x, y, w, h}, for the layout checks of the client tests. */
+    /**
+     * The main panels drawn this frame as {x, y, w, h}: for the layout checks of the client tests, and for the
+     * turning-point band, which keeps clear of the left column's panels.
+     */
     final Map<String, int[]> boxes = new LinkedHashMap<>();
     /** The tracking target {@link TopRail} drew this frame (null for none) and its chips' keys, for the client tests. */
     GameHud.TrackMark track;
