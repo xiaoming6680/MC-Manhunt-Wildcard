@@ -51,10 +51,10 @@ import static com.xiaoming.hunterwildcard.test.ShopTestKit.*;
  * <p>Round 1, the test client is a runner with one life, with a runner teammate, against three hunters: the smaller
  * side earns 1.5 times the points, a hunter's runner kills pay 5, 4, 3, 3 and a runner's death pays every hunter; side,
  * player and side limits; the Pulse and its shared cooldown; the quick-buy hint bought by holding the shop key; the
- * shop screen with the fitting offers first; Cloak, Decoy, a really thrown Flashbang, Slow Splash, the Raid with its
- * choice of runner, Evac; the Supply Flare by a real right-click; a Recall broken by damage and then completed; Extra
- * Life and Team Life; Pick a Wildcard through its list on screen, never with an encounter card; bought pearls make no
- * Eye of Ender; an item of
+ * shop screen with the fitting offers first; Cloak, Decoy (neither offered nor usable during Silence), a really thrown
+ * Flashbang, Slow Splash, the Raid with its choice of runner, Evac; the Supply Flare by a real right-click; a Recall
+ * broken by damage and then completed; Extra Life and Team Life; Pick a Wildcard through its list on screen, never
+ * with an encounter card; bought pearls make no Eye of Ender; an item of
  * another round is deleted.</p>
  *
  * <p>Between the rounds the config file changes a price and switches a category off; a reload applies both.</p>
@@ -294,13 +294,31 @@ public final class ShopClientGameTest implements FabricClientGameTest {
         c.waitFor(client -> !hasBar("cloak", ShopPayloads.State.TIMER), 20);
     }
 
-    /** The hunters' compasses place the client at its Decoy until a hunter comes close to it. */
+    /**
+     * The hunters' compasses place the client at its Decoy until a hunter comes close to it. During Silence the
+     * compasses track nobody: the Decoy is not offered then, and using it is refused with the item kept.
+     */
     private static void decoy(ClientGameTestContext c, TestSingleplayerContext world, Bots bots) {
         AtomicReference<BlockPos> spot = new AtomicReference<>();
         world.getServer().runOnServer(server -> {
             GameManager manager = GameManager.getInstance();
             ServerPlayer runner = player(server);
             bought(manager.buy(runner, "decoy"), "decoy");
+            runner.addEffect(new MobEffectInstance(MobEffects.GLOWING, 100, 0));
+            manager.getCompassTracker().silence(server, 100);
+            check(use(runner, ShopItems.DECOY) == InteractionResult.FAIL, "The Decoy cannot be used during Silence");
+            check(count(runner, ShopItems.DECOY) == 1 && manager.getShopEffects().decoyOf(runner.getUUID()) == null,
+                    "A Decoy refused during Silence is kept and places nothing");
+        });
+        // Glowing makes the Cloak and the Decoy fit; during Silence only the Cloak is offered.
+        c.waitFor(client -> ClientShop.fits().contains("cloak"), 40);
+        c.runOnClient(client -> check(!ClientShop.fits().contains("decoy"), "The Decoy is not offered during Silence: "
+                + ClientShop.fits()));
+        world.getServer().runOnServer(server -> {
+            GameManager manager = GameManager.getInstance();
+            ServerPlayer runner = player(server);
+            runner.removeEffect(MobEffects.GLOWING);
+            manager.getCompassTracker().endSilence();
             check(works(use(runner, ShopItems.DECOY)), "The Decoy works");
             GlobalPos decoy = manager.getShopEffects().decoyOf(runner.getUUID());
             check(decoy != null && decoy.pos().equals(runner.blockPosition()), "The Decoy stands where it was placed: " + decoy);
