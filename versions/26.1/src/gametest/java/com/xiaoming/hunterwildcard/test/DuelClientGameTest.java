@@ -3,6 +3,7 @@ package com.xiaoming.hunterwildcard.test;
 import com.xiaoming.hunterwildcard.client.ClientGameStatus;
 import com.xiaoming.hunterwildcard.client.console.ClientPoints;
 import com.xiaoming.hunterwildcard.client.console.Ui;
+import com.xiaoming.hunterwildcard.client.hud.CombatFeed;
 import com.xiaoming.hunterwildcard.client.hud.GameHud;
 import com.xiaoming.hunterwildcard.client.hud.KillFlash;
 import com.xiaoming.hunterwildcard.client.hud.MomentBanner;
@@ -106,14 +107,30 @@ public final class DuelClientGameTest implements FabricClientGameTest {
             });
             // The reveal of the card (1.75 s) is over by then; the countdown runs 5 s.
             c.waitTicks(40);
-            // The README shows the next two screenshots: the setup's messages and toasts would only cover the arena.
+            // The README shows the next two screenshots: the setup's messages and toasts would only cover the arena, and
+            // the points toast for the diamonds' advancement (below) would be caught sliding out past the right edge.
             c.runOnClient(client -> {
                 client.gui.getChat().clearMessages(false);
                 client.getToastManager().clear();
+                CombatFeed.clear();
+            });
+            c.waitTicks(2);
+            // The countdown band runs across the upper third: the card's description rolls up under it.
+            int[] foldedCard = c.computeOnClient(client -> {
+                int[] card = GameHud.layoutBoxes().get("card");
+                int[] band = GameHud.layoutBoxes().get("duel_band");
+                check(card != null && band != null && card[1] + card[3] <= band[1], "Under the duel's band the card keeps above it: "
+                        + (card == null ? "none" : java.util.Arrays.toString(card)) + " " + (band == null ? "none" : java.util.Arrays.toString(band)));
+                return card.clone();
             });
             c.takeScreenshot("duel-countdown");
             c.runOnClient(client -> check(RoundMusic.wanted() == MusicDirector.Scene.DUEL, "A fighter hears the duel's music in the countdown"));
             c.waitTicks(90);
+            c.runOnClient(client -> {
+                int[] card = GameHud.layoutBoxes().get("card");
+                check(card != null && card[3] > foldedCard[3], "The card's description unrolls once the band is gone: "
+                        + (card == null ? "none" : java.util.Arrays.toString(card)) + " after " + java.util.Arrays.toString(foldedCard));
+            });
             c.takeScreenshot("duel-fight");
             c.runOnClient(client -> check(RoundMusic.wanted() == MusicDirector.Scene.DUEL, "A fighter hears the duel's music in the fight"));
             // A turning point during the fight shows below the duel's bar at the top.

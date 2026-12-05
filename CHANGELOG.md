@@ -44,7 +44,7 @@ For Minecraft **26.1–26.2** only; 1.21.x stays on 1.4.6.
 ### Against stalling
 
 - **Stalemate duel.** When the nearest hunter and runner stay within 200 blocks of each other in the Overworld or the Nether for 180 seconds without hurting each other, the two get the same kit (full iron armour, iron sword, shield, bow with 16 arrows and 8 steak) and go to a duel in a floating arena; both are warned 30 seconds before. The count starts again when they fight, when they are more than 200 blocks apart or when someone is in the End; while a situation card is being revealed or runs, the duel waits until it ends.
-- In the duel, the two count down for 5 seconds on start pads at opposite sides, then fight for up to 90 seconds; time running out is a draw. The floor collapses ring by ring, and falling off loses the duel. The loser loses a life but keeps their items and respawns where they stood before the duel; a winning runner gains a life. Both get their own items back when they leave the arena. Everyone else can press **V** to watch from the stands. A win pays 5 points and a loss 2. The duel belongs to neither deck and is never drawn.
+- In the duel, the two count down for 5 seconds on start pads at opposite sides, then fight for up to 90 seconds; time running out is a draw. While the countdown band shows, the top-left wildcard card folds to its title bar and unfolds once the fight starts. The floor collapses ring by ring, and falling off loses the duel. The loser loses a life but keeps their items and respawns where they stood before the duel; a winning runner gains a life. Both get their own items back when they leave the arena. Everyone else can press **V** to watch from the stands. A win pays 5 points and a loss 2. The duel belongs to neither deck and is never drawn.
 - **Late stage.** 45 minutes into a round, the round enters its late stage until it ends: blazes and endermen killed by runners always drop a blaze rod or an ender pearl, the hunters' tracking compasses update every second, and wildcards come twice as often.
 - The seconds, blocks and minutes can be changed in `config/hunterwildcard.json` (`stalemateDuelSeconds`, `stalemateDuelBlocks`, `lateGameMinutes`); 0 seconds or 0 minutes switches that part off.
 
@@ -116,7 +116,7 @@ Install the 2.0 file for your exact Minecraft version on both the client and the
 ### 防止拖延
 
 - **僵持决斗**：最近的猎人与逃亡者在主世界或下界相距 200 格以内、连续 180 秒互不造成伤害时，二人换上同一套装备（全套铁甲、铁剑、盾、弓与 16 支箭、8 块牛排）进入悬浮擂台决斗；计时结束前 30 秒双方收到提醒。双方交手、相距超过 200 格或有人进入末地时重新计时；有局势卡正在揭晓或生效时，决斗推迟到其结束后。
-- 决斗中，两人在两侧出生台上倒计时 5 秒，随后最多交战 90 秒，超时为平局。擂台地面逐圈塌落，掉下即判负。败者失去 1 条生命，但保留物品并在决斗前的位置复活；逃亡者获胜时增加 1 条生命。离开擂台时两人取回原有物品。其他玩家可按 **V** 进入看台观战。胜者得 5 分，败者得 2 分。决斗不属于任何一套外卡，不会被抽出。
+- 决斗中，两人在两侧出生台上倒计时 5 秒，随后最多交战 90 秒，超时为平局。倒计时横幅显示期间，左上外卡卡片收起说明、只留标题栏，开打后重新展开。擂台地面逐圈塌落，掉下即判负。败者失去 1 条生命，但保留物品并在决斗前的位置复活；逃亡者获胜时增加 1 条生命。离开擂台时两人取回原有物品。其他玩家可按 **V** 进入看台观战。胜者得 5 分，败者得 2 分。决斗不属于任何一套外卡，不会被抽出。
 - **收束阶段**：对局进行 45 分钟后进入收束阶段，持续至本局结束：逃亡者击杀的烈焰人必定掉落烈焰棒、末影人必定掉落末影珍珠，猎人的追踪指南针每秒刷新，外卡间隔减半。
 - 秒数、距离与分钟数可在 `config/hunterwildcard.json` 中调整（`stalemateDuelSeconds`、`stalemateDuelBlocks`、`lateGameMinutes`），秒数或分钟数设为 0 即关闭该项。
 

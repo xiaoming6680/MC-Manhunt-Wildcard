@@ -37,7 +37,9 @@ import net.minecraft.client.resources.sounds.SoundInstance;
  * and a fuse of the time left along the bottom. The head slides in from the left fast-then-slow as the reveal leaves,
  * paper for its first frame, and the body unrolls under it in three one-frame steps; at the end the body rolls up
  * and the head leaves to the left in steps. It sits left of the rail and chips when there is room, otherwise below
- * them.</li>
+ * them. While a duel's band runs across the upper third of the screen (the countdown, the slam of the fight and the
+ * bar sliding up), the body rolls up into the head the same way and unrolls once the band is gone; the panels below
+ * keep their place, so none of them moves up under the band.</li>
  * </ul>
  */
 public final class WildcardDrawOverlay {
@@ -84,6 +86,9 @@ public final class WildcardDrawOverlay {
     private static int cardTotalSeconds;
     /** When the current card entered its last ten seconds. */
     private static long urgentAt = -100_000L;
+    /** Whether a duel's band holds the upper third of the screen, and since when: the card's body rolls up under it. */
+    private static boolean folded;
+    private static long foldedAt = -100_000L;
     private static int lastDigit = -1;
     /** The riser under the countdown, and the draw (its deadline) it rises to. */
     private static SoundInstance riser;
@@ -148,6 +153,8 @@ public final class WildcardDrawOverlay {
         introDescription = "";
         cardTotalSeconds = 0;
         lastDigit = -1;
+        folded = false;
+        foldedAt = -100_000L;
         Sfx.stop(riser);
         riser = null;
         riserFor = -1L;
@@ -266,10 +273,22 @@ public final class WildcardDrawOverlay {
             long headOut = hideDt - 3 * Math.round(Ui.FRAME_MS);
             x = inset - Math.round(headOut < 0 ? 0.0F : Ui.steps(headOut, 1, 20.0F, 60.0F, 200.0F));
         }
+        // A duel's band runs across the upper third and would cover the description: the body rolls up under it and
+        // unrolls after. A player waiting to respawn sees the death band instead, so their card stays open.
+        boolean band = DuelHud.bandShown(f.now) && !DeathWaitOverlay.bandShown(f);
+        if (band != folded) {
+            folded = band;
+            foldedAt = f.now;
+        }
+        long foldDt = f.now - foldedAt;
+        float fold = folded ? Ui.steps(foldDt, 1, 0.6F, 0.25F, 0.0F) : Ui.steps(foldDt, 1, 0.0F, 0.35F, 0.7F, 1.0F);
+        open = Math.min(open, fold);
+        // The panels below keep the open card's height, so they do not move up under the band.
         f.leftBottom = y + h;
         f.cardX = x;
         f.cardW = cw;
-        f.box("card", Math.max(x, inset), y, cw, h);
+        // What the band leaves of the card, for the layout checks; the whole card when no band runs.
+        f.box("card", Math.max(x, inset), y, cw, HEAD_H + Math.round(bodyH * fold));
         long rem = GameHud.CARD_END.left(f.now);
         boolean urgent = rem >= 0 && rem < 10_000;
         if (urgent && urgentAt < cardFrom) {
