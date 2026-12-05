@@ -18,6 +18,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  * slab slides in from the left fast-then-slow with the card's icon and name, under an ink tag naming the deck. It holds
  * for a second and a half and folds in three steps. While a situation card's reveal is on screen too, the band runs
  * below that card instead; it never runs above the top of the centre column (the strip, a duel's bar, the out plate).
+ * In a small window, where it would cover a panel of the left column, the slab lands just right of that panel.
  * A player waiting to respawn keeps the death band: a reveal that comes while it shows is left out, not shown late.
  * A turning point on screen gives way to the reveal ({@link MomentBanner}).</li>
  * <li>Strip, while the fight runs: centred under the compass rail and its chips, within their width, so it never runs
@@ -32,6 +33,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  */
 public final class EncounterHud {
     private static final long REVEAL_HOLD_MS = 1500L;
+    /** The narrowest the reveal's slab gets beside the left column in a small window; with less room it stays centred. */
+    private static final int MIN_SIDE_SLAB = 120;
     private static final long END_HOLD_MS = 1600L;
     private static final int STRIP_H = 14;
     private static final int FUSE_H = 3;
@@ -152,7 +155,14 @@ public final class EncounterHud {
         if (h <= 0) {
             return;
         }
+        // In a small window, where the slab and its tag would cover a panel of the left column, they land just right
+        // of it, narrower when the room asks for it.
+        int left = f.leftColumnRight(bandY - sh / 2 - 12, bandY + sh / 2);
         int target = Math.round(f.gw / 2.0F - sw / 2.0F);
+        if (target < left && f.gw - left - 4 >= MIN_SIDE_SLAB) {
+            sw = Math.min(sw, f.gw - left - 4);
+            target = left;
+        }
         int sx = Math.round(-sw - 12 + (target + sw + 12) * Ui.remain(dt, 0.7));
         int sy = bandY - h / 2;
         Ui.slab(g, sx, sy, sw, h, Ui.MAG);

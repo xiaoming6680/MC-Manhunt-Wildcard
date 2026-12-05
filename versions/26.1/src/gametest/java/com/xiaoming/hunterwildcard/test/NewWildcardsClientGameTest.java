@@ -32,7 +32,9 @@ import com.xiaoming.hunterwildcard.wildcard.rules.RubberBandRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.SignpostRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.UnderdogRule;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
@@ -647,7 +649,8 @@ public final class NewWildcardsClientGameTest implements FabricClientGameTest {
 
     /**
      * The new cards' own HUD in real rounds, saved as screenshots. As the runner: the exposure scan's corner brackets
-     * and own mark, the bounty's screen edge, and an encounter's reveal, panel and end stamp. As the hunter: the exposed
+     * and own mark, the bounty's screen edge, and an encounter's reveal, panel and end stamp; the bounty's description
+     * and the encounter's slab keep clear of the left column in this small window. As the hunter: the exposed
      * runner on the rail, the bounty runner's face, the silenced compass's static and chip, and regroup's rally point at
      * the hunter nearer to the runner, with the move there once the delay runs out.
      */
@@ -659,6 +662,8 @@ public final class NewWildcardsClientGameTest implements FabricClientGameTest {
         quiet(c);
         c.takeScreenshot("exposure-runner-scan");
         world.getServer().runOnServer(server -> start(server, WildcardIds.BOUNTY));
+        c.waitFor(client -> GameHud.layoutBoxes().containsKey("reveal_text"), 60);
+        c.runOnClient(client -> clearOfLeftColumn("reveal_text"));
         c.waitFor(client -> CardHints.first(CardHintsPayload.BOUNTY_SELF) != null, 60);
         c.waitTicks(10);
         quiet(c);
@@ -667,6 +672,7 @@ public final class NewWildcardsClientGameTest implements FabricClientGameTest {
                 .forceStart(roundContext(server), WildcardIds.BLOOD_RAGE, List.of(player(server), other.get())), "The fight starts"));
         c.waitFor(client -> !EncounterClient.memberCard().isEmpty(), 40);
         c.waitTicks(8);
+        c.runOnClient(client -> clearOfLeftColumn("encounter_reveal"));
         quiet(c);
         c.takeScreenshot("encounter-reveal");
         c.waitTicks(40);
@@ -1051,6 +1057,18 @@ public final class NewWildcardsClientGameTest implements FabricClientGameTest {
     private static int amplifier(LivingEntity entity, Holder<MobEffect> effect) {
         MobEffectInstance instance = entity.getEffect(effect);
         return instance == null ? -1 : instance.getAmplifier();
+    }
+
+    /** The part {@code key} of the last drawn frame is on screen beside the status card and covers no panel of the left column. */
+    private static void clearOfLeftColumn(String key) {
+        Map<String, int[]> boxes = GameHud.layoutBoxes();
+        int[] box = boxes.get(key);
+        check(box != null && boxes.containsKey("status"), "The " + key + " and the status card are on screen: " + boxes.keySet());
+        for (String panel : List.of("card", "meters", "status")) {
+            int[] b = boxes.get(panel);
+            check(b == null || !ShopTestKit.overlap(box, b),
+                    "The " + key + " " + Arrays.toString(box) + " keeps clear of the " + panel + " " + Arrays.toString(b));
+        }
     }
 
     private static void check(boolean ok, String message) {

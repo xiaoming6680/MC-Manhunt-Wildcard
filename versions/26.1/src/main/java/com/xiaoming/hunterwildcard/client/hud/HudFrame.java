@@ -7,6 +7,7 @@ import com.xiaoming.hunterwildcard.game.GameState;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets.SyncConfigPayload;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
@@ -103,6 +104,25 @@ final class HudFrame {
 
     void box(String key, int x, int y, int w, int h) {
         boxes.put(key, new int[]{x, y, w, h});
+    }
+
+    /** The panels of the left column, as the boxes name them: the current card, its meters, the status card. */
+    private static final List<String> LEFT_COLUMN = List.of("card", "meters", "status");
+
+    /**
+     * Just right of the widest panel of the left column drawn so far this frame that reaches into the rows from
+     * {@code top} to {@code bottom}, 4 pixels off; 0 when none does. Parts drawn over the play area that would cover such
+     * a panel in a small window start here instead.
+     */
+    int leftColumnRight(int top, int bottom) {
+        int right = 0;
+        for (String key : LEFT_COLUMN) {
+            int[] b = boxes.get(key);
+            if (b != null && b[1] < bottom && b[1] + b[3] > top) {
+                right = Math.max(right, b[0] + b[2] + 4);
+            }
+        }
+        return right;
     }
 
     static HudFrame capture(GuiGraphicsExtractor g, Minecraft mc, float scale) {

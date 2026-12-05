@@ -24,7 +24,8 @@ import net.minecraft.client.resources.sounds.SoundInstance;
  * starts with the first digit and stops if the countdown goes away without a draw.</li>
  * <li>Reveal (centre slot, on the draw packet): the card drops in fast-then-slow with one lime band frame and a
  * four-frame magenta outline, flips in one-frame width steps from its striped back ("?") to the lime face (name,
- * lean, big-event mark) and shows the whole description below. The face is the hit: the impact sounds, the world
+ * lean, big-event mark) and shows the whole description below; in a small window, where it would cover a panel of
+ * the left column, the description moves just right of that panel. The face is the hit: the impact sounds, the world
  * punches in and shakes ({@link ScreenFx}), burns out to white on one frame and turns red for blue for two (the
  * rules just changed; both only with one-frame flashes allowed), and shards in the HUD's and the sides' colours fly
  * off the card, slowing and falling, for about half a second. The face holds until the server activates the card
@@ -54,6 +55,11 @@ public final class WildcardDrawOverlay {
      * longer ones lost their ending. Past this many lines it is cut after all; none is (CardTextAssertions).
      */
     private static final int MAX_LINES = 12;
+    /**
+     * The narrowest the reveal's description gets beside the left column in a small window; with less room it stays
+     * centred under the card.
+     */
+    private static final int MIN_SIDE_TEXT = 120;
     /** From the draw packet to the frame the card shows its face: six frames of drop, three of flip. */
     static final long FACE_MS = Math.round(9 * Ui.FRAME_MS);
     /** How long the world moves after the face. */
@@ -439,14 +445,34 @@ public final class WildcardDrawOverlay {
             }
             y = Math.round(baseY - (1 - sy) * 30);
         }
-        // The settled card and its description, so the right-hand column can keep clear of them.
-        List<String> lines = descriptionLines(f, I18n.get(HunterWildcardText.wildcardDescriptionKey(revealId)));
-        int half = Math.max(cw, descriptionWidth(font, lines)) / 2 + 3;
-        int bottom = baseY + CARD_H + (lines.isEmpty() ? 0 : 3 + descriptionHeight(lines));
+        // The settled card and its description, so the right-hand column can keep clear of them. In a small window,
+        // where the description would cover a panel of the left column, it moves right of that panel, wrapped to the
+        // room left there.
+        String text = I18n.get(HunterWildcardText.wildcardDescriptionKey(revealId));
+        List<String> lines = descriptionLines(f, text);
+        int top = baseY + CARD_H + 3;
+        float textMid = f.gw / 2.0F;
+        int left = lines.isEmpty() ? 0 : f.leftColumnRight(top, top + descriptionHeight(lines));
+        if (textMid - descriptionWidth(font, lines) / 2.0F < left && f.gw - left - 14 >= MIN_SIDE_TEXT) {
+            // As close under the card as the panel allows.
+            lines = Ui.wrap(font, text, Math.min(f.gw - left - 14, 240), MAX_LINES);
+            textMid = Math.max(textMid, left + descriptionWidth(font, lines) / 2.0F);
+        }
         int center = Math.round(f.gw / 2.0F);
-        f.revealRight = Math.max(f.revealRight, center + half);
+        int boxLeft = center - cw / 2 - 3;
+        int boxRight = center + cw / 2 + 3;
+        int bottom = baseY + CARD_H;
+        if (!lines.isEmpty()) {
+            int dw = descriptionWidth(font, lines);
+            int dx = Math.round(textMid - dw / 2.0F);
+            bottom = top + descriptionHeight(lines);
+            boxLeft = Math.min(boxLeft, dx - 3);
+            boxRight = Math.max(boxRight, dx + dw + 3);
+            f.box("reveal_text", dx, top, dw, bottom - top);
+        }
+        f.revealRight = Math.max(f.revealRight, boxRight);
         f.revealBottom = Math.max(f.revealBottom, bottom);
-        f.box("reveal", center - half, baseY, 2 * half, bottom - baseY);
+        f.box("reveal", boxLeft, baseY, boxRight - boxLeft, bottom - baseY);
         if (Ui.first(rt, 4)) {
             Ui.frame(g, Math.round(f.gw / 2.0F - cw / 2.0F) - 3, y - 4, cw, CARD_H, Ui.MAG);
         }
@@ -464,7 +490,7 @@ public final class WildcardDrawOverlay {
         }
         g.pose().popMatrix();
         if (face && rt <= duration) {
-            description(f, lines, y + CARD_H + 3);
+            description(f, lines, y + CARD_H + 3, textMid);
         }
         shards(f, rt - FACE_MS, Math.round(f.gw / 2.0F), y + CARD_H / 2, cw);
     }
@@ -554,14 +580,15 @@ public final class WildcardDrawOverlay {
         return 2 + lines.size() * 10;
     }
 
-    private static void description(HudFrame f, List<String> lines, int top) {
+    /** The description's plate and lines, centred on {@code mid}. */
+    private static void description(HudFrame f, List<String> lines, int top, float mid) {
         if (lines.isEmpty()) {
             return;
         }
         int dw = descriptionWidth(f.font, lines);
-        Ui.plate(f.g, Math.round(f.gw / 2.0F - dw / 2.0F), top, dw, descriptionHeight(lines), Ui.alpha(Ui.INK, 0.82F), 2);
+        Ui.plate(f.g, Math.round(mid - dw / 2.0F), top, dw, descriptionHeight(lines), Ui.alpha(Ui.INK, 0.82F), 2);
         for (int i = 0; i < lines.size(); i++) {
-            Ui.textCentered(f.g, f.font, lines.get(i), f.gw / 2, top + 2 + i * 10, Ui.PAPER, true);
+            Ui.textCentered(f.g, f.font, lines.get(i), Math.round(mid), top + 2 + i * 10, Ui.PAPER, true);
         }
     }
 }
