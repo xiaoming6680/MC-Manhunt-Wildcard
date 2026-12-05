@@ -146,6 +146,24 @@ public final class WildcardDrawOverlay {
         hitPlayed = true;
     }
 
+    /**
+     * The round stopped or ended: a reveal still on screen goes at once, with its impact and the riser, and the current
+     * card folds away. The server cancels a drawn card that has not started yet.
+     */
+    static void roundLeft(long now) {
+        revealId = "";
+        revealAt = -100_000L;
+        introArrivedAt = -1L;
+        lastDigit = -1;
+        hitPlayed = true;
+        Sfx.stop(riser);
+        riser = null;
+        if (introVisible && !introHiding) {
+            introHiding = true;
+            cardHideAt = now;
+        }
+    }
+
     /** True while the riser under the countdown plays; for the tests. */
     public static boolean riserPlaying() {
         return Sfx.playing(riser);

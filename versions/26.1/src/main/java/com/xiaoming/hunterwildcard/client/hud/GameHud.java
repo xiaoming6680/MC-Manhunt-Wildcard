@@ -266,6 +266,10 @@ public final class GameHud {
         if (to != GameState.RUNNING) {
             TopRail.roundLeft();
             MomentBanner.clear();
+            // A card's reveal, a fight's reveal and its closing plate go with the round; the card folds away.
+            WildcardDrawOverlay.roundLeft(f.now);
+            EncounterClient.reset();
+            EncounterHud.reset();
         }
     }
 }
