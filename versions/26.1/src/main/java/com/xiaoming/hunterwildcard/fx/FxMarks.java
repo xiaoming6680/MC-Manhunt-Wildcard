@@ -18,8 +18,8 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.Level;
 
 /**
- * Entities a card currently marks, for clients to draw on them: a fused item, a lethal player, a glowing player with
- * the reason they glow.
+ * Entities a card currently marks, for clients to draw on them: a fused item, a player in Last Stand, a glowing player
+ * with the reason they glow.
  *
  * <p>Marks are short and refreshed by the card while it applies them, like the cards' status effects: whatever a
  * missed cleanup leaves behind runs out by itself. Clients get the whole set of their dimension when a mark appears or
@@ -58,7 +58,7 @@ public final class FxMarks {
         put(item, FxMarksPayload.BOMB, fuseLeft, fuseTotal, BOMB_COLOR, "");
     }
 
-    /** A player whose hits are lethal, for the next {@code ticks}. */
+    /** A player in Last Stand (hitting harder), for the next {@code ticks}. */
     public static void rage(ServerPlayer player, int ticks) {
         put(player, FxMarksPayload.RAGE, ticks, 0, RAGE_COLOR, "");
     }

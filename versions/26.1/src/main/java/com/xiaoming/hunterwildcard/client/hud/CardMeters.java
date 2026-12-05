@@ -11,7 +11,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
  * Meters of the wildcards that leave each player something to count, stacked under the current wildcard card below
- * the weapon heat ({@link EffectPanels}): Last Stand's lethal band, Shadow Step's blinks with the time to the next one,
+ * the weapon heat ({@link EffectPanels}): Last Stand's damage band, Shadow Step's blinks with the time to the next one,
  * Sneak Vanish's vanish and cooldown, and the countdowns that used to tick in the action bar (World Tilt, the Backrooms
  * reveal, the airdrop). The server sends a meter when it changes and once a second; the timers run on here in between.
  *
@@ -185,7 +185,7 @@ public final class CardMeters {
             return;
         }
         if (band) {
-            lethalBand(f, x, y, w, sinceOpen);
+            rageBand(f, x, y, w, sinceOpen);
             return;
         }
         Ui.plate(g, x - 5, y - 13, w + 10, HEIGHT, Ui.alpha(Ui.INK, 0.7F), 3);
@@ -296,7 +296,7 @@ public final class CardMeters {
      * Last Stand: a magenta band, inverted (paper with magenta text) for its first open frame, which shakes in; a line
      * under it beats once a second, as the heartbeat heard when it began.
      */
-    private static void lethalBand(HudFrame f, int x, int y, int w, long sinceOpen) {
+    private static void rageBand(HudFrame f, int x, int y, int w, long sinceOpen) {
         GuiGraphicsExtractor g = f.g;
         String text = HudLayout.tr("hud2.meter.blood_rage");
         boolean marked = Ui.first(sinceOpen);

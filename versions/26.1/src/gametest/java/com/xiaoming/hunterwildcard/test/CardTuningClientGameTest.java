@@ -322,21 +322,30 @@ public final class CardTuningClientGameTest implements FabricClientGameTest {
     private static void bloodRage(MinecraftServer server) {
         ServerPlayer attacker = TestBots.add(server, "BrHunter", PlayerRole.HUNTER, home(server));
         ServerPlayer target = TestBots.add(server, "BrRunner", PlayerRole.RUNNER, home(server).add(2, 0, 0));
-        GameContext context = context(server, new ModConfig(), teams(attacker, target));
+        ModConfig config = new ModConfig();
+        GameContext context = context(server, config, teams(attacker, target));
         BloodRageRule rule = new BloodRageRule();
         try {
+            check(config.bloodRageDamagePercent == 200, "Last Stand doubles the damage by default: " + config.bloodRageDamagePercent);
             rule.onStart(context);
             DamageSource hit = attacker.damageSources().playerAttack(attacker);
             attacker.setHealth(8.5F);
-            check(rule.modifyDamage(context, target, hit, 1.0F) == 1.0F, "Above four hearts a hit keeps its damage");
+            check(rule.modifyDamage(context, target, hit, 4.0F) == 4.0F, "Above four hearts a hit keeps its damage");
             attacker.setHealth(8.0F);
-            check(rule.modifyDamage(context, target, hit, 1.0F) >= 10_000.0F, "At four hearts a hit on an opponent is lethal");
+            float onOpponent = rule.modifyDamage(context, target, hit, 4.0F);
+            check(onOpponent == 8.0F, "At four hearts a hit on an opponent does double damage, not a lethal one: " + onOpponent);
+            // Peaceful test world: a zombie is not created there, an iron golem is.
             ServerLevel level = (ServerLevel) attacker.level();
-            check(rule.modifyDamage(context, mob(level, "zombie"), hit, 1.0F) >= 10_000.0F, "At four hearts a hit on a mob is lethal");
-            check(rule.modifyDamage(context, mob(level, "ender_dragon"), hit, 1.0F) == 1.0F,
+            LivingEntity golem = mob(level, "iron_golem");
+            check(golem != null, "An iron golem can be created in the test world");
+            float onMob = rule.modifyDamage(context, golem, hit, 4.0F);
+            check(onMob == 8.0F, "At four hearts a hit on a mob does double damage: " + onMob);
+            check(rule.modifyDamage(context, mob(level, "ender_dragon"), hit, 4.0F) == 4.0F,
                     "At four hearts a hit on the ender dragon keeps its damage");
+            config.bloodRageDamagePercent = 300;
+            check(rule.modifyDamage(context, target, hit, 4.0F) == 12.0F, "The multiplier follows the config (300 percent triples it)");
             rule.onTick(context, 0);
-            check(amplifier(attacker, MobEffects.GLOWING) >= 0, "A lethal player glows");
+            check(amplifier(attacker, MobEffects.GLOWING) >= 0, "A raging player glows");
             rule.onStop(context);
         } finally {
             drop(server, attacker, target);

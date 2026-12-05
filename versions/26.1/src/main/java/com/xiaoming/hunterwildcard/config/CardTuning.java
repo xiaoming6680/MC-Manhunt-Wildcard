@@ -43,6 +43,7 @@ public final class CardTuning {
             s("progressEnderPearls", c -> c.progressEnderPearls, (c, v) -> c.progressEnderPearls = v, 1, 64),
             s("loanerGearSharpness", c -> c.loanerGearSharpness, (c, v) -> c.loanerGearSharpness = v, 0, 10),
             s("underdogEffectLevel", c -> c.underdogEffectLevel, (c, v) -> c.underdogEffectLevel = v, 1, 10),
+            s("bloodRageDamagePercent", c -> c.bloodRageDamagePercent, (c, v) -> c.bloodRageDamagePercent = v, 100, 1000),
             s("deadlineDurationSeconds", c -> c.deadlineDurationSeconds, (c, v) -> c.deadlineDurationSeconds = v, 10, 3600),
             s("deadlineBlazeRods", c -> c.deadlineBlazeRods, (c, v) -> c.deadlineBlazeRods = v, 1, 64),
             s("deadlineEnderPearls", c -> c.deadlineEnderPearls, (c, v) -> c.deadlineEnderPearls = v, 1, 64),

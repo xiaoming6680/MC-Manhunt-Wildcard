@@ -172,6 +172,8 @@ public class ModConfig {
     public int progressEnderPearls = 12;
     public int loanerGearSharpness = 3;
     public int underdogEffectLevel = 2;
+    /** Last Stand: melee damage at four hearts or less, in percent of the normal hit (200 doubles it). */
+    public int bloodRageDamagePercent = 200;
     public int deadlineDurationSeconds = 180;
     public int deadlineBlazeRods = 2;
     public int deadlineEnderPearls = 4;
