@@ -1,10 +1,12 @@
 package com.xiaoming.hunterwildcard.test;
 
 import com.xiaoming.hunterwildcard.client.ClientGameStatus;
+import com.xiaoming.hunterwildcard.client.console.ClientPoints;
 import com.xiaoming.hunterwildcard.client.console.ConsoleScreen;
 import com.xiaoming.hunterwildcard.client.console.ShopScreen;
 import com.xiaoming.hunterwildcard.client.hud.DeathWaitOverlay;
 import com.xiaoming.hunterwildcard.client.hud.GameHud;
+import com.xiaoming.hunterwildcard.client.hud.ShopHud;
 import com.xiaoming.hunterwildcard.client.render.WorldFxClient;
 import com.xiaoming.hunterwildcard.client.shop.ClientShop;
 import com.xiaoming.hunterwildcard.config.ModConfig;
@@ -210,8 +212,8 @@ final class ShopRoundTwo {
     private static final int MARK_TICKS = 20 * 20;
 
     /**
-     * The client dies: while it waits to respawn, Instant Respawn is offered under the respawn band, and holding the
-     * shop key brings it back at once with the boost.
+     * The client dies: while it waits to respawn, Instant Respawn is offered under the respawn band with the points
+     * held, and holding the shop key brings it back at once with the boost.
      */
     private static void instantRespawn(ClientGameTestContext c, TestSingleplayerContext world, int[] fieldHint) {
         world.getServer().runOnServer(server -> player(server).kill(player(server).level()));
@@ -222,6 +224,8 @@ final class ShopRoundTwo {
             int[] hint = GameHud.layoutBoxes().get("shop_hint");
             check(hint != null && hint[1] < fieldHint[1], "Instant Respawn is offered under the respawn band, above the hint's place"
                     + " in the field: " + java.util.Arrays.toString(hint) + " vs " + java.util.Arrays.toString(fieldHint));
+            check(ShopHud.shownBalance() == ClientPoints.points(), "Instant Respawn shows the points held: "
+                    + ShopHud.shownBalance() + " vs " + ClientPoints.points());
         });
         // The hold is timed in real milliseconds; the respawn countdown is long enough not to come first.
         c.getInput().holdKey(GLFW.GLFW_KEY_B);
