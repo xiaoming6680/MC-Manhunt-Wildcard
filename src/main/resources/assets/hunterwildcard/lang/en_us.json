@@ -1644,6 +1644,7 @@
   "hunterwildcard.hud2.shop.raid.warning.title": "RAID",
   "hunterwildcard.hud2.shop.broken": "%s was interrupted by damage; the item was kept",
   "hunterwildcard.hud2.shop.hint.price": "%s pts",
+  "hunterwildcard.hud2.shop.hint.balance": "You have %s pts",
   "hunterwildcard.hud2.shop.hint.keys": "Hold to buy, tap to open the shop",
   "hunterwildcard.shop.bought.applied": "Bought %s; it takes effect now. %s points left.",
   "hunterwildcard.shop.bought.pending": "Bought %s; you receive it when you respawn. %s points left.",

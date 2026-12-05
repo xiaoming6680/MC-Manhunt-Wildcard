@@ -1,5 +1,6 @@
 package com.xiaoming.hunterwildcard.client.hud;
 
+import com.xiaoming.hunterwildcard.client.console.ClientPoints;
 import com.xiaoming.hunterwildcard.client.console.Icons;
 import com.xiaoming.hunterwildcard.client.console.ShopScreen;
 import com.xiaoming.hunterwildcard.client.console.Ui;
@@ -23,10 +24,10 @@ import net.minecraft.network.chat.Component;
  * breaks turns into a magenta note that shakes.</li>
  * <li>A raid coming at this runner above the crosshair: a magenta slab with the hunter and the seconds left, its
  * edges beating once a second.</li>
- * <li>The quick-buy plate above the hotbar: the offer that helps now, its price, when it helps and the key; holding the
- * key fills the plate's bottom edge in lime, otherwise that edge shows the hint's time left. The answer to a quick
- * purchase takes the plate's place. While this player waits to respawn, Instant Respawn sits under the death band
- * instead.</li>
+ * <li>The quick-buy plate above the hotbar: the offer that helps now, its price with the points this player holds
+ * under it, when it helps and the key; holding the key fills the plate's bottom edge in lime, otherwise that edge
+ * shows the hint's time left. The answer to a quick purchase takes the plate's place. While this player waits to
+ * respawn, Instant Respawn sits under the death band instead.</li>
  * <li>A Flashbang that struck this player whites the screen out and fades over {@link #FLASH_MS}; without flashes
  * the screen greys out instead of turning white.</li>
  * </ul>
@@ -38,6 +39,8 @@ public final class ShopHud {
     private static final float[] OPEN = {0.3F, 0.7F, 1.0F};
     private static final int CHANNEL_W = 150;
     private static final int QUICK_H = 40;
+    /** The points the quick-buy plate showed in the last frame it was drawn in; -1 when it showed none. */
+    private static int shownBalance = -1;
 
     private ShopHud() {
     }
@@ -213,8 +216,14 @@ public final class ShopHud {
 
     // ---------------------------------------------------------------- quick buy
 
+    /** The points the quick-buy plate showed in the last frame it was drawn in; -1 when it showed none. For the tests. */
+    public static int shownBalance() {
+        return shownBalance;
+    }
+
     /** The quick-buy plate, or the answer to a quick purchase, above the hotbar. */
     static void renderQuick(HudFrame f) {
+        shownBalance = -1;
         int bottom = Math.round((f.g.guiHeight() - 72) / HudLayout.scale());
         ClientShop.Result result = ClientShop.result();
         if (result != null && f.now - result.at() < ClientShop.RESULT_MS) {
@@ -238,10 +247,14 @@ public final class ShopHud {
         String name = Component.translatable(offer.nameKey()).getString() + (offer.count() > 1 ? " ×" + offer.count() : "");
         String price = HudLayout.tr("hud2.shop.hint.price", ShopScreen.price(offer));
         String when = Component.translatable(offer.whenKey()).getString();
+        // The points held, under the price: the plate only offers what they pay for, and shows by how much.
+        int points = ClientPoints.points();
+        String balance = HudLayout.tr("hud2.shop.hint.balance", points);
+        // Room for when it helps, 8 px, then the points held, from x + 26 to 6 px before the plate's right edge.
         String key = HunterWildcardKeyBindings.shopKeyName();
         String keys = HudLayout.tr("hud2.shop.hint.keys", key);
         int w = Math.min(f.gw - 20, Math.max(170, Math.max(font.width(name) + font.width(price) + 40,
-                Math.max(font.width(when), font.width(keys) + font.width(key) + 8) + 30)));
+                Math.max(font.width(when) + font.width(balance) + 10, font.width(keys) + font.width(key) + 8) + 30)));
         int x = f.gw / 2 - w / 2;
         int y = bottom - QUICK_H;
         float hold = ClientShop.holdProgress();
@@ -251,7 +264,9 @@ public final class ShopHud {
         Icons.draw(g, offer.icon(), x + 6, y + 5, 2);
         Ui.text(g, font, Ui.fit(font, name, w - 36 - font.width(price)), x + 26, y + 5, Ui.PAPER, true);
         Ui.textRight(g, font, price, x + w - 6, y + 5, Ui.LIME, false);
-        Ui.text(g, font, Ui.fit(font, when, w - 32), x + 26, y + 15, Ui.MUTED, false);
+        Ui.text(g, font, Ui.fit(font, when, w - 40 - font.width(balance)), x + 26, y + 15, Ui.MUTED, false);
+        Ui.textRight(g, font, balance, x + w - 6, y + 15, Ui.PAPER, false);
+        shownBalance = points;
         int kw = font.width(key) + 6;
         Ui.plate(g, x + 26, y + 26, kw, 10, hold > 0 ? Ui.LIME : Ui.PAPER, 1);
         Ui.text(g, font, key, x + 29, y + 27, Ui.INK, false);

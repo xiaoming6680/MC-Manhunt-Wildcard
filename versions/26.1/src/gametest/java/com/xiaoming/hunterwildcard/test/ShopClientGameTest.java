@@ -3,6 +3,7 @@ package com.xiaoming.hunterwildcard.test;
 import com.xiaoming.hunterwildcard.client.console.ClientPoints;
 import com.xiaoming.hunterwildcard.client.console.ShopScreen;
 import com.xiaoming.hunterwildcard.client.hud.GameHud;
+import com.xiaoming.hunterwildcard.client.hud.ShopHud;
 import com.xiaoming.hunterwildcard.client.shop.ClientShop;
 import com.xiaoming.hunterwildcard.client.shop.ShopPickScreen;
 import com.xiaoming.hunterwildcard.config.ModConfig;
@@ -49,13 +50,13 @@ import static com.xiaoming.hunterwildcard.test.ShopTestKit.*;
  * The points shop end to end, over two rounds with stand-in players.
  *
  * <p>Round 1, the test client is a runner with one life, with a runner teammate, against three hunters: the smaller
- * side earns 1.5 times the points, a hunter's runner kills pay 5, 4, 3, 3 and a runner's death pays every hunter; side,
- * player and side limits; the Pulse and its shared cooldown; the quick-buy hint bought by holding the shop key; the
- * shop screen with the fitting offers first; Cloak, Decoy (neither offered nor usable during Silence), a really thrown
- * Flashbang, Slow Splash, the Raid with its choice of runner, Evac; the Supply Flare by a real right-click; a Recall
- * broken by damage and then completed; Extra Life and Team Life; Pick a Wildcard through its list on screen, never
- * with an encounter card, and a flare's alert below the card it plays; bought pearls make no Eye of Ender; an item of
- * another round is deleted.</p>
+ * side earns 1.5 times the points, a hunter's runner kills pay 5, 4, 3, 3 and a runner's death pays every hunter;
+ * side, player and side limits; the Pulse and its shared cooldown; the quick-buy hint with the points held, bought by
+ * holding the shop key; the shop screen with the fitting offers first; Cloak, Decoy (neither offered nor usable during
+ * Silence), a really thrown Flashbang, Slow Splash, the Raid with its choice of runner, Evac; the Supply Flare by a
+ * real right-click; a Recall broken by damage and then completed; Extra Life and Team Life; Pick a Wildcard through
+ * its list on screen, never with an encounter card, and a flare's alert below the card it plays; bought pearls make no
+ * Eye of Ender; an item of another round is deleted.</p>
  *
  * <p>Between the rounds the config file changes a price and switches a category off; a reload applies both.</p>
  *
@@ -237,12 +238,13 @@ public final class ShopClientGameTest implements FabricClientGameTest {
             check(count(bots.hunterB(), ShopItems.PULSE) == 1, "A refused Pulse is kept");
             manager.getPointsManager().setPoints(runner, 300);
         });
-        c.waitFor(client -> "cloak".equals(ClientShop.quickOffer()), 100);
+        c.waitFor(client -> "cloak".equals(ClientShop.quickOffer()) && ClientPoints.points() == 300, 100);
         c.waitTicks(10);
         c.takeScreenshot("shop-hint");
         c.runOnClient(client -> {
             int[] hint = GameHud.layoutBoxes().get("shop_hint");
             check(hint != null, "The hint is drawn");
+            check(ShopHud.shownBalance() == 300, "The hint shows the points held: " + ShopHud.shownBalance());
             fieldHint = hint.clone();
         });
         // The hold is timed in real milliseconds; wait for the answer rather than for a number of ticks.

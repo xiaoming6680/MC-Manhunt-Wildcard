@@ -1644,6 +1644,7 @@
   "hunterwildcard.hud2.shop.raid.warning.title": "突袭预警",
   "hunterwildcard.hud2.shop.broken": "%s已被伤害打断，道具未消耗",
   "hunterwildcard.hud2.shop.hint.price": "%s 积分",
+  "hunterwildcard.hud2.shop.hint.balance": "持有 %s 积分",
   "hunterwildcard.hud2.shop.hint.keys": "长按购买，短按打开商城",
   "hunterwildcard.shop.bought.applied": "已购买%s并立即生效，剩余 %s 积分",
   "hunterwildcard.shop.bought.pending": "已购买%s，复活时发放，剩余 %s 积分",
