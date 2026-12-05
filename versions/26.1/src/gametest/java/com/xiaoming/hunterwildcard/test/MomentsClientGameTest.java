@@ -245,10 +245,6 @@ public final class MomentsClientGameTest implements FabricClientGameTest {
                 "The round goes on with the last runner"));
     }
 
-    /**
-     * Waits for the band of {@code kind}, screenshots it once its title and line are in, checks its punch of the world,
-     * and closes it.
-     */
     /** The respawn band comes in over a moment on screen (the client side of a death, as the debug page plays it). */
     private static void yields(ClientGameTestContext c) {
         c.runOnClient(client -> MomentBanner.push(RoundMoments.NETHER, ""));
@@ -297,6 +293,10 @@ public final class MomentsClientGameTest implements FabricClientGameTest {
         c.runOnClient(client -> DuelHud.reset());
     }
 
+    /**
+     * Waits for the band of {@code kind}, screenshots it once its title and line are in, checks its punch of the world,
+     * and closes it.
+     */
     private static void band(ClientGameTestContext c, String kind, boolean heavy) {
         waitFor(c, "the " + kind + " band", client -> kind.equals(MomentBanner.showing()), 200);
         c.runOnClient(client -> MomentBanner.seek(900));
