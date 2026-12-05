@@ -8,6 +8,7 @@ import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
 import com.xiaoming.hunterwildcard.wildcard.WildcardCatalog;
 import com.xiaoming.hunterwildcard.wildcard.WildcardCatalog.Card;
+import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -20,7 +21,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  *
  * <ul>
  * <li>Wildcards: stops the running wildcard and starts any single wildcard on the operator, grouped by the side it
- * favours. The server checks permission and the debug switch again for every request.</li>
+ * favours, and the duel, which needs a hunter and a runner in the field. The server checks permission and the debug switch again for every request.</li>
  * <li>Screen effects, HUD, world effects: previews of the effects ({@link DebugPreviews}), played on this client only.
  * Pressing one closes the console so the effect is seen in full; the console opens on this page again.</li>
  * <li>Sounds: every sound of the mod, played with the console open, and a button that stops them.</li>
@@ -195,7 +196,10 @@ final class DebugPage {
         return state != GameState.PREPARING && state != GameState.ENDING;
     }
 
-    /** The running wildcard with the stop button, then every wildcard grouped by the side it favours. */
+    /**
+     * The running wildcard with the stop button, then every wildcard grouped by the side it favours. The duel belongs to
+     * neither deck and favours neither side; a round starts it only for a stalemate, so the neutral group carries it.
+     */
     private List<Item> wildItems(int cw, boolean testable) {
         List<Item> items = new ArrayList<>();
         items.add(new Item(CELL_H + 8, p -> {
@@ -210,14 +214,18 @@ final class DebugPage {
                     () -> c.send(new HunterWildcardPackets.DebugActionPayload(HunterWildcardPackets.DebugAction.STOP_WILDCARD)));
         }));
         for (String lean : new String[] {"hunter", "neutral", "runner"}) {
-            List<Card> cards = WildcardCatalog.CARDS.stream().filter(card -> leanId(card).equals(lean)).toList();
-            if (cards.isEmpty()) {
+            List<String> ids = new ArrayList<>(WildcardCatalog.CARDS.stream().filter(card -> leanId(card).equals(lean))
+                    .map(Card::id).toList());
+            if (lean.equals("neutral")) {
+                ids.add(WildcardIds.DUEL);
+            }
+            if (ids.isEmpty()) {
                 continue;
             }
-            items.add(group(ConsoleScreen.tr("console.wild.lean." + lean), cards.size()));
+            items.add(group(ConsoleScreen.tr("console.wild.lean." + lean), ids.size()));
             int color = lean.equals("hunter") ? Ui.HUNT : lean.equals("runner") ? Ui.RUN : Ui.MUTED;
-            rows(items, cw, cards.size(), (i, x, y, w) -> {
-                String id = cards.get(i).id();
+            rows(items, cw, ids.size(), (i, x, y, w) -> {
+                String id = ids.get(i);
                 c.btn(c.g(), "debug:test:" + id, x, y, w, CELL_H, Ui.fit(c.font(), name(id), w - 10),
                         ClientGameStatus.isWildcardActive(id), !testable, false, color,
                         () -> c.send(new HunterWildcardPackets.TestWildcardPayload(id)));

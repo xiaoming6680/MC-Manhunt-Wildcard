@@ -47,7 +47,8 @@ import org.lwjgl.glfw.GLFW;
  * The debug page ({@code HW_DEBUG_TEST_ONLY=1} runs only this): every category is screenshotted, the category bar and
  * the preview buttons are clicked like a player would, and each preview is checked to start on this client and to be
  * taken down again: the screen effects, the HUD parts, the world effects with the third-person view they borrow, and
- * the sounds, whose list must match {@code sounds.json}. A console closed on the debug page opens there again.
+ * the sounds, whose list must match {@code sounds.json}. The wildcard list carries the duel, which belongs to neither
+ * deck, and its button reaches the server. A console closed on the debug page opens there again.
  */
 public final class DebugPageClientGameTest implements FabricClientGameTest {
     @Override
@@ -75,6 +76,7 @@ public final class DebugPageClientGameTest implements FabricClientGameTest {
 
             wrapFillsChineseLines(c);
             pages(c);
+            duel(c);
             sounds(c);
             screenEffects(c);
             hud(c);
@@ -117,6 +119,32 @@ public final class DebugPageClientGameTest implements FabricClientGameTest {
         scrollList(c);
         c.takeScreenshot("debug-hud-scrolled");
         require(c, "the last HUD preview is shown after scrolling", client -> hitRect(client, "debug:fx:death") != null);
+        c.runOnClient(client -> client.setScreen(null));
+        c.waitTicks(3);
+    }
+
+    /**
+     * The duel is on the wildcard list, in the neutral group, and its button starts it on the server. With the tester the
+     * only player and a runner, there is no pair to send to the arena: the duel says so and ends without one.
+     */
+    private static void duel(ClientGameTestContext c) {
+        c.runOnClient(client -> client.setScreen(ConsoleScreen.open()));
+        c.waitTicks(3);
+        c.runOnClient(client -> ((ConsoleScreen) client.screen).showTab("debug"));
+        c.waitTicks(5);
+        // The page opens on the category it was left on.
+        click(c, "debug:cat:wild");
+        c.waitTicks(20);
+        // The duel closes the neutral group, below the first screen of the list.
+        scrollList(c);
+        c.takeScreenshot("debug-wild-scrolled");
+        click(c, "debug:test:" + WildcardIds.DUEL);
+        c.waitFor(client -> {
+            HunterWildcardPackets.SyncConfigPayload s = ClientGameStatus.latest();
+            return s != null && s.activeWildcardRunning() && WildcardIds.DUEL.equals(s.activeWildcard());
+        }, 40);
+        c.takeScreenshot("debug-wild-duel");
+        c.waitFor(client -> !ClientGameStatus.latest().activeWildcardRunning(), 200);
         c.runOnClient(client -> client.setScreen(null));
         c.waitTicks(3);
     }
