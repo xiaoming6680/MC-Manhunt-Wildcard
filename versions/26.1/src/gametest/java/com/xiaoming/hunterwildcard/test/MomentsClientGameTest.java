@@ -47,6 +47,9 @@ import net.minecraft.world.phys.Vec3;
  * blue swapped for at most two frames, with the punch and the white strike) and throws shards; screenshots across the
  * reveal.</li>
  * <li>A moment that arrives during the reveal waits for it and shows once it is over.</li>
+ * <li>A reveal that starts while a moment is on screen, at any stage (the card's back as it drops, the flip, the
+ * face), takes the screen from it at once, without the band folding; the moment shows again after the reveal. The
+ * slam that starts the round goes at once too.</li>
  * <li>Every turning point from the real server path, in the order a round meets them: the late game, the stalemate
  * warning, the first runner in the Nether, the end portal (the opener's side learns where it is), the End, a runner
  * out and the last runner left. Each band is screenshotted once its title has landed; the heavy ones punch the world
@@ -113,6 +116,7 @@ public final class MomentsClientGameTest implements FabricClientGameTest {
             waitsForReveal(c);
             moments(c, world);
             yields(c);
+            revealTakesOver(c);
             encounterYields(c);
             narrow(c);
             world.getServer().runOnServer(server -> {
@@ -212,6 +216,49 @@ public final class MomentsClientGameTest implements FabricClientGameTest {
                 client -> RoundMoments.END_PORTAL.equals(MomentBanner.showing()), 20);
         c.runOnClient(client -> MomentBanner.seek(100_000));
         waitFor(c, "the band to be gone", client -> MomentBanner.showing().isEmpty(), 10);
+    }
+
+    /**
+     * A reveal coming in over a moment (from its first frame, the card's back, or joined later) and over the slam that
+     * starts the round: both go at once, without folding.
+     */
+    private static void revealTakesOver(ClientGameTestContext c) {
+        for (long at : new long[] {0, 120, 600}) {
+            c.runOnClient(client -> MomentBanner.push(RoundMoments.NETHER, ""));
+            waitFor(c, "the nether band", client -> RoundMoments.NETHER.equals(MomentBanner.showing()), 20);
+            c.runOnClient(client -> {
+                MomentBanner.seek(300);
+                WildcardDrawOverlay.seekReveal(at);
+            });
+            c.waitTick();
+            c.runOnClient(client -> check(MomentBanner.showing().isEmpty() && MomentBanner.waiting() == 1
+                            && GameHud.layoutBoxes().containsKey("reveal") && !GameHud.layoutBoxes().containsKey("moment"),
+                    "A moment gives way to a reveal that starts " + at + " ms in and waits: showing '" + MomentBanner.showing()
+                            + "', waiting " + MomentBanner.waiting() + ", " + GameHud.layoutBoxes().keySet()));
+            if (at == 0) {
+                c.runOnClient(client -> WildcardDrawOverlay.seekReveal(60));
+                c.takeScreenshot("moments-reveal-over-moment");
+            }
+            c.runOnClient(client -> WildcardDrawOverlay.seekReveal(100_000));
+            waitFor(c, "the moment to show again after the reveal", client -> RoundMoments.NETHER.equals(MomentBanner.showing()), 40);
+            c.runOnClient(client -> MomentBanner.seek(100_000));
+            waitFor(c, "the band to be gone", client -> MomentBanner.showing().isEmpty(), 10);
+        }
+        c.runOnClient(client -> GameHud.previewSlam());
+        c.waitTicks(1);
+        c.runOnClient(client -> {
+            check(GameHud.layoutBoxes().containsKey("slam"), "The slam shows: " + GameHud.layoutBoxes().keySet());
+            WildcardDrawOverlay.seekReveal(0);
+        });
+        c.waitTick();
+        c.runOnClient(client -> {
+            check(GameHud.layoutBoxes().containsKey("reveal") && !GameHud.layoutBoxes().containsKey("slam"),
+                    "The slam goes at once for a reveal: " + GameHud.layoutBoxes().keySet());
+            WildcardDrawOverlay.seekReveal(60);
+        });
+        c.takeScreenshot("moments-reveal-over-slam");
+        c.runOnClient(client -> WildcardDrawOverlay.seekReveal(100_000));
+        c.waitTicks(10);
     }
 
     // ---------------------------------------------------------------- B: the turning points

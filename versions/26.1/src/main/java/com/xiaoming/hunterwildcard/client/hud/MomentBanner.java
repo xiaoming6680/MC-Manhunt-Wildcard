@@ -24,8 +24,9 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  * Moments wait in turn, and while another band holds that part of the screen (the round start, a duel's countdown and
  * its bar sliding up, the death band, a wildcard's countdown and reveal, an encounter card's reveal, a drop alert, the
  * result); one that has waited {@value #STALE_MS} ms for those is dropped. Such a band coming in over a moment takes the
- * screen from it: the moment folds at once and, when it had shown for less than {@value #REQUEUE_MS} ms, shows again
- * once the screen is free (only once). The band keeps below what holds the top of the screen for longer: the rail and
+ * screen from it: the moment folds at once (for a wildcard's reveal it goes at once, without folding, from the reveal's
+ * first frame) and, when it had shown for less than {@value #REQUEUE_MS} ms, shows again once the screen is free (only
+ * once). The band keeps below what holds the top of the screen for longer: the rail and
  * its chips, the encounter strip, a duel's bar, the out plate. Where a panel of the left column reaches into its height,
  * as in a small window, the band starts right of it. With reduced motion the band shows still and nothing moves the
  * world.</p>
@@ -137,6 +138,9 @@ public final class MomentBanner {
         }
         if (current != null && f.now - shownAt < HOLD_MS && blocked(f)) {
             giveWay(f.now);
+        }
+        if (current != null && WildcardDrawOverlay.revealing(f.now)) {
+            current = null;
         }
         if (current != null || QUEUE.isEmpty()) {
             blockedSince = -1L;
