@@ -181,7 +181,7 @@ The share that drops, the items always kept and the grace time can be changed in
 | Situation | Backrooms | Neutral | Everyone drops into a yellow maze; a false floor takes you back to the Overworld. Every 20 seconds both sides are revealed for 5 seconds, with a countdown under the wildcard card (big event) |
 | Encounter | Wind Charge Brawl | Neutral | Members get Wind Charges at intervals, with stronger blasts |
 | Encounter | Who Are You? | Runner | Members show the default skin, no name tag, and the name "Player" |
-| Encounter | Sneak Freeze | Runner | Sneaking makes you invisible and invulnerable but unable to move; up to 5 seconds, then a 15-second cooldown. The freeze and the cooldown show under the wildcard card |
+| Encounter | Sneak Vanish | Runner | Sneaking makes you invisible and invulnerable; you still move at sneaking speed but cannot attack; up to 5 seconds, then a 15-second cooldown. The vanish and the cooldown show under the wildcard card |
 | Encounter | Drop Bomb | Neutral | Items you throw explode after 2 seconds with the force of a creeper, hurting players and mobs but no blocks |
 | Encounter | Loaner Gear | Neutral | Armour below diamond is swapped for temporary diamond armour, and you get a Sharpness III diamond sword; the original gear returns when you leave the fight |
 | Encounter | Last Stand | Neutral | At 4 hearts or less from an enemy player, your melee hits kill enemy players and mobs in one blow (not the Ender Dragon) and you glow; a lethal mark shows under the wildcard card |

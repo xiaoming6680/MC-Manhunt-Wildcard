@@ -181,7 +181,7 @@ The share that drops, the items always kept and the grace time can be changed in
 | Situation | Backrooms | Neutral | Everyone drops into a yellow maze; a false floor takes you back to the Overworld. Every 20 seconds both sides are revealed for 5 seconds, with a countdown under the wildcard card (big event) |
 | Encounter | Wind Charge Brawl | Neutral | Members get Wind Charges at intervals, with stronger blasts |
 | Encounter | Who Are You? | Runner | Members show the default skin, no name tag, and the name "Player" |
-| Encounter | Sneak Freeze | Runner | Sneaking makes you invisible and invulnerable but unable to move; up to 5 seconds, then a 15-second cooldown. The freeze and the cooldown show under the wildcard card |
+| Encounter | Sneak Vanish | Runner | Sneaking makes you invisible and invulnerable; you still move at sneaking speed but cannot attack; up to 5 seconds, then a 15-second cooldown. The vanish and the cooldown show under the wildcard card |
 | Encounter | Drop Bomb | Neutral | Items you throw explode after 2 seconds with the force of a creeper, hurting players and mobs but no blocks |
 | Encounter | Loaner Gear | Neutral | Armour below diamond is swapped for temporary diamond armour, and you get a Sharpness III diamond sword; the original gear returns when you leave the fight |
 | Encounter | Last Stand | Neutral | At 4 hearts or less from an enemy player, your melee hits kill enemy players and mobs in one blow (not the Ender Dragon) and you glow; a lethal mark shows under the wildcard card |
@@ -422,7 +422,7 @@ Minecraft `26.1–26.2`（2.0）· `1.21.1–1.21.11`（1.4.6）· Fabric · 22 
 | 局势卡 | 后室 | 中立 | 全员掉进黄色迷宫，踩中假地板回到主世界；每 20 秒双方位置暴露 5 秒，外卡卡片下方显示倒计时（大事件） |
 | 交战卡 | 风弹乱斗 | 中立 | 交战成员定期获得风弹，爆炸更强 |
 | 交战卡 | 你是谁？ | 利逃亡者 | 交战成员显示为默认皮肤、隐藏名牌，名字统一显示为「玩家」 |
-| 交战卡 | 潜行冻结 | 利逃亡者 | 潜行时隐身且无敌但不能移动，每次最多 5 秒，之后冷却 15 秒；外卡卡片下方显示冻结与冷却时间 |
+| 交战卡 | 潜行隐身 | 利逃亡者 | 潜行时隐身且无敌，可照常潜行移动，但不能攻击，每次最多 5 秒，之后冷却 15 秒；外卡卡片下方显示隐身与冷却时间 |
 | 交战卡 | 掉落物炸弹 | 中立 | 主动丢出的物品 2 秒后爆炸，威力与苦力怕相当，只伤及玩家与生物，不破坏方块 |
 | 交战卡 | 临时装备 | 中立 | 低于钻石的盔甲换为临时钻石盔甲，并获得一把锋利 III 钻石剑；离开交战时归还原装备 |
 | 交战卡 | 背水一战 | 中立 | 被敌方玩家打到 4 颗心及以下后，近战攻击敌方玩家与其他生物一击必杀（末影龙除外），同时持续发光；外卡卡片下方显示「一击必杀」标记 |

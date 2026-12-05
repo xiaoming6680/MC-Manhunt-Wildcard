@@ -16,6 +16,7 @@ import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
 import com.xiaoming.hunterwildcard.wildcard.rules.BloodRageRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.DropBombRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.ShadowStepRule;
+import com.xiaoming.hunterwildcard.wildcard.rules.SneakFreezeRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.HarvestRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.SupplyDropRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.SupplyLoot;
@@ -66,7 +67,7 @@ import net.minecraft.world.phys.Vec3;
  * The balance pass on existing cards: weapon overheat, drop bomb, the melee list, supply drop (parachute and loot),
  * the compass under Exposure, duel, the two decks and Harvest's vein mining, and the config migration that moves saved
  * files still holding the old defaults. The second pass: Last Stand from four hearts and Shadow Step blinking 6 to 16
- * blocks.
+ * blocks. Sneak Vanish with the real client: the vanished player still walks while sneaking.
  * Runs with the new-card tests ({@code HW_CARDS_TEST_ONLY=1}).
  */
 public final class CardTuningClientGameTest implements FabricClientGameTest {
@@ -104,6 +105,7 @@ public final class CardTuningClientGameTest implements FabricClientGameTest {
                 shadowStep(server);
             });
             parachute(c, world);
+            sneakVanish(c, world);
             duel(c, world);
         }
     }
@@ -428,6 +430,84 @@ public final class CardTuningClientGameTest implements FabricClientGameTest {
             }
         }
         throw new AssertionError("No parachute in the inventory");
+    }
+
+    // ---------------------------------------------------------------- Sneak Vanish (real client)
+
+    /**
+     * Holding sneak vanishes the client player: invisible, no damage taken from other players and mobs and none dealt,
+     * and still walking at sneaking speed (the card used to hold the player in place). Standing up ends it.
+     */
+    private static void sneakVanish(ClientGameTestContext c, TestSingleplayerContext world) {
+        AtomicReference<ServerPlayer> hunter = new AtomicReference<>();
+        AtomicReference<GameContext> context = new AtomicReference<>();
+        AtomicReference<Vec3> home = new AtomicReference<>();
+        AtomicReference<Vec3> start = new AtomicReference<>();
+        AtomicReference<BlockPos> floor = new AtomicReference<>();
+        SneakFreezeRule rule = new SneakFreezeRule();
+        world.getServer().runOnServer(server -> {
+            ServerPlayer player = player(server);
+            ServerLevel level = (ServerLevel) player.level();
+            player.setGameMode(GameType.SURVIVAL);
+            home.set(player.position());
+            // A stone strip in the open sky, facing south along it, so no terrain stops the walk.
+            BlockPos base = BlockPos.containing(player.position()).above(40);
+            floor.set(base);
+            fill(level, base.offset(-2, 0, -2), base.offset(2, 0, 8), Blocks.STONE);
+            player.teleportTo(level, base.getX() + 0.5, base.getY() + 1.0, base.getZ() + 0.5, Set.of(), 0.0F, 0.0F, true);
+            hunter.set(TestBots.add(server, "SvHunter", PlayerRole.HUNTER, player.position().add(3, 0, 0)));
+            TeamManager teams = runnerTeam(player);
+            teams.join(hunter.get(), PlayerRole.HUNTER);
+            context.set(context(server, new ModConfig(), teams));
+            rule.onStart(context.get());
+        });
+        c.waitTicks(5);
+        c.getInput().holdKey(options -> options.keyShift);
+        tickRule(c, world, rule, context.get(), 5);
+        world.getServer().runOnServer(server -> {
+            check(SneakFreezeRule.isVanished(player(server)), "Holding sneak vanishes the player");
+            start.set(player(server).position());
+        });
+        c.getInput().holdKey(options -> options.keyUp);
+        tickRule(c, world, rule, context.get(), 20);
+        c.getInput().releaseKey(options -> options.keyUp);
+        world.getServer().runOnServer(server -> {
+            ServerPlayer player = player(server);
+            Vec3 now = player.position();
+            double walked = Math.hypot(now.x - start.get().x, now.z - start.get().z);
+            check(SneakFreezeRule.isVanished(player), "The player is still vanished while walking");
+            check(walked >= 0.5, "A vanished player walks at sneaking speed: " + walked + " blocks in a second");
+            check(player.hasEffect(MobEffects.INVISIBILITY), "A vanished player is invisible");
+            // The world is peaceful, where a zombie cannot be created; an iron golem can.
+            LivingEntity golem = mob((ServerLevel) player.level(), "iron_golem");
+            check(golem != null, "An iron golem can be created");
+            check(rule.modifyDamage(context.get(), player, player.damageSources().mobAttack(golem), 4.0F) == 0.0F,
+                    "A vanished player takes no damage from mobs");
+            check(rule.modifyDamage(context.get(), player, player.damageSources().playerAttack(hunter.get()), 4.0F) == 0.0F,
+                    "A vanished player takes no damage from other players");
+            check(rule.modifyDamage(context.get(), hunter.get(), player.damageSources().playerAttack(player), 4.0F) == 0.0F,
+                    "A vanished player deals no damage");
+        });
+        c.getInput().releaseKey(options -> options.keyShift);
+        tickRule(c, world, rule, context.get(), 5);
+        world.getServer().runOnServer(server -> {
+            ServerPlayer player = player(server);
+            check(!SneakFreezeRule.isVanished(player), "Standing up ends the vanish");
+            rule.onStop(context.get());
+            ServerLevel level = (ServerLevel) player.level();
+            player.teleportTo(level, home.get().x, home.get().y, home.get().z, Set.of(), 0.0F, 0.0F, true);
+            fill(level, floor.get().offset(-2, 0, -2), floor.get().offset(2, 0, 8), Blocks.AIR);
+            drop(server, hunter.get());
+        });
+    }
+
+    /** The rule is not part of a round here, so the test ticks it once per game tick. */
+    private static void tickRule(ClientGameTestContext c, TestSingleplayerContext world, SneakFreezeRule rule, GameContext context,
+            int ticks) {
+        for (int i = 0; i < ticks; i++) {
+            c.waitTick();
+            world.getServer().runOnServer(server -> rule.onTick(context, 1000));
+        }
     }
 
     // ---------------------------------------------------------------- duel kit, stash and runner reward (real round)

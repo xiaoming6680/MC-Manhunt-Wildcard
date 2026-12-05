@@ -448,10 +448,10 @@ public class HunterWildcardPackets {
         }
     }
 
-    /** Sneak Freeze states in the {@code value} of its card meter. */
-    public static final int FREEZE_READY = 0;
-    public static final int FREEZE_FROZEN = 1;
-    public static final int FREEZE_COOLING = 2;
+    /** Sneak Vanish states in the {@code value} of its card meter. */
+    public static final int VANISH_READY = 0;
+    public static final int VANISH_ACTIVE = 1;
+    public static final int VANISH_COOLING = 2;
 
     /**
      * Phases of a countdown meter in its {@code value}, the timer being the time left: the card's next event (World
