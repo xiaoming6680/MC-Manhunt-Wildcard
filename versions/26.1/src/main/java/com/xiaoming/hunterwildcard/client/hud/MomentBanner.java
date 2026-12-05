@@ -24,10 +24,12 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  * Moments wait in turn, and while another band holds that part of the screen (the round start, a duel's countdown and
  * its bar sliding up, the death band, a wildcard's countdown and reveal, an encounter card's reveal, a drop alert, the
  * result); one that has waited {@value #STALE_MS} ms for those is dropped. Such a band coming in over a moment takes the
- * screen from it: the moment folds at once and, when it had shown for less than {@value #REQUEUE_MS} ms, shows again
- * once the screen is free (only once). The band keeps below what holds the top of the screen for longer: the rail and
- * its chips, the encounter strip, a duel's bar, the out plate. With reduced motion the band shows still and nothing
- * moves the world.</p>
+ * screen from it: the moment folds at once (for a wildcard's reveal it goes at once, without folding, from the reveal's
+ * first frame) and, when it had shown for less than {@value #REQUEUE_MS} ms, shows again once the screen is free (only
+ * once). The band keeps below what holds the top of the screen for longer: the rail and
+ * its chips, the encounter strip, a duel's bar, the out plate. Where a panel of the left column reaches into its height,
+ * as in a small window, the band starts right of it. With reduced motion the band shows still and nothing moves the
+ * world.</p>
  */
 public final class MomentBanner {
     static final long HOLD_MS = 2600L;
@@ -38,6 +40,13 @@ public final class MomentBanner {
     private static final long FX_MS = 450L;
     private static final int QUEUE_MAX = 8;
     private static final int HISTORY_MAX = 16;
+    /** How far the band reaches above and below its centre line: the label over it, the line plate under it. */
+    private static final int ABOVE = 29;
+    private static final int BELOW = 31;
+    /** The panels of the left column, as the frame's boxes name them: the current card, its meters, the status card. */
+    private static final List<String> LEFT_COLUMN = List.of("card", "meters", "status");
+    /** The narrowest the band gets beside the left column; with less room it runs across the whole width. */
+    private static final int MIN_W = 160;
 
     private record Entry(String kind, String line) {
     }
@@ -130,6 +139,9 @@ public final class MomentBanner {
         if (current != null && f.now - shownAt < HOLD_MS && blocked(f)) {
             giveWay(f.now);
         }
+        if (current != null && WildcardDrawOverlay.revealing(f.now)) {
+            current = null;
+        }
         if (current != null || QUEUE.isEmpty()) {
             blockedSince = -1L;
             return;
@@ -214,7 +226,22 @@ public final class MomentBanner {
      */
     private static int bandY(HudFrame f) {
         int clear = Math.max(f.slotY, f.topBottom > 0 ? f.topBottom + 4 : 0);
-        return Math.max(Math.round(f.gh * 0.28F), clear + 29);
+        return Math.max(Math.round(f.gh * 0.28F), clear + ABOVE);
+    }
+
+    /**
+     * Left edge of the band: the screen's edge, unless a panel of the left column (drawn before the band) reaches into
+     * the band's height: then just right of the widest such panel, while at least {@value #MIN_W} is left.
+     */
+    private static int bandLeft(HudFrame f, int bandY) {
+        int left = 0;
+        for (String key : LEFT_COLUMN) {
+            int[] b = f.boxes.get(key);
+            if (b != null && b[1] < bandY + BELOW && b[1] + b[3] > bandY - ABOVE) {
+                left = Math.max(left, b[0] + b[2] + 4);
+            }
+        }
+        return f.gw - left >= MIN_W ? left : 0;
     }
 
     private static void band(HudFrame f, int bandY, long dt) {
@@ -222,23 +249,26 @@ public final class MomentBanner {
         Font font = f.font;
         String kind = current.kind();
         int color = color(kind);
-        Ui.fill(g, 0, bandY - 16, f.gw, bandY + 16, Ui.first(dt) ? Ui.PAPER : Ui.alpha(Ui.INK, 0.6F));
-        Ui.fill(g, 0, bandY - 16, f.gw, bandY - 15, color);
-        Ui.fill(g, 0, bandY + 15, f.gw, bandY + 16, color);
-        f.box("moment", 0, bandY - 29, f.gw, 45);
+        int x0 = bandLeft(f, bandY);
+        int aw = f.gw - x0;
+        float mid = x0 + aw / 2.0F;
+        Ui.fill(g, x0, bandY - 16, f.gw, bandY + 16, Ui.first(dt) ? Ui.PAPER : Ui.alpha(Ui.INK, 0.6F));
+        Ui.fill(g, x0, bandY - 16, f.gw, bandY - 15, color);
+        Ui.fill(g, x0, bandY + 15, f.gw, bandY + 16, color);
+        f.box("moment", x0, bandY - ABOVE, aw, ABOVE + BELOW);
         if (dt >= 80) {
             String micro = HudLayout.tr("hud.moment." + kind + ".micro");
             int mw = Ui.spacedWidth(font, micro, 1) + 8;
-            int mx = Math.round(f.gw / 2.0F - mw / 2.0F);
-            Ui.plate(g, mx, bandY - 29, mw, 11, Ui.alpha(Ui.INK, 0.85F), 2);
+            int mx = Math.round(mid - mw / 2.0F);
+            Ui.plate(g, mx, bandY - ABOVE, mw, 11, Ui.alpha(Ui.INK, 0.85F), 2);
             Ui.spaced(g, font, micro, mx + 4, bandY - 27, Ui.first(dt - 80) ? Ui.LIME : color, 1);
         }
         String title = HudLayout.tr("hud.moment." + kind + ".title");
-        int k = Ui.scaleToFit(font, title, 3, f.gw - 60);
-        int fullW = Math.min(f.gw - 20, font.width(title) * k + 80);
+        int k = Ui.scaleToFit(font, title, 3, aw - 60);
+        int fullW = Math.min(aw - 20, font.width(title) * k + 80);
         int bw = Math.round(fullW * Ui.remain(dt, 0.7));
-        int sx = Math.round(f.gw / 2.0F - fullW / 2.0F);
-        Ui.slab(g, Math.round(f.gw / 2.0F - bw / 2.0F), bandY - 14, bw, 28, Ui.first(dt, 2) ? Ui.PAPER : color);
+        int sx = Math.round(mid - fullW / 2.0F);
+        Ui.slab(g, Math.round(mid - bw / 2.0F), bandY - 14, bw, 28, Ui.first(dt, 2) ? Ui.PAPER : color);
         long tt = dt - 120;
         if (tt >= 0) {
             // The title lands at its largest and drops back to its size in two-frame steps, centred on the slab.
@@ -249,10 +279,10 @@ public final class MomentBanner {
         }
         String line = HudLayout.spec(current.line());
         if (dt >= 380 && !line.isBlank()) {
-            String shown = Ui.fit(font, line, f.gw - 30);
+            String shown = Ui.fit(font, line, aw - 30);
             int hw = font.width(shown) + 10;
-            Ui.plate(g, Math.round(f.gw / 2.0F - hw / 2.0F), bandY + 19, hw, 11, Ui.alpha(Ui.INK, 0.8F), 2);
-            Ui.textCentered(g, font, shown, f.gw / 2, bandY + 21, Ui.first(dt - 380) ? color : Ui.PAPER, false);
+            Ui.plate(g, Math.round(mid - hw / 2.0F), bandY + 19, hw, 11, Ui.alpha(Ui.INK, 0.8F), 2);
+            Ui.textCentered(g, font, shown, Math.round(mid), bandY + 21, Ui.first(dt - 380) ? color : Ui.PAPER, false);
         }
     }
 }
