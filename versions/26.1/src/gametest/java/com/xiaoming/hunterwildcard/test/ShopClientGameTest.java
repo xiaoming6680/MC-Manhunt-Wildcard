@@ -53,7 +53,8 @@ import static com.xiaoming.hunterwildcard.test.ShopTestKit.*;
  * player and side limits; the Pulse and its shared cooldown; the quick-buy hint bought by holding the shop key; the
  * shop screen with the fitting offers first; Cloak, Decoy, a really thrown Flashbang, Slow Splash, the Raid with its
  * choice of runner, Evac; the Supply Flare by a real right-click; a Recall broken by damage and then completed; Extra
- * Life and Team Life; Pick a Wildcard through its list on screen; bought pearls make no Eye of Ender; an item of
+ * Life and Team Life; Pick a Wildcard through its list on screen, never with an encounter card; bought pearls make no
+ * Eye of Ender; an item of
  * another round is deleted.</p>
  *
  * <p>Between the rounds the config file changes a price and switches a category off; a reload applies both.</p>
@@ -498,10 +499,13 @@ public final class ShopClientGameTest implements FabricClientGameTest {
             ServerPlayer runner = player(server);
             check(!manager.getWildcardManager().hasRuleInProgress(), "No card is in play yet");
             // Encounter cards are drawn by the fights themselves: the list offers the enabled situation cards only.
-            List<String> offered = manager.getWildcardManager().drawableCards(new GameContext(server, manager.getConfig(),
-                    manager.getTeamManager(), new Random(1)));
+            GameContext context = new GameContext(server, manager.getConfig(), manager.getTeamManager(), new Random(1));
+            List<String> offered = manager.getWildcardManager().drawableCards(context);
             check(offered.containsAll(SITUATION_CARDS) && offered.size() == SITUATION_CARDS.size(),
                     "Pick a Wildcard offers the enabled situation cards only: " + offered);
+            // Nor can a choice sent by hand play one.
+            check(!manager.getWildcardManager().playNow(context, ENCOUNTER_CARD) && !manager.getWildcardManager().hasRuleInProgress(),
+                    "An encounter card cannot be played through Pick a Wildcard");
             bought(manager.buy(runner, "pick_wildcard"), "pick_wildcard");
             hold(runner, ShopItems.PICK_WILDCARD);
         });
