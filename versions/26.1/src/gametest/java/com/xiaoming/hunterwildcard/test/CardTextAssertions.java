@@ -24,8 +24,8 @@ import net.minecraft.client.gui.Font;
  *
  * <p>The short description also has to show whole, in the reveal and on the current card, at their narrowest: the
  * smallest GUI width the game picks by itself and the narrowest card. So does the full description in the enlarged
- * card of the console and the lobby, above the lobby's bottom bar on the lowest GUI the game picks by itself, under the
- * longest big-event note. A cut one ends in an ellipsis.</p>
+ * card of the console and the lobby, above the lobby's bottom bar on the lowest GUI the game picks by itself, under
+ * the card's big-event or encounter note. A cut one ends in an ellipsis.</p>
  */
 final class CardTextAssertions {
     private static final List<String> LANGUAGES = List.of("zh_cn", "en_us");
@@ -94,7 +94,8 @@ final class CardTextAssertions {
                     cut.add(language + " card " + card.id());
                 }
                 String desc = strings.get("hunterwildcard.console.card." + card.id() + ".desc").getAsString();
-                int note = card.event() ? CardPreview.NOTE_LINES : 0;
+                String note = card.event() ? strings.get("hunterwildcard.console.wild.event_note").getAsString()
+                        : card.encounter() ? strings.get("hunterwildcard.console.wild.encounter_note").getAsString() : "";
                 if (!shown(desc, CardPreview.descLines(font, desc, note, MIN_GUI_HEIGHT - LobbyScreen.BAR_H))) {
                     cut.add(language + " enlarged " + card.id());
                 }

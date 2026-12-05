@@ -34,6 +34,7 @@ public final class ConsoleClientGameTest implements FabricClientGameTest {
         }
         CardTextAssertions.run(c);
         TextWrapAssertions.run(c);
+        TextFitAssertions.run(c);
         consoleLogo(c);
         c.getInput().resizeWindow(1920, 1080);
         try (TestSingleplayerContext world = c.worldBuilder()
@@ -43,6 +44,7 @@ public final class ConsoleClientGameTest implements FabricClientGameTest {
                 })
                 .create()) {
             world.getClientLevel().waitForChunksRender();
+            TextFitAssertions.translated(c);
             world.getServer().runCommand("time set 6000");
             world.getServer().runCommand("gamerule advance_time false");
             world.getServer().runOnServer(server -> GameManager.getInstance().join(server.getPlayerList().getPlayers().getFirst(), PlayerRole.HUNTER));

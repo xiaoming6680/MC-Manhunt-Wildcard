@@ -24,15 +24,29 @@ import org.lwjgl.glfw.GLFW;
 /**
  * The B-key points shop: an earn panel, then a grid of offer cards (icon, name, category or limit, price, purchase
  * pips, and when the offer helps). Only the offers of the player's side are shown. The offers that fit the player's
- * situation now come first, edged and tagged in lime, in the server's order of urgency; the rest follow in catalog
- * order. Clicking a card arms it for three seconds and a second click buys it; the armed card shows a draining bar. A
- * finished purchase inverts the card for one frame. The footer describes the card under the mouse. Opened from a
- * quick-buy hint, the hinted offer starts armed. Prices and the offers on sale come from the server (the config file
- * can change both); before the server has sent them, the catalog defaults are shown.
+ * situation now come first, edged in lime and tagged on the price row, in the server's order of urgency; the rest
+ * follow in catalog order. A card's name and its line of when the offer helps wrap onto a second line where they need
+ * it, and every card of the grid then grows to the tallest. Clicking a card arms it for three seconds and a second
+ * click buys it; the armed card shows a draining bar. A finished purchase inverts the card for one frame. The footer
+ * describes the card under the mouse, wrapped; it keeps as many lines as the longest description on sale needs, at
+ * most three, and an answer to a purchase covers it the same way. Opened from a quick-buy hint, the hinted offer
+ * starts armed. Prices and the offers on sale come from the server (the config file can change both); before the
+ * server has sent them, the catalog defaults are shown.
  */
 public final class ShopScreen extends Screen {
     private static final long CONFIRM_MS = 3000L;
     private static final long STATUS_MS = 2600L;
+    /** The widest the shop's content gets, in GUI pixels. */
+    public static final int MAX_W = 400;
+    private static final int GAP = 5;
+    /** The grid takes as many columns as fit offer cards at least this wide. */
+    public static final int MIN_CARD_W = 91;
+    /** A card's name and its line of when the offer helps take at most this many lines each. */
+    private static final int CARD_LINES = 2;
+    /** The lines under the grid take at most this many lines; so does an answer to a purchase. */
+    private static final int FOOTER_LINES = 3;
+    private static final int RULES_LINES = 2;
+    private static final int EMPTY_LINES = 3;
     private static Map<String, Integer> bought = Map.of();
     /** Offer id -> price of every offer on sale, in catalog order; null until the server has sent them. */
     private static Map<String, Integer> prices;
@@ -150,9 +164,80 @@ public final class ShopScreen extends Screen {
     }
 
     /** Display name of an offer, with its count when it comes in a stack. */
-    static String name(ShopCatalog.Offer offer) {
+    public static String name(ShopCatalog.Offer offer) {
         int count = offer.count();
         return Component.translatable(offer.nameKey()).getString() + (count > 1 ? " ×" + count : "");
+    }
+
+    /** Width of the shop's content on a GUI {@code width} pixels wide. */
+    public static int contentWidth(int width) {
+        return Math.min(width - 32, MAX_W);
+    }
+
+    private static int columns(int cw) {
+        return Math.max(1, (cw + GAP) / (MIN_CARD_W + GAP));
+    }
+
+    /** Width of an offer card in content {@code cw} wide. */
+    public static int cardWidth(int cw) {
+        int cols = columns(cw);
+        return (cw - GAP * (cols - 1)) / cols;
+    }
+
+    /** The name's lines beside the icon of a card {@code cardW} wide. */
+    public static List<String> nameLines(Font font, String name, int cardW) {
+        return Ui.wrap(font, name, cardW - 30, CARD_LINES);
+    }
+
+    /** The side, limit or category line under the name on a card {@code cardW} wide. */
+    public static String subLine(Font font, String sub, int cardW) {
+        return Ui.fit(font, sub, cardW - 30);
+    }
+
+    /** The lines of when the offer helps, at the foot of a card {@code cardW} wide. */
+    public static List<String> whenLines(Font font, String when, int cardW) {
+        return Ui.wrap(font, when, cardW - 10, CARD_LINES);
+    }
+
+    /** The lines under the grid (an offer's description or the hint) in content {@code cw} wide. */
+    public static List<String> footerLines(Font font, String text, int cw) {
+        return Ui.wrap(font, text, cw, FOOTER_LINES);
+    }
+
+    /** The lines of an answer to a purchase in content {@code cw} wide. */
+    public static List<String> statusLines(Font font, String status, int cw) {
+        return Ui.wrap(font, status, cw - 12, FOOTER_LINES);
+    }
+
+    /** The lines of the earn rules at the foot of the earn panel in content {@code cw} wide. */
+    public static List<String> rulesLines(Font font, String rules, int cw) {
+        return Ui.wrap(font, rules, cw - 16, RULES_LINES);
+    }
+
+    /** The lines of the note shown in place of the grid when nothing is on sale, in content {@code cw} wide. */
+    public static List<String> emptyLines(Font font, String text, int cw) {
+        return Ui.wrap(font, text, cw, EMPTY_LINES);
+    }
+
+    private static String hint() {
+        return tr("console.shop.footer", com.xiaoming.hunterwildcard.client.key.HunterWildcardKeyBindings.shopKeyName());
+    }
+
+    private static String description(ShopCatalog.Offer offer) {
+        return Component.translatable(offer.loreKey()).getString();
+    }
+
+    private static String when(ShopCatalog.Offer offer) {
+        return Component.translatable(offer.whenKey()).getString();
+    }
+
+    /** Lines kept under the grid: as many as the hint or the longest description of an offer on sale needs. */
+    private static int footerRoom(Font font, int cw) {
+        int lines = footerLines(font, hint(), cw).size();
+        for (ShopCatalog.Offer offer : offers()) {
+            lines = Math.max(lines, footerLines(font, description(offer), cw).size());
+        }
+        return lines;
     }
 
     /** Server answers to purchases. */
@@ -221,7 +306,7 @@ public final class ShopScreen extends Screen {
         Ui.fade = 1.0F;
         Font font = this.font;
         long t = Ui.now() - openedAt;
-        int cw = Math.min(width - 32, 400);
+        int cw = contentWidth(width);
         int x0 = (width - cw) / 2;
         Ui.spaced(g, font, "SHOP", x0, 12, Ui.DIM, 1);
         // Moving magenta hatching beside the title: the one element of the shop that moves while nobody acts.
@@ -247,20 +332,29 @@ public final class ShopScreen extends Screen {
         float grow = Ui.steps(t, 1, 0.3F, 0.7F, 1.0F);
         Ui.fill(g, x0, 44, x0 + Math.round(cw * grow), 45, Ui.alpha(Ui.PAPER, 0.12F));
         hovered = null;
-        body(g, x0, cw, 50, height - 20);
+        int room = footerRoom(font, cw);
+        body(g, x0, cw, 50, height - 10 - 10 * room);
         if (status != null && Ui.now() - statusAt < STATUS_MS) {
-            String msg = Ui.fit(font, status, cw - 12);
-            int w = font.width(msg) + 12;
+            // The answer stands on the screen's foot and grows upward, one line per ten pixels.
+            List<String> msg = statusLines(font, status, cw);
+            int w = 12;
+            for (String line : msg) {
+                w = Math.max(w, font.width(line) + 12);
+            }
             boolean inv = Ui.first(Ui.now() - statusAt);
-            int y = height - 15;
-            Ui.plate(g, x0, y, w, 12, inv ? Ui.PAPER : Ui.alpha(Ui.INK, 0.95F), 2);
-            Ui.fill(g, x0, y + 2, x0 + 2, y + 10, statusColor);
-            Ui.text(g, font, msg, x0 + 7, y + 2, inv ? Ui.INK : Ui.PAPER, false);
-        } else if (hovered != null) {
-            Ui.textFit(g, font, Component.translatable(hovered.loreKey()).getString(), x0, height - 13, cw, Ui.PAPER, false);
+            int h = 2 + 10 * msg.size();
+            int y = height - 3 - h;
+            Ui.plate(g, x0, y, w, h, inv ? Ui.PAPER : Ui.alpha(Ui.INK, 0.95F), 2);
+            Ui.fill(g, x0, y + 2, x0 + 2, y + h - 2, statusColor);
+            for (int i = 0; i < msg.size(); i++) {
+                Ui.text(g, font, msg.get(i), x0 + 7, y + 2 + 10 * i, inv ? Ui.INK : Ui.PAPER, false);
+            }
         } else {
-            Ui.textFit(g, font, tr("console.shop.footer", com.xiaoming.hunterwildcard.client.key.HunterWildcardKeyBindings.shopKeyName()),
-                    x0, height - 13, cw, Ui.MUTED, false);
+            boolean over = hovered != null;
+            List<String> lines = footerLines(font, over ? description(hovered) : hint(), cw);
+            for (int i = 0; i < lines.size(); i++) {
+                Ui.text(g, font, lines.get(i), x0, height - 3 - 10 * room + 10 * i, over ? Ui.PAPER : Ui.MUTED, false);
+            }
         }
         super.extractRenderState(g, mouseX, mouseY, partialTick);
     }
@@ -285,8 +379,8 @@ public final class ShopScreen extends Screen {
             }
             cx += iw + 10;
         }
-        String rules = tr("console.shop.earn_rules", ShopCatalog.KILL_RUNNER_MIN, ShopCatalog.CATCH_UP_MULTIPLIER);
-        int fh = 29 + lines * 11;
+        List<String> rules = rulesLines(font, tr("console.shop.earn_rules", ShopCatalog.KILL_RUNNER_MIN, ShopCatalog.CATCH_UP_MULTIPLIER), cw);
+        int fh = 29 + lines * 11 + 10 * (rules.size() - 1);
         int e1 = enter(1);
         if (e1 != Integer.MIN_VALUE) {
             int x = x0 + e1;
@@ -310,20 +404,29 @@ public final class ShopScreen extends Screen {
                 Ui.text(g, font, e[1], lx + font.width(e[0]), ly, acc(Ui.LIME), false);
                 lx += iw + 10;
             }
-            Ui.textFit(g, font, rules, x + 8, ly + 11, cw - 16, Ui.DIM, false);
+            for (int i = 0; i < rules.size(); i++) {
+                Ui.text(g, font, rules.get(i), x + 8, ly + 11 + 10 * i, Ui.DIM, false);
+            }
         }
         grid(g, x0, cw, fy + fh + 6, gy1);
     }
 
     private void grid(GuiGraphicsExtractor g, int x0, int cw, int gy0, int gy1) {
         Font font = this.font;
-        int gap = 5;
-        int minW = 74;
-        int ch = 58;
-        int cols = Math.max(1, (cw + gap) / (minW + gap));
-        int cwid = (cw - gap * (cols - 1)) / cols;
+        int gap = GAP;
+        int cols = columns(cw);
+        int cwid = cardWidth(cw);
         String r = role();
         List<ShopCatalog.Offer> offers = shown(r);
+        // Every card is as tall as the tallest: a name or a line of when it helps that wraps adds ten pixels.
+        int nameRows = 1;
+        int whenRows = 1;
+        for (ShopCatalog.Offer offer : offers) {
+            nameRows = Math.max(nameRows, nameLines(font, name(offer), cwid).size());
+            whenRows = Math.max(whenRows, whenLines(font, when(offer), cwid).size());
+        }
+        int ne = 10 * (nameRows - 1);
+        int ch = 58 + ne + 10 * (whenRows - 1);
         List<String> fits = ClientShop.fits();
         if (focusPending && confirmId != null) {
             focusPending = false;
@@ -334,7 +437,10 @@ public final class ShopScreen extends Screen {
             }
         }
         if (offers.isEmpty()) {
-            Ui.textFit(g, font, tr("console.shop.empty"), x0, gy0 + 4, cw, Ui.DIM, false);
+            List<String> empty = emptyLines(font, tr("console.shop.empty"), cw);
+            for (int i = 0; i < empty.size(); i++) {
+                Ui.text(g, font, empty.get(i), x0, gy0 + 4 + 10 * i, Ui.DIM, false);
+            }
             maxScroll = 0;
             return;
         }
@@ -380,27 +486,26 @@ public final class ShopScreen extends Screen {
             }
             Ui.fill(g, x + 5, y + 5, x + 21, y + 21, 0xFF24242C);
             Icons.draw(g, it.icon(), x + 5, y + 5, 2);
-            String tag = fit && !full ? tr("console.shop.fits") : null;
-            int tagW = tag == null ? 0 : font.width(tag) + 6;
-            String name = name(it);
-            Ui.text(g, font, Ui.fit(font, name, cwid - 30 - tagW), x + 25, y + 5, flash ? Ui.INK : Ui.PAPER, !flash);
-            if (tag != null) {
-                Ui.plate(g, x + cwid - tagW - 3, y + 4, tagW, 10, Ui.LIME, 1);
-                Ui.text(g, font, tag, x + cwid - tagW, y + 5, Ui.INK, false);
+            List<String> names = nameLines(font, name(it), cwid);
+            for (int j = 0; j < names.size(); j++) {
+                Ui.text(g, font, names.get(j), x + 25, y + 5 + 10 * j, flash ? Ui.INK : Ui.PAPER, !flash);
             }
             String sub = it.teamLimit() ? tr("console.shop.team_limit", it.limit())
-                    : "none".equals(r) && only != null ? tr("console.shop.only", tr("console.team." + only)) : tr("console.shop.cat." + it.category());
+                    : "none".equals(r) && only != null ? tr("console.shop.only." + only) : tr("console.shop.cat." + it.category());
             int subColor = it.teamLimit() ? Ui.LIME : "none".equals(r) && only != null ? ConsoleScreen.teamColor(only) : Ui.DIM;
-            Ui.text(g, font, Ui.fit(font, sub, cwid - 30), x + 25, y + 15, flash ? Ui.INK : subColor, false);
-            String when = Component.translatable(it.whenKey()).getString();
-            Ui.text(g, font, Ui.fit(font, when, cwid - 10), x + 5, y + 45, flash ? Ui.INK : fit ? Ui.LIME : Ui.MUTED, false);
+            // The side, limit or category line keeps right under this card's own name, which may take one line fewer.
+            Ui.text(g, font, subLine(font, sub, cwid), x + 25, y + 5 + 10 * names.size(), flash ? Ui.INK : subColor, false);
+            List<String> whens = whenLines(font, when(it), cwid);
+            for (int j = 0; j < whens.size(); j++) {
+                Ui.text(g, font, whens.get(j), x + 5, y + 45 + ne + 10 * j, flash ? Ui.INK : fit ? Ui.LIME : Ui.MUTED, false);
+            }
             String cost = String.valueOf(price);
-            Ui.big(g, font, cost, x + 5, y + 26, 2, afford ? acc(Ui.LIME) : Ui.MAG, true);
-            Ui.text(g, font, tr("console.shop.unit"), x + 7 + font.width(cost) * 2, y + 33, Ui.MUTED, false);
+            Ui.big(g, font, cost, x + 5, y + 26 + ne, 2, afford ? acc(Ui.LIME) : Ui.MAG, true);
+            Ui.text(g, font, tr("console.shop.unit"), x + 7 + font.width(cost) * 2, y + 33 + ne, Ui.MUTED, false);
             if (it.limit() <= 6) {
                 for (int p = 0; p < it.limit(); p++) {
                     int qx = x + cwid - 6 - (it.limit() - p) * 5;
-                    Ui.fill(g, qx, y + 36, qx + 3, y + 40, p < owned ? Ui.PAPER : Ui.alpha(Ui.PAPER, 0.2F));
+                    Ui.fill(g, qx, y + 36 + ne, qx + 3, y + 40 + ne, p < owned ? Ui.PAPER : Ui.alpha(Ui.PAPER, 0.2F));
                 }
             }
             Ui.fade = 1.0F;
@@ -415,7 +520,13 @@ public final class ShopScreen extends Screen {
                 note = tr("console.shop.short", price - points);
             }
             if (note != null) {
-                Ui.textRight(g, font, note, x + cwid - 6, y + 26, noteColor, false);
+                Ui.textRight(g, font, note, x + cwid - 6, y + 26 + ne, noteColor, false);
+            } else if (fit && !full) {
+                // The lime tag of an offer that fits now sits on the price row, where a hovered card's note goes.
+                String tag = tr("console.shop.fits");
+                int tagW = font.width(tag) + 6;
+                Ui.plate(g, x + cwid - tagW - 3, y + 25 + ne, tagW, 10, Ui.LIME, 1);
+                Ui.text(g, font, tag, x + cwid - tagW, y + 26 + ne, Ui.INK, false);
             }
             if (hover) {
                 hovered = it;

@@ -16,9 +16,10 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  * <ul>
  * <li>Feed (up to four cards, newest at the bottom; cut at the top-left and bottom-right, mirrored from the left-hand
  * cards): a kill is a ticket, the attacker's name on a slab of their team colour, a chevron and the victim's name in
- * theirs, struck through a few frames after the card lands, with one muted line under it (lives left, out,
+ * theirs, struck through a few frames after the card lands, with a muted line under it (lives left, out,
  * kill-target progress); other notices (respawn, objective update) start with a square in their colour and show
- * their title and text, a repeated notice counts up instead of stacking. A card slides in 40 px from the right
+ * their title and text, a repeated notice counts up instead of stacking. A notice's title wraps to at most two lines
+ * and its muted line to at most four, and the card grows with them. A card slides in 40 px from the right
  * fast-then-slow with its first frame inverted, stays for the feedback-hold preference, then leaves to the right in
  * four one-frame steps. It moves under the rail when it would overlap it and stops above the supply-drop card.</li>
  * <li>Points toasts (when the server reports a gain with a reason): a lime stub with a large "+N" that pops in at its
@@ -31,9 +32,14 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 public final class CombatFeed {
     private static final int SHOWN = 4;
     private static final int KEPT = 16;
+    /** A card with a one-line head and one muted line; each further line adds 10. */
     private static final int CARD_H = 23;
+    /** The most lines a notice's title wraps to; a longer one is cut with an ellipsis. */
+    public static final int TITLE_LINES = 2;
+    /** The most lines the muted line wraps to; a longer one is cut with an ellipsis. */
+    public static final int SUB_LINES = 4;
     /** Narrowest the feed gets beside the wildcard reveal before it moves below it instead. */
-    private static final int MIN_BESIDE_REVEAL = 100;
+    public static final int MIN_BESIDE_REVEAL = 100;
     private static final int TOAST_H = 22;
     private static final long TOAST_MS = 2700L;
     private static final long TOAST_OUT_MS = 2500L;
@@ -190,10 +196,22 @@ public final class CombatFeed {
             }
         }
         int top = y;
-        int fit = Math.max(0, Math.min(recent.size(), (f.rightLimit - y + 3) / (CARD_H + 3)));
+        // The newest cards that fit above the right-hand column's limit, oldest on top.
+        int fit = 0;
+        int used = 0;
+        while (fit < recent.size()) {
+            Entry e = recent.get(recent.size() - 1 - fit);
+            int h = height(f.font, e, width(f.font, e, maxW)) + 3;
+            if (used + h > f.rightLimit - y + 3) {
+                break;
+            }
+            used += h;
+            fit++;
+        }
         for (Entry e : recent.subList(recent.size() - fit, recent.size())) {
-            drawEntry(f, e, y, width(f.font, e, maxW), stay);
-            y += CARD_H + 3;
+            int w = width(f.font, e, maxW);
+            drawEntry(f, e, y, w, stay);
+            y += height(f.font, e, w) + 3;
         }
         if (fit > 0) {
             f.box("feed", f.gw - HudLayout.inset() - widest, top, widest, y - 3 - top);
@@ -216,6 +234,15 @@ public final class CombatFeed {
         return Math.min(maxW, Math.max(head, font.width(e.sub)) + 14);
     }
 
+    /** A card {@code w} wide: the head (a kill's names, or a notice's title wrapped), then the muted line wrapped. */
+    private static int height(Font font, Entry e, int w) {
+        return CARD_H + 10 * (headLines(font, e, w) - 1) + 10 * (Math.max(1, subLines(font, e.sub, w).size()) - 1);
+    }
+
+    private static int headLines(Font font, Entry e, int w) {
+        return e.versus ? 1 : Math.max(1, titleLines(font, title(e), w).size());
+    }
+
     /**
      * One feed card, cut at the top-left and bottom-right (mirrored from the left-hand cards, as it hangs from the
      * right edge). A kill is a ticket: the attacker's name on a slab of their team colour, a chevron, the victim's
@@ -230,7 +257,7 @@ public final class CombatFeed {
         if (dt > stay) {
             x += Math.round(Ui.steps(dt - stay, 1, 12.0F, 30.0F, 70.0F, 200.0F));
         }
-        Ui.plateMirrored(g, x, y, w, CARD_H, Ui.first(dt) ? Ui.PAPER : HudLayout.panel(0.04F), 3);
+        Ui.plateMirrored(g, x, y, w, height(font, e, w), Ui.first(dt) ? Ui.PAPER : HudLayout.panel(0.04F), 3);
         int room = w - 12;
         if (e.versus) {
             String a = e.a;
@@ -253,9 +280,27 @@ public final class CombatFeed {
             }
         } else {
             Ui.fill(g, x + 6, y + 5, x + 11, y + 10, e.ca);
-            Ui.text(g, font, Ui.fit(font, title(e), room - 9), x + 15, y + 4, e.ca == Ui.MUTED ? Ui.PAPER : e.ca, true);
+            int ty = y + 4;
+            for (String line : titleLines(font, title(e), w)) {
+                Ui.text(g, font, line, x + 15, ty, e.ca == Ui.MUTED ? Ui.PAPER : e.ca, true);
+                ty += 10;
+            }
         }
-        Ui.text(g, font, Ui.fit(font, e.sub, room), x + 6, y + 14, Ui.MUTED, false);
+        int ly = y + 14 + 10 * (headLines(font, e, w) - 1);
+        for (String line : subLines(font, e.sub, w)) {
+            Ui.text(g, font, line, x + 6, ly, Ui.MUTED, false);
+            ly += 10;
+        }
+    }
+
+    /** A notice's title on a card {@code w} wide, after its square, wrapped to at most {@link #TITLE_LINES} lines. */
+    public static List<String> titleLines(Font font, String title, int w) {
+        return Ui.wrap(font, title, w - 21, TITLE_LINES);
+    }
+
+    /** The muted line under the title on a card {@code w} wide, wrapped to at most {@link #SUB_LINES} lines. */
+    public static List<String> subLines(Font font, String sub, int w) {
+        return Ui.wrap(font, sub, w - 12, SUB_LINES);
     }
 
     private static void renderToasts(HudFrame f) {

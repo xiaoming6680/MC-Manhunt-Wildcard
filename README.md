@@ -107,7 +107,7 @@ A hunter's runner kills in one round pay 5, 4, then 3 points for every further k
 | Recall | Runners | 25 | 2 | After 3 seconds of channelling, a teammate who is out comes back next to the user with 1 life; each runner can be recalled once per round. |
 | Locator Pulse | Hunters | 10 | 3 | Every runner who is not cloaked glows for 30 seconds and every hunter gets their coordinates; the hunters' next Pulse is ready 3 minutes later. |
 | Slowing Splash ×2 | Hunters | 6 | 3 | Thrown; runners within 4 blocks of where it lands get Slowness II for 6 seconds. |
-| Chase Swiftness Potion | Hunters | 8 | 2 | Speed III and Jump Boost II for 2 minutes. |
+| Chase Swiftness | Hunters | 8 | 2 | Speed III and Jump Boost II for 2 minutes. |
 | Raid | Hunters | 25 | 1 | Pick a runner in the user's dimension; they are warned 5 seconds ahead, then the user lands about 60 blocks from them. |
 | Instant Respawn | Hunters | 4 | 5 | The user, or the teammate who has waited longest, respawns at once with Speed II and Strength for 20 seconds. |
 | Rift Tracker | Hunters | 15 | 1 per side | For every hunter, for the rest of the round: while the tracked runner is in another dimension, the compass points to where they left (usually the portal they took). |
@@ -285,10 +285,10 @@ Minecraft `26.1–26.2`（2.0）· `1.21.1–1.21.11`（1.4.6）· Fabric · 22 
 
 | 赛制 | 逃亡者目标 | 生命与外卡 |
 | --- | --- | --- |
-| 经典玩法 | 击败末影龙 | 逃亡者 1 条命，猎人无限复活；不抽外卡、关闭商城 |
-| 经典追龙 | 击败末影龙 | 逃亡者 3 条命；外卡节奏为标准 |
-| 限时生存 | 存活 15 分钟 | 逃亡者 3 条命；世界边界半径 500 格 |
-| 收集竞赛 | 收集 16 颗钻石 | 逃亡者 3 条命 |
+| 经典玩法 | 击败末影龙 | 逃亡者 1 条生命，猎人无限复活；不抽外卡、关闭商城 |
+| 经典追龙 | 击败末影龙 | 逃亡者 3 条生命；外卡节奏为标准 |
+| 限时生存 | 存活 15 分钟 | 逃亡者 3 条生命；世界边界半径 500 格 |
+| 收集竞赛 | 收集 16 颗钻石 | 逃亡者 3 条生命 |
 
 ### 外卡
 
@@ -323,7 +323,7 @@ Minecraft `26.1–26.2`（2.0）· `1.21.1–1.21.11`（1.4.6）· Fabric · 22 
 
 ![积分商城](screenshot/2.0/zh/shop.webp)
 
-每件商品均写明适用时机。当前适用的商品（受到攻击、发光、只剩 1 条命、有队友出局或等待复活、指南针找不到目标或目标位于其他维度等）在商城中排在最前，并标注「适用」。其中有积分足以购买的商品、且没有正在进行的引导时，快捷栏上方显示提示，写明商品名称、价格、效果与当前持有的积分，持续 8 秒：长按 **B** 直接购买，短按 **B** 打开商城并选中该商品。猎人等待复活时，「立即复活」以同样方式显示在等待复活横幅下方。在「显示」页关闭「商店提示」后不再提示。
+每件商品均写明适用时机。当前适用的商品（受到攻击、发光、只剩 1 条生命、有队友出局或等待复活、指南针找不到目标或目标位于其他维度等）在商城中排在最前，并标注「适用」。其中有积分足以购买的商品、且没有正在进行的引导时，快捷栏上方显示提示，写明商品名称、价格、效果与当前持有的积分，持续 8 秒：长按 **B** 直接购买，短按 **B** 打开商城并选中该商品。猎人等待复活时，「立即复活」以同样方式显示在等待复活横幅下方。在「显示」页关闭「商店提示」后不再提示。
 
 | 获得积分 | 积分 |
 | --- | --- |
@@ -345,9 +345,9 @@ Minecraft `26.1–26.2`（2.0）· `1.21.1–1.21.11`（1.4.6）· Fabric · 22 
 | 闪光弹 | 逃亡者 | 8 | 3 | 投掷使用，落点 8 格内的猎人失明 8 秒。 |
 | 隐匿 | 逃亡者 | 15 | 2 | 完全隐身 3 分钟，盔甲与手持物品一并隐藏，指南针与定位脉冲均无法找到使用者；攻击他人即现形。外卡加在使用者身上的发光与标记（如「背水一战」）对猎人同样隐藏。 |
 | 紧急撤离 | 逃亡者 | 25 | 1 | 引导 2 秒后，传送至同一维度 300 至 500 格外远离猎人的安全地面。 |
-| 个人续命 | 逃亡者 | 15 | 1 | 命数有限时，使用者的命数立即加 1。 |
-| 全队续命 | 逃亡者 | 28 | 每队 1 | 命数有限时，场上每名逃亡者的命数各加 1。 |
-| 召回队友 | 逃亡者 | 25 | 2 | 引导 3 秒后，一名已出局的队友带 1 条命回到使用者身边；每名逃亡者每局只能被召回 1 次。 |
+| 个人续命 | 逃亡者 | 15 | 1 | 生命有限时，使用者立即增加 1 条生命。 |
+| 全队续命 | 逃亡者 | 28 | 每队 1 | 生命有限时，场上每名逃亡者各增加 1 条生命。 |
+| 召回队友 | 逃亡者 | 25 | 2 | 引导 3 秒后，一名已出局的队友带 1 条生命回到使用者身边；每名逃亡者每局只能被召回 1 次。 |
 | 定位脉冲 | 猎人 | 10 | 3 | 未隐匿的逃亡者全部发光 30 秒，其坐标发送给全体猎人；猎人方 3 分钟后方可再次使用。 |
 | 减速药水 ×2 | 猎人 | 6 | 3 | 投掷使用，落点 4 格内的逃亡者获得缓慢 II，持续 6 秒。 |
 | 追击迅捷药水 | 猎人 | 8 | 2 | 速度 III 与跳跃提升 II，持续 2 分钟。 |
@@ -371,7 +371,7 @@ Minecraft `26.1–26.2`（2.0）· `1.21.1–1.21.11`（1.4.6）· Fabric · 22 
 
 - 5 秒倒计时，两人各站一侧出生台；随后最多交战 90 秒，超时为平局。
 - 擂台地面逐圈塌落，掉下去即判负。
-- 败者失去 1 条命但保留背包，从决斗前站的位置复活；逃亡者获胜时增加 1 条命。离开擂台时两人取回原有物品。
+- 败者失去 1 条生命但保留背包，从决斗前站的位置复活；逃亡者获胜时增加 1 条生命。离开擂台时两人取回原有物品。
 - 其他玩家按 **V** 进看台观战，再按一次返回。
 
 | 倒计时 | 交战 |

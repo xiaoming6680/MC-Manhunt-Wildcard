@@ -37,7 +37,7 @@ A fight shows a strip under the compass rail with both sides' faces and a fuse t
 Press **B**. Points come from kills, a runner's death for the other hunters, advancements, supply drops, duels and time in the field; they reset every round. The shop sells no weapons or armor, and bought ender pearls make no Eye of Ender, so the way to the End still has to be found. Every item says when it helps, the items that fit the situation come first, and when one is affordable a hint shows above the hotbar: hold **B** to buy it on the spot.
 
 - **Runners:** Decoy Signal (the hunters' compasses point at a spot left behind), Flashbang, Cloak (invisible and off every compass), Emergency Evac (300 to 500 blocks away), Extra Life, Team Life and Recall (brings back a teammate who is out).
-- **Hunters:** Locator Pulse (every runner glows and is located), Slowing Splash, Chase Swiftness Potion, Raid (lands about 60 blocks from a chosen runner, who is warned), Instant Respawn and Rift Tracker.
+- **Hunters:** Locator Pulse (every runner glows and is located), Slowing Splash, Chase Swiftness, Raid (lands about 60 blocks from a chosen runner, who is warned), Instant Respawn and Rift Tracker.
 - **Both sides:** Wildcard Pick (choose a situation card to play at once), ender pearls, golden apples and the Supply Flare.
 
 Each item has its own effects and HUD: running times, channel bars that damage breaks, a Raid warning, and a white-out for a Flashbang's victims. Prices and categories can be changed in the configuration.
@@ -130,7 +130,7 @@ Manhunt Wildcard 将 Minecraft 猎人追逃变为可配置的多人游戏。猎�
 
 ### 僵持决斗
 
-最近的猎人与逃亡者相距不远却连续 3 分钟互不造成伤害时，二人以相同装备被送进悬浮擂台。5 秒倒计时后最多交战 90 秒，期间地面逐圈塌落。败者失去 1 条命但保留背包，逃亡者获胜时增加 1 条命。其他玩家可按 **V** 进入看台观战。
+最近的猎人与逃亡者相距不远却连续 3 分钟互不造成伤害时，二人以相同装备被送进悬浮擂台。5 秒倒计时后最多交战 90 秒，期间地面逐圈塌落。败者失去 1 条生命但保留背包，逃亡者获胜时增加 1 条生命。其他玩家可按 **V** 进入看台观战。
 
 ![决斗](https://raw.githubusercontent.com/xiaoming6680/MC-Manhunt-Wildcard/main/screenshot/2.0/duel-fight.webp)
 

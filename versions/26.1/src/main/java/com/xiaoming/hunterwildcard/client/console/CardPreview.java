@@ -7,12 +7,11 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
  * The hovered card enlarged in the in-game reveal style, right beside it, with its whole description: the console's
- * card page and the lobby's card step both show it. It is {@value #W} pixels wide, wider for a description that would
- * not fit in the height it has otherwise. It sits on the card's right where the screen has room, otherwise
- * on its left, top edge level with the card and kept on screen above the bottom it is given; a short bar joins it to
- * the card's middle. It slides
- * out from the card and pops once when it appears, growing from the joined edge; moving to another card puts it beside
- * the new one with one inverted frame.
+ * card page and the lobby's card step both show it. It is {@value #W} pixels wide, wider for a description or a
+ * big-event or encounter note that would not fit whole otherwise. It sits on the card's right where the screen has
+ * room, otherwise on its left, top edge level with the card and kept on screen above the bottom it is given; a short
+ * bar joins it to the card's middle. It slides out from the card and pops once when it appears, growing from the
+ * joined edge; moving to another card puts it beside the new one with one inverted frame.
  */
 public final class CardPreview {
     public static final int W = 124;
@@ -56,8 +55,7 @@ public final class CardPreview {
         String desc = ConsoleScreen.tr("console.card." + id + ".desc");
         String noteText = card.event() ? ConsoleScreen.tr("console.wild.event_note")
                 : card.encounter() ? ConsoleScreen.tr("console.wild.encounter_note") : "";
-        int noteMax = noteText.isEmpty() ? 0 : Ui.wrap(font, noteText, W - 16, NOTE_LINES).size();
-        int pw = width(font, desc, noteMax, bottom);
+        int pw = width(font, desc, noteText, bottom);
         List<String> noteLines = noteText.isEmpty() ? List.of() : Ui.wrap(font, noteText, pw - 16, NOTE_LINES);
         List<String> lines = Ui.wrap(font, desc, pw - 16, room(noteLines.size(), bottom));
         int ph = 42 + 8 + lines.size() * 10 + noteHeight(noteLines.size()) + 14;
@@ -106,19 +104,28 @@ public final class CardPreview {
     }
 
     /**
-     * The description's lines with room down to {@code bottom} under a note of {@code noteLines} lines, at the width the
-     * card takes for it: the whole text when even the widest card has no room for it, else as many lines as fit, the
-     * last one cut with an ellipsis.
+     * The description's lines with room down to {@code bottom} under the big-event or encounter {@code note} (empty for
+     * none), at the width the card takes for them: as many lines as fit, the last one cut with an ellipsis.
      */
-    public static List<String> descLines(Font font, String text, int noteLines, int bottom) {
-        return Ui.wrap(font, text, width(font, text, noteLines, bottom) - 16, room(noteLines, bottom));
+    public static List<String> descLines(Font font, String desc, String note, int bottom) {
+        int w = width(font, desc, note, bottom);
+        int noteLines = note.isEmpty() ? 0 : Ui.wrap(font, note, w - 16, NOTE_LINES).size();
+        return Ui.wrap(font, desc, w - 16, room(noteLines, bottom));
     }
 
-    /** The narrowest width at which the whole description fits above {@code bottom}, else the widest. */
-    private static int width(Font font, String text, int noteLines, int bottom) {
-        int room = room(noteLines, bottom);
+    /** The big-event or encounter note's lines in the enlarged card of {@code desc}, at the width the card takes. */
+    public static List<String> noteLines(Font font, String desc, String note, int bottom) {
+        return Ui.wrap(font, note, width(font, desc, note, bottom) - 16, NOTE_LINES);
+    }
+
+    /**
+     * The narrowest width at which the note (empty for none) fits whole in {@link #NOTE_LINES} lines and the whole
+     * description fits under it above {@code bottom}, else the widest.
+     */
+    private static int width(Font font, String desc, String note, int bottom) {
         for (int w : WIDTHS) {
-            if (Ui.wrap(font, text, w - 16, Integer.MAX_VALUE).size() <= room) {
+            int noteLines = note.isEmpty() ? 0 : Ui.wrap(font, note, w - 16, Integer.MAX_VALUE).size();
+            if (noteLines <= NOTE_LINES && Ui.wrap(font, desc, w - 16, Integer.MAX_VALUE).size() <= room(noteLines, bottom)) {
                 return w;
             }
         }
