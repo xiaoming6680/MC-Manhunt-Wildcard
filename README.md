@@ -18,7 +18,7 @@ Hunters chase, runners run, and every few minutes a situation card rewrites the 
 
 1. An operator presses **M** to open the console and clicks **Open lobby**. The lobby pops up for everyone in the world.
 2. Step by step, everyone picks the red hunters or the blue runners and votes on the format, the wildcards to ban for this round and a few key settings. The host, the operator who opened the lobby, decides each step.
-3. Once everyone is ready, the host clicks **Start round**, and the round begins after a short countdown. Every participant is teleported to where the host stands and their items are cleared; during the preparation, hunters stay inside one fence around that spot. Hunters track runners with a compass; runners win by completing the round's goal.
+3. Once everyone is ready, the host clicks **Start round**, and the round begins after a short countdown. Every participant is teleported to where the host stands, their items are cleared and their hunger and saturation are reset; during the preparation, hunters stay inside one fence around that spot. Hunters track runners with a compass; runners win by completing the round's goal.
 
 Players without a side spectate. While waiting to respawn you watch a living teammate; press **Z / X** to switch.
 
@@ -261,7 +261,7 @@ Minecraft `26.1–26.2`（2.0）· `1.21.1–1.21.11`（1.4.6）· Fabric · 22 
 
 1. 管理员按 **M** 打开控制台，点 **发起开局**，世界里所有人同时弹出开局大厅。
 2. 大家一步步选红色猎人或蓝色逃亡者，再对赛制、本局禁用的外卡和几项关键参数投票，每一步由房主（发起开局的管理员）拍板。
-3. 全员就绪后房主点 **开始对局**，倒计时结束就开局。开局时所有参赛者传送到房主所在位置，物品清空；准备阶段猎人须留在以该位置为中心的围栏内。猎人用指南针追踪逃亡者，逃亡者完成本局目标即获胜。
+3. 全员就绪后房主点 **开始对局**，倒计时结束就开局。开局时所有参赛者传送到房主所在位置，物品清空，饥饿值与饱和度恢复为初始值；准备阶段猎人须留在以该位置为中心的围栏内。猎人用指南针追踪逃亡者，逃亡者完成本局目标即获胜。
 
 没有加入阵营的玩家自动旁观。死亡后等待复活期间自动观察存活队友，按 **Z / X** 切换。
 

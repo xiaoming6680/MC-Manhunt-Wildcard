@@ -77,12 +77,25 @@ public record StartOrigin(ServerLevel level, Vec3 position, float yaw, float pit
         return new StartOrigin(overworld, Vec3.atBottomCenterOf(feet), spawn.yaw(), spawn.pitch(), true);
     }
 
-    /** Moves every participant onto the start point, facing the start point's way, and clears their items. */
+    /**
+     * Moves every participant onto the start point, facing the start point's way, clears their items and gives them a
+     * new player's hunger bar.
+     */
     void gather(List<ServerPlayer> participants) {
         for (ServerPlayer player : participants) {
             moveHere(player);
             clearItems(player);
+            freshHunger(player);
         }
+    }
+
+    /**
+     * Food and saturation as a new player has them, so nobody starts with what they ate before the round. The game has
+     * no way to set exhaustion; what is left of it is below one point of saturation.
+     */
+    static void freshHunger(ServerPlayer player) {
+        player.getFoodData().setFoodLevel(20);
+        player.getFoodData().setSaturation(5.0F);
     }
 
     private void moveHere(ServerPlayer player) {

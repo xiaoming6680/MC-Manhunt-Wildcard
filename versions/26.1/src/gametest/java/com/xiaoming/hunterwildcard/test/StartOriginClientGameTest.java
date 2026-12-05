@@ -28,6 +28,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.food.FoodData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
@@ -37,14 +38,16 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * The start of a round ({@code HW_START_TEST_ONLY=1} runs only this): every participant is moved to the start point and
- * loses their items, and the hunters share one preparation fence around the start point.
+ * loses their items, starts with a new player's hunger bar, and the hunters share one preparation fence around the start
+ * point.
  *
  * <p>The test client and stand-in players ({@link TestBots}) take part, each holding items in the backpack, the armour
- * slots and the offhand, the client also in the crafting grid and on the cursor, and each one item in the ender chest.
+ * slots and the offhand, the client also in the crafting grid and on the cursor, and each one item in the ender chest;
+ * each also has less food and more saturation than a new player.
  * Checked:</p>
  * <ul>
  * <li>{@code /hw start} by a player standing on the ground: everyone stands on that exact spot facing the initiator's
- * way, with nothing left but the ender chest; both hunters' boundaries lie around that spot and the client draws one
+ * way, with nothing left but the ender chest and with food 20 and saturation 5; both hunters' boundaries lie around that spot and the client draws one
  * fence; a hunter who joins during the countdown far away is pulled into the same fence; the hunters' tracking compass
  * arrives when the countdown ends, after the clearing;</li>
  * <li>{@code /hw start} by a player flying above a platform: the start point is the platform below them;</li>
@@ -377,8 +380,13 @@ public final class StartOriginClientGameTest implements FabricClientGameTest {
         return feet;
     }
 
-    /** Items everywhere the clearing must reach, and one in the ender chest that it leaves alone. */
+    /**
+     * Items everywhere the clearing must reach, and one in the ender chest that it leaves alone; and a hunger bar that
+     * is not a new player's: less food and more saturation.
+     */
     private static void stock(ServerPlayer player) {
+        player.getFoodData().setFoodLevel(9);
+        player.getFoodData().setSaturation(9.0F);
         player.getInventory().setItem(0, new ItemStack(Items.DIAMOND, 7));
         player.getInventory().setItem(20, new ItemStack(Items.DIRT, 32));
         player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
@@ -401,6 +409,9 @@ public final class StartOriginClientGameTest implements FabricClientGameTest {
         check(player.containerMenu.getCarried().isEmpty(), who + ": the item on the cursor is cleared");
         ItemStack ender = player.getEnderChestInventory().getItem(0);
         check(ender.is(Items.GOLD_INGOT) && ender.getCount() == 5, who + ": the ender chest is left alone");
+        FoodData food = player.getFoodData();
+        check(food.getFoodLevel() == 20 && food.getSaturationLevel() == 5.0F, who + ": the hunger bar is a new player's: food "
+                + food.getFoodLevel() + ", saturation " + food.getSaturationLevel());
     }
 
     private static void checkAt(ServerPlayer player, ServerLevel level, Vec3 at, float yaw) {
