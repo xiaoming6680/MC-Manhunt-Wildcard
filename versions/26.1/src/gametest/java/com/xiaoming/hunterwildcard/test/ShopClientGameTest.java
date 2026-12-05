@@ -615,9 +615,10 @@ public final class ShopClientGameTest implements FabricClientGameTest {
     }
 
     /**
-     * No line of the quick-buy plate is cut, for any offer, in Chinese or in English, with just its price or with
-     * four-digit points, on the narrowest common window (854×480 at GUI scale 2: a HUD 427 px wide) or on the
-     * 1920×1080 one these tests use (scale 4: 480 px wide).
+     * Every offer has a line saying what it does on the quick-buy plate, in Chinese and in English, with no stop at its
+     * end. No line of the plate is cut, for any offer, in either language, with just its price or with four-digit
+     * points, on the narrowest common window (854×480 at GUI scale 2: a HUD 427 px wide) or on the 1920×1080 one these
+     * tests use (scale 4: 480 px wide).
      */
     private static void quickPlateFits(ClientGameTestContext c) {
         c.runOnClient(client -> {
@@ -630,13 +631,15 @@ public final class ShopClientGameTest implements FabricClientGameTest {
                 for (ShopCatalog.Offer offer : ShopCatalog.OFFERS) {
                     String name = tr.apply(offer.nameKey()) + (offer.count() > 1 ? " ×" + offer.count() : "");
                     String price = String.format(tr.apply("hunterwildcard.hud2.shop.hint.price"), offer.cost());
-                    String when = tr.apply(offer.whenKey());
+                    String effect = lang.get(offer.effectKey());
+                    check(effect != null, code + " says what " + offer.id() + " does on the quick-buy plate");
+                    check(!effect.matches(".*[。.！!]$"), code + " " + offer.id() + "'s effect line ends without a stop: " + effect);
                     // The fewest points a hint shows (just the price) leave the keys the widest line; the most, not.
                     for (int points : new int[] {offer.cost(), 9999}) {
                         String balance = String.format(tr.apply("hunterwildcard.hud2.shop.hint.balance"), points);
                         for (int gw : new int[] {427, 480}) {
-                            ShopHud.QuickPlate plate = ShopHud.quickPlate(font, gw, name, price, when, balance, "B", keys);
-                            if (!plate.name().equals(name) || !plate.when().equals(when) || !plate.keys().equals(keys)) {
+                            ShopHud.QuickPlate plate = ShopHud.quickPlate(font, gw, name, price, effect, balance, "B", keys);
+                            if (!plate.name().equals(name) || !plate.effect().equals(effect) || !plate.keys().equals(keys)) {
                                 cut.add(code + " " + offer.id() + " with " + points + " at " + gw + ": " + plate);
                             }
                         }

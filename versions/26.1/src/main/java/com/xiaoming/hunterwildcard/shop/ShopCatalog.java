@@ -51,6 +51,11 @@ public final class ShopCatalog {
             return HunterWildcardText.key("shop.when." + id);
         }
 
+        /** Full translation key of the short line on the quick-buy plate that says what the offer does. */
+        public String effectKey() {
+            return HunterWildcardText.key("shop.effect." + id);
+        }
+
         /** Full translation key of what the offer does. */
         public String loreKey() {
             return HunterWildcardText.key("item.shop." + id + ".lore");
