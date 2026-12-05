@@ -5,6 +5,7 @@ import com.xiaoming.hunterwildcard.util.HunterWildcardText;
 import com.xiaoming.hunterwildcard.wildcard.CardItems;
 import com.xiaoming.hunterwildcard.wildcard.Landings;
 import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
+import com.xiaoming.hunterwildcard.wildcard.WildcardItems;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
@@ -21,7 +22,6 @@ import net.minecraft.world.Container;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
 
 /**
@@ -29,8 +29,9 @@ import net.minecraft.world.item.component.CustomData;
  * above the nearest landing spot of that drop (lower when something overhangs the spot) with Slow Falling, which is
  * taken away again once the player lands.
  *
- * <p>A parachute is a card item ({@link CardItems}) that also names its drop, so it only ever leads to that drop. The
- * drop's owner removes it from every player once the drop is opened, gone, or the card ends.</p>
+ * <p>A parachute is the mod's own item ({@link WildcardItems}) and a card item ({@link CardItems}) that also names its
+ * drop, so it only ever leads to that drop. The drop's owner removes it from every player once the drop is opened,
+ * gone, or the card ends.</p>
  */
 public final class SupplyParachute {
     public static final String CARD_ID = WildcardIds.SUPPLY_DROP;
@@ -48,9 +49,8 @@ public final class SupplyParachute {
     }
 
     public static ItemStack create(int dropId) {
-        ItemStack stack = new ItemStack(Items.FEATHER);
-        stack.set(DataComponents.ITEM_NAME, HunterWildcardText.translatable("item.supply_parachute").withStyle(ChatFormatting.GOLD));
-        stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+        ItemStack stack = WildcardItems.create(WildcardItems.SUPPLY_PARACHUTE,
+                HunterWildcardText.translatable("item.card.supply_parachute.lore", HEIGHT));
         CardItems.tag(stack, CARD_ID);
         CustomData.update(DataComponents.CUSTOM_DATA, stack, nbt -> nbt.putInt(DROP_KEY, dropId));
         return stack;

@@ -158,6 +158,8 @@ The share that drops, the items always kept and the grace time can be changed in
 
 **Adaptive draw** on the rules page is on by default. Runners count as behind when their lives are below half or a runner died in the last 3 minutes; hunters count as behind when no runner died for 5 minutes and the sides are more than 500 blocks apart, or when a runner is in the End. When exactly one side is behind, cards leaning towards it weigh 3 times as much and cards leaning towards the other side a quarter, in both decks. Once the situation cards drawn in the round lean towards one side 2 cards more than towards the other, that side's situation cards weigh a quarter until the count is level again.
 
+The Airdrop Beacon, Guiding Eye and Parachute that wildcards hand out are the mod's own items; their tooltip says what they do, and they are taken back when the card ends.
+
 | World Tilt | Backrooms | Supply Drop |
 | --- | --- | --- |
 | ![World Tilt](screenshot/2.0/world-tilt.webp) | ![Backrooms](screenshot/2.0/backrooms.webp) | ![Supply Drop](screenshot/2.0/supply-drop.webp) |
