@@ -65,7 +65,7 @@
     <button data-ev="intro">开局</button>
     <button data-ev="countdown">外卡倒计时 10 秒</button>
     <button data-ev="reveal">立即抽取外卡</button>
-    <button data-ev="duel">外卡「决斗！」</button>
+    <button data-ev="duel">外卡「决斗」</button>
     <button data-ev="drop">补给空投</button>
     <button data-ev="kill">击杀</button>
     <button data-ev="death">死亡等待复活</button>
@@ -83,7 +83,7 @@
     原型只使用 Minecraft GUI 能画的东西：矩形填充、像素字、整体缩放与裁剪；按所选分辨率和 GUI 缩放在游戏的像素网格上渲染。
     中文字形用系统宋体二值化近似 Unifont，英文与数字为手绘 5×7 像素字，玩家头像与物品图标为占位图。最终效果以游戏内截图为准。
     对局页（对阵台）：加入或离开阵营；规则页（赛制编排台）：点赛制、胜负条件大字旁的 ▲▼ 或数字本身、目标图标牌（到达目标地点可选随机地点或我的位置）、心形生命与 ▲▼（超过 5 条时收拢为一颗心）、两栏各自的背包掉落、节奏分段与开关牌；外卡页（卡组）：单击卡牌加入或移出卡组，单击倾向条的某一段按倾向筛选，上方标签按分类筛选，悬停卡牌查看放大牌面；显示页右侧为实时预览。商城为 B 键打开的独立界面：单击商品进入确认，3 秒内再次单击购买。追踪目标：单击雷达光点或右侧名单选择目标。
-    键盘：M 开关控制台，B 开关商城，Tab 切换页面，Esc 关闭，T 打开追踪目标（游戏内为右键指南针）。积分来源、商城商品与「决斗！」规则均为待确认的草案。
+    键盘：M 开关控制台，B 开关商城，Tab 切换页面，Esc 关闭，T 打开追踪目标（游戏内为右键指南针）。积分来源、商城商品与「决斗」规则均为待确认的草案。
   </div>
 </div>
 
@@ -479,7 +479,7 @@ const WILD = [
   ['blood_rage', '背水一战', 'combat', 'neutral', '被敌方玩家打到 3 颗心以下后，近战攻击玩家一击必杀；对其他生物无效。'],
   ['weapon_overheat', '武器过热', 'combat', 'neutral', '连续攻击积累热量，热量满后须冷却方可继续攻击。'],
   ['stay_away', '别过来！', 'combat', 'runner', '逃亡者获得锋利 255 的无限耐久金剑，不可丢弃，猎人无法拾取。'],
-  ['duel', '决斗！', 'combat', 'neutral', '选出一名猎人与一名逃亡者进入擂台单挑，其余玩家可前往观战。', 'event'],
+  ['duel', '决斗', 'combat', 'neutral', '选出一名猎人与一名逃亡者进入擂台单挑，其余玩家可前往观战。', 'event'],
   ['flash', '闪电侠', 'mobility', 'neutral', '全体玩家获得速度 X。'],
   ['shadow_step', '移形换影', 'mobility', 'runner', '受到伤害时被传送至 2～8 格外的安全位置。'],
   ['space_shift', '空间波动', 'mobility', 'neutral', '定期随机重新分配同一维度内所有玩家的位置，只落在安全地点。'],
@@ -497,7 +497,7 @@ const WILD = [
   ['drop_bomb', '掉落物炸弹', 'world', 'neutral', '丢出的物品在 2 秒后爆炸，不破坏方块。'],
   ['chain_mining', '连锁挖矿', 'world', 'runner', '挖掘方块时，前方 3×3×3 范围内可采集的方块一并破坏。'],
   ['block_decay', '方块腐化', 'world', 'hunter', '新放置的方块在延迟后消失。'],
-  ['backrooms', '后室！', 'world', 'neutral', '全体玩家进入后室迷宫，踩中假地板即返回主世界。', 'event']
+  ['backrooms', '后室', 'world', 'neutral', '全体玩家进入后室迷宫，踩中假地板即返回主世界。', 'event']
 ].map(w => ({ id: w[0], name: w[1], cat: w[2], lean: w[3], desc: w[4], event: w[5] === 'event' }));
 const WILDBY = Object.fromEntries(WILD.map(w => [w.id, w]));
 const CATS = [['combat', '战斗', 'COMBAT'], ['mobility', '机动', 'MOBILITY'], ['vision', '视野', 'VISION'], ['world', '环境与道具', 'WORLD']];
@@ -781,7 +781,7 @@ function drawDropAlert() {
   text(sub, 20, 23, C.MUTED, false);
   pop();
 }
-// 开局与「决斗！」共用：两条色带对穿 → VS → 倒计时 → 砸字；决斗随后收进顶栏
+// 开局与「决斗」共用：两条色带对穿 → VS → 倒计时 → 砸字；决斗随后收进顶栏
 function drawVersus() {
   const v = st.vs; if (!v) return;
   const dt = st.t - v.t0, bandY = Math.round(GH * 0.28), sw = Math.round(Math.min(GW * 0.36, 160)), sh = 22;
@@ -2186,7 +2186,7 @@ function pageDisplay() {
  * 胜方横幅从中间向两侧展开并盖印；下方时间轴由亮线从左扫过，扫到的事件逐个弹出（外卡为亮色菱形，击杀为红色叉，出局为品红方块）；
  * 最佳玩家头像敲一下；每人的击杀条依次伸长。 */
 const EVENTS = [[240, 'wild', '小心翼翼'], [410, 'kill', 'Steve_07', 'Notch'], [520, 'kill', 'Steve_07', 'Notch'], [700, 'wild', '空间波动'], [890, 'kill', 'Jeb_', 'Herobrine_x'],
-  [1010, 'out', '', 'Notch'], [1160, 'wild', '决斗！'], [1300, 'kill', 'Kirin', 'Alex'], [1500, 'wild', '猎人雷达'], [1700, 'kill', 'Steve_07', 'Alex']];
+  [1010, 'out', '', 'Notch'], [1160, 'wild', '决斗'], [1300, 'kill', 'Kirin', 'Alex'], [1500, 'wild', '猎人雷达'], [1700, 'kill', 'Steve_07', 'Alex']];
 const MATCH_LEN = 1935;
 function pageResult() {
   const g = st.gui, base = Math.max(g.t0, g.tabT0), r = st.result || { winner: 'runner', reason: '逃亡者达成存活目标', t0: st.t };

@@ -20,7 +20,7 @@ import org.lwjgl.glfw.GLFW;
  * Step 3, wildcards: a deck the player draws from, with the same countdown, drop, flip and description the HUD shows
  * in a round, so the real draw is familiar. A drawn card flies from the deck along an arc, flips to its face, sheds
  * shards and shakes the stage ("rules changed"); a big event lays magenta hazard stripes behind it. Two cards act out
- * their effect for a moment: World Tilt tips the card and Backrooms! washes the stage yellow. After a short hold the
+ * their effect for a moment: World Tilt tips the card and Backrooms washes the stage yellow. After a short hold the
  * card docks in the corner as the HUD's current card, with a note that the active card stays at the top left of the
  * screen. The deck can be drawn again; each draw is a card not drawn yet.
  */
@@ -353,7 +353,7 @@ final class DeckAct implements Act {
         g.pose().popMatrix();
     }
 
-    /** Cards that act out their effect for a moment behind the card: Backrooms! washes the stage yellow. */
+    /** Cards that act out their effect for a moment behind the card: Backrooms washes the stage yellow. */
     private void effects(GuiGraphicsExtractor g, Stage st, int areaX, int areaW, int ry, long after, long now) {
         if (Ui.reduce()) {
             return;

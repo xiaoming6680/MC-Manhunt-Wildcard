@@ -31,7 +31,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * 「决斗！」: one hunter and one runner in the field are drawn at random (or, for a stalemate duel, the pair set by
+ * 「决斗」: one hunter and one runner in the field are drawn at random (or, for a stalemate duel, the pair set by
  * {@link #presetPair}) and taken to the arena dimension for a one-on-one. Five seconds of countdown (fighters held on their spots, no damage), then up to 90 seconds of fighting
  * while the arena floor collapses ring by ring.
  *

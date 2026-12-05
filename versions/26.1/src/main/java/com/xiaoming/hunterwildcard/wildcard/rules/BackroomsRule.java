@@ -28,7 +28,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * "Backrooms!": everyone drops into the yellow maze. Every twenty seconds everyone in it glows for five
+ * "Backrooms": everyone drops into the yellow maze. Every twenty seconds everyone in it glows for five
  * seconds (hunters red, runners blue), so both sides learn where the other is; hunters keep their compass.
  * Finding a hole in the floor sends you home; once a whole side is out, the wildcard ends and everyone sinks back.
  *
