@@ -52,6 +52,8 @@ public final class ConsoleClientGameTest implements FabricClientGameTest {
                 String p = readme ? "readme-" + lang.substring(0, 2) + "-" : "";
                 setLanguage(c, lang);
                 c.waitTicks(20);
+                // The setup's command feedback and join message would show through behind the screens (and the README's pictures).
+                WildcardHudClientGameTest.clearChat(c);
                 c.runOnClient(client -> client.setScreen(ConsoleScreen.open()));
                 c.waitTicks(3);
                 c.takeScreenshot(p + "console-match-entering");
