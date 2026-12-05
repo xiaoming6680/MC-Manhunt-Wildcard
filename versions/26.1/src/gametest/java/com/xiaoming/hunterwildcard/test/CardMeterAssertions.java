@@ -16,7 +16,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * The wildcard meters under the card as the server drives them, with the test player as a runner and a bot hunter
- * landing the hits: Shadow Step's dodges (a hit costs one and the runner blinks away), Sneak Freeze's freeze and
+ * landing the hits: Shadow Step's dodges (a hit costs one and the runner blinks away), Sneak Vanish's vanish and
  * cooldown (holding and letting go of sneak), Last Stand's band (at four hearts, gone after healing), and the World Tilt
  * countdown, which used to tick in the action bar. Each meter folds when its wildcard ends. The airdrop countdown is
  * covered in {@link NewWildcardsClientGameTest}.
@@ -62,18 +62,18 @@ final class CardMeterAssertions {
         WildcardHudClientGameTest.stopWildcard(world);
         c.waitFor(client -> CardMeters.shown(WildcardIds.SHADOW_STEP) == -1, 40);
 
-        // Sneak Freeze: no meter while ready; holding sneak freezes, letting go after more than half a second starts the
+        // Sneak Vanish: no meter while ready; holding sneak vanishes, letting go after more than half a second starts the
         // cooldown.
         WildcardHudClientGameTest.testWildcard(world, WildcardIds.SNEAK_FREEZE);
         c.waitTicks(25);
-        c.runOnClient(client -> check(CardMeters.shown(WildcardIds.SNEAK_FREEZE) == -1, "No freeze meter while the freeze is ready"));
+        c.runOnClient(client -> check(CardMeters.shown(WildcardIds.SNEAK_FREEZE) == -1, "No vanish meter while the vanish is ready"));
         c.getInput().holdKey(options -> options.keyShift);
-        c.waitFor(client -> CardMeters.shown(WildcardIds.SNEAK_FREEZE) == HunterWildcardPackets.FREEZE_FROZEN, 60);
+        c.waitFor(client -> CardMeters.shown(WildcardIds.SNEAK_FREEZE) == HunterWildcardPackets.VANISH_ACTIVE, 60);
         c.waitTicks(15);
         WildcardHudClientGameTest.clearChat(c);
-        c.takeScreenshot("wildcard-sneak-freeze");
+        c.takeScreenshot("wildcard-sneak-vanish");
         c.getInput().releaseKey(options -> options.keyShift);
-        c.waitFor(client -> CardMeters.shown(WildcardIds.SNEAK_FREEZE) == HunterWildcardPackets.FREEZE_COOLING, 60);
+        c.waitFor(client -> CardMeters.shown(WildcardIds.SNEAK_FREEZE) == HunterWildcardPackets.VANISH_COOLING, 60);
         WildcardHudClientGameTest.stopWildcard(world);
         c.waitFor(client -> CardMeters.shown(WildcardIds.SNEAK_FREEZE) == -1, 40);
 

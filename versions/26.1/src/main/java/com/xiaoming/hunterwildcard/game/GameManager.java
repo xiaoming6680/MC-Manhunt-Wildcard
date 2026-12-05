@@ -242,7 +242,7 @@ public class GameManager {
             }
         });
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
-            if (SneakFreezeRule.isFrozen(player)) {
+            if (SneakFreezeRule.isVanished(player)) {
                 return InteractionResult.FAIL;
             }
             if (!world.isClientSide() && player instanceof ServerPlayer serverPlayer) {
@@ -251,8 +251,8 @@ public class GameManager {
             return InteractionResult.PASS;
         });
         UseItemCallback.EVENT.register((player, world, hand) -> {
-            // A frozen player may not throw pearls, eat, drink or shoot (see SneakFreezeRule).
-            if (SneakFreezeRule.isFrozen(player)) {
+            // A vanished player may not throw pearls, eat, drink or shoot (see SneakFreezeRule).
+            if (SneakFreezeRule.isVanished(player)) {
                 return InteractionResult.FAIL;
             }
             if (!world.isClientSide() && player instanceof ServerPlayer serverPlayer) {
@@ -261,7 +261,7 @@ public class GameManager {
             return InteractionResult.PASS;
         });
         UseBlockCallback.EVENT.register((player, world, hand, hitResult) ->
-                SneakFreezeRule.isFrozen(player) ? InteractionResult.FAIL : InteractionResult.PASS);
+                SneakFreezeRule.isVanished(player) ? InteractionResult.FAIL : InteractionResult.PASS);
         PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, blockEntity) -> {
             if (world instanceof ServerLevel serverWorld && player instanceof ServerPlayer serverPlayer) {
                 handleBlockBroken(serverPlayer, serverWorld, pos, state);

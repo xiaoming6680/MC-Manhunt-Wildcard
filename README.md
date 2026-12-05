@@ -183,10 +183,10 @@ The Airdrop Beacon, Guiding Eye and Parachute that wildcards hand out are the mo
 | Situation | Backrooms | Neutral | Everyone drops into a yellow maze; a false floor takes you back to the Overworld. Every 20 seconds both sides are revealed for 5 seconds, with a countdown under the wildcard card (big event) |
 | Encounter | Wind Charge Brawl | Neutral | Members get Wind Charges at intervals, with stronger blasts |
 | Encounter | Who Are You? | Runner | Members show the default skin, no name tag, and the name "Player" |
-| Encounter | Sneak Freeze | Runner | Sneaking makes you invisible and invulnerable but unable to move; up to 5 seconds, then a 15-second cooldown. The freeze and the cooldown show under the wildcard card |
+| Encounter | Sneak Vanish | Runner | Sneaking makes you invisible and invulnerable; you still move at sneaking speed but cannot attack; up to 5 seconds, then a 15-second cooldown. The vanish and the cooldown show under the wildcard card |
 | Encounter | Drop Bomb | Neutral | Items you throw explode after 2 seconds with the force of a creeper, hurting players and mobs but no blocks |
 | Encounter | Loaner Gear | Neutral | Armour below diamond is swapped for temporary diamond armour, and you get a Sharpness III diamond sword; the original gear returns when you leave the fight |
-| Encounter | Last Stand | Neutral | At 4 hearts or less from an enemy player, your melee hits kill enemy players and mobs in one blow (not the Ender Dragon) and you glow; a lethal mark shows under the wildcard card |
+| Encounter | Last Stand | Neutral | At 4 hearts or less from an enemy player, your melee hits on enemy players and mobs deal double damage (configurable; not the Ender Dragon) and you glow; a damage mark shows under the wildcard card |
 | Encounter | Shadow Step | Runner | Dodges a hit and blinks to a safe spot 6–16 blocks away; 3 dodges each, one back every 20 seconds. Dodges left and the time to the next one show under the wildcard card |
 | Encounter | Weapon Overheat | Neutral | Attacking players in a row builds heat; at full heat you must cool down. Heat shows under the wildcard card |
 | Encounter | Underdog | Neutral | Each side's health in the fight is summed; the side 4 or more points behind gets Resistance II and Strength II until it draws level, and a line under the fight strip says so |
@@ -426,10 +426,10 @@ Minecraft `26.1–26.2`（2.0）· `1.21.1–1.21.11`（1.4.6）· Fabric · 22 
 | 局势卡 | 后室 | 中立 | 全员掉进黄色迷宫，踩中假地板回到主世界；每 20 秒双方位置暴露 5 秒，外卡卡片下方显示倒计时（大事件） |
 | 交战卡 | 风弹乱斗 | 中立 | 交战成员定期获得风弹，爆炸更强 |
 | 交战卡 | 你是谁？ | 利逃亡者 | 交战成员显示为默认皮肤、隐藏名牌，名字统一显示为「玩家」 |
-| 交战卡 | 潜行冻结 | 利逃亡者 | 潜行时隐身且无敌但不能移动，每次最多 5 秒，之后冷却 15 秒；外卡卡片下方显示冻结与冷却时间 |
+| 交战卡 | 潜行隐身 | 利逃亡者 | 潜行时隐身且无敌，可照常潜行移动，但不能攻击，每次最多 5 秒，之后冷却 15 秒；外卡卡片下方显示隐身与冷却时间 |
 | 交战卡 | 掉落物炸弹 | 中立 | 主动丢出的物品 2 秒后爆炸，威力与苦力怕相当，只伤及玩家与生物，不破坏方块 |
 | 交战卡 | 临时装备 | 中立 | 低于钻石的盔甲换为临时钻石盔甲，并获得一把锋利 III 钻石剑；离开交战时归还原装备 |
-| 交战卡 | 背水一战 | 中立 | 被敌方玩家打到 4 颗心及以下后，近战攻击敌方玩家与其他生物一击必杀（末影龙除外），同时持续发光；外卡卡片下方显示「一击必杀」标记 |
+| 交战卡 | 背水一战 | 中立 | 被敌方玩家打到 4 颗心及以下后，近战攻击敌方玩家与其他生物的伤害提高至 2 倍（可配置，末影龙除外），同时持续发光；外卡卡片下方显示「伤害提高」标记 |
 | 交战卡 | 移形换影 | 利逃亡者 | 受到伤害时闪避该次伤害，并传送到 6～16 格外的安全位置；每人 3 次，每 20 秒恢复 1 次；外卡卡片下方显示剩余次数与恢复倒计时 |
 | 交战卡 | 武器过热 | 中立 | 连续攻击玩家积累热量，满后须冷却；外卡卡片下方显示热度 |
 | 交战卡 | 不屈 | 中立 | 双方分别计算在场成员的生命值总和，落后 4 点及以上的一方获得抗性提升 II 与力量 II，追平后移除；交战条下方显示提示 |

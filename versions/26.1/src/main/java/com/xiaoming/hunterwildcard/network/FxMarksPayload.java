@@ -19,7 +19,7 @@ import net.minecraft.resources.Identifier;
 public record FxMarksPayload(String dimension, List<Mark> marks) implements CustomPacketPayload {
     /** A thrown item about to explode (Drop Bomb). {@code ticksLeft} and {@code totalTicks} are its fuse. */
     public static final int BOMB = 0;
-    /** A player whose hits are lethal (Last Stand). */
+    /** A player in Last Stand, whose melee hits deal more damage. */
     public static final int RAGE = 1;
     /** A glowing player, labelled with why they glow; {@code label} is a translation key. */
     public static final int TAG = 2;

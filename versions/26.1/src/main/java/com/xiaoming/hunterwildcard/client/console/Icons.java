@@ -50,7 +50,8 @@ public final class Icons {
             Map.entry("bread", new String[]{"........", "........", "..YYYY..", ".YyyyyY.", "YyYyYyyY", "YyyyyyyY", ".YYYYYY.", "........"}),
             Map.entry("isword", new String[]{"......II", ".....IwI", "....IwI.", "b..IwI..", ".bIwI...", "..bI....", ".b.bb...", "b......."}),
             Map.entry("helmet", new String[]{"........", "..iiii..", ".iIIIIi.", "iI....Ii", "iI....Ii", "ii....ii", "........", "........"}),
-            Map.entry("chest", new String[]{"ii....ii", "iIi..iIi", "iIIiiIIi", ".iIIIIi.", ".iIIIIi.", ".iIIIIi.", ".iIIIIi.", ".iiiiii."}),
+            // Loaner Gear's diamond armour: a chestplate in the diamond sword's colours, used by no other card.
+            Map.entry("chest", new String[]{"CC....CC", "CcC..CcC", "CccCCccC", ".CcwccC.", ".CcwccC.", ".CccccC.", ".CccccC.", ".CCCCCC."}),
             Map.entry("legs", new String[]{".iiiiii.", ".iIIIIi.", ".iI..Ii.", ".iI..Ii.", ".iI..Ii.", ".iI..Ii.", ".ii..ii.", "........"}),
             Map.entry("boots", new String[]{"........", "........", ".ii..ii.", ".iI..Ii.", ".iI..Ii.", "iII.iII.", "iii.iii.", "........"}),
             Map.entry("potion_speed", potion('a')),

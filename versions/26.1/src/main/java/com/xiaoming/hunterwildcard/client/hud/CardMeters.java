@@ -11,13 +11,13 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
  * Meters of the wildcards that leave each player something to count, stacked under the current wildcard card below
- * the weapon heat ({@link EffectPanels}): Last Stand's lethal band, Shadow Step's blinks with the time to the next one,
- * Sneak Freeze's freeze and cooldown, and the countdowns that used to tick in the action bar (World Tilt, the Backrooms
+ * the weapon heat ({@link EffectPanels}): Last Stand's damage band, Shadow Step's blinks with the time to the next one,
+ * Sneak Vanish's vanish and cooldown, and the countdowns that used to tick in the action bar (World Tilt, the Backrooms
  * reveal, the airdrop). The server sends a meter when it changes and once a second; the timers run on here in between.
  *
  * <p>A meter opens from the card's left edge in three steps and folds back the same way, and its outline is paper for
  * the first frame it stands open. A change marks what it concerns in paper for one frame; a loss also turns the lost
- * cells magenta for a moment and shakes the meter. A freeze that is ready again stays for {@link #LINGER_MS} and then
+ * cells magenta for a moment and shakes the meter. A vanish that is ready again stays for {@link #LINGER_MS} and then
  * folds. Nothing here flashes the whole screen.</p>
  */
 public final class CardMeters {
@@ -26,8 +26,8 @@ public final class CardMeters {
     static final int GAP = 4;
     private static final long LINGER_MS = 1200L;
     private static final long LOSS_MS = 180L;
-    /** The last second of a freeze turns the bar magenta: it is about to end by itself. */
-    private static final long FREEZE_WARN_MS = 1000L;
+    /** The last second of a vanish turns the bar magenta: it is about to end by itself. */
+    private static final long VANISH_WARN_MS = 1000L;
     private static final long FAR_PAST = -100_000L;
     /** A countdown running out turns magenta for its last seconds, as long as the server beeps for them. */
     private static final long COUNTDOWN_WARN_MS = 5000L;
@@ -150,9 +150,9 @@ public final class CardMeters {
         return top;
     }
 
-    /** A ready freeze: shown for a moment after the change, never opened for. */
+    /** A ready vanish: shown for a moment after the change, never opened for. */
     private static boolean quiet(String card, int value) {
-        return WildcardIds.SNEAK_FREEZE.equals(card) && value == HunterWildcardPackets.FREEZE_READY;
+        return WildcardIds.SNEAK_FREEZE.equals(card) && value == HunterWildcardPackets.VANISH_READY;
     }
 
     private static void settle(Meter m, long now) {
@@ -185,7 +185,7 @@ public final class CardMeters {
             return;
         }
         if (band) {
-            lethalBand(f, x, y, w, sinceOpen);
+            rageBand(f, x, y, w, sinceOpen);
             return;
         }
         Ui.plate(g, x - 5, y - 13, w + 10, HEIGHT, Ui.alpha(Ui.INK, 0.7F), 3);
@@ -204,7 +204,7 @@ public final class CardMeters {
                 float progress = charging ? 1.0F - left / (float) m.timerTotal : 0.0F;
                 cells(f, m, x, y, w, Ui.LIME, progress, sinceChange, lost);
             }
-            case WildcardIds.SNEAK_FREEZE -> freeze(f, m, x, y, w, left, seconds, sinceChange);
+            case WildcardIds.SNEAK_FREEZE -> vanish(f, m, x, y, w, left, seconds, sinceChange);
             default -> countdown(f, card, m, x, y, w, left, seconds, sinceChange);
         }
     }
@@ -261,19 +261,19 @@ public final class CardMeters {
         }
     }
 
-    /** Frozen: the time left runs out from the right. Cooling down: the bar fills up. Ready: full, then folds. */
-    private static void freeze(HudFrame f, Meter m, int x, int y, int w, long left, String seconds, long sinceChange) {
+    /** Vanished: the time left runs out from the right. Cooling down: the bar fills up. Ready: full, then folds. */
+    private static void vanish(HudFrame f, Meter m, int x, int y, int w, long left, String seconds, long sinceChange) {
         GuiGraphicsExtractor g = f.g;
         float fill;
         int color;
         String label;
         int labelColor;
-        if (m.value == HunterWildcardPackets.FREEZE_FROZEN) {
+        if (m.value == HunterWildcardPackets.VANISH_ACTIVE) {
             fill = left / (float) m.timerTotal;
-            color = left <= FREEZE_WARN_MS ? Ui.MAG : Ui.LIME;
+            color = left <= VANISH_WARN_MS ? Ui.MAG : Ui.LIME;
             label = HudLayout.tr("hud2.meter.sneak_freeze.frozen");
             labelColor = Ui.LIME;
-        } else if (m.value == HunterWildcardPackets.FREEZE_COOLING) {
+        } else if (m.value == HunterWildcardPackets.VANISH_COOLING) {
             fill = 1.0F - left / (float) m.timerTotal;
             color = Ui.alpha(Ui.PAPER, 0.5F);
             label = HudLayout.tr("hud2.meter.sneak_freeze.cooling");
@@ -285,7 +285,7 @@ public final class CardMeters {
             labelColor = Ui.LIME;
         }
         Ui.text(g, f.font, label, x, y - 10, labelColor, false);
-        if (m.value != HunterWildcardPackets.FREEZE_READY) {
+        if (m.value != HunterWildcardPackets.VANISH_READY) {
             Ui.textRight(g, f.font, seconds, x + w, y - 10, Ui.MUTED, false);
         }
         Ui.fill(g, x, y, x + w, y + 5, Ui.alpha(Ui.PAPER, 0.16F));
@@ -296,7 +296,7 @@ public final class CardMeters {
      * Last Stand: a magenta band, inverted (paper with magenta text) for its first open frame, which shakes in; a line
      * under it beats once a second, as the heartbeat heard when it began.
      */
-    private static void lethalBand(HudFrame f, int x, int y, int w, long sinceOpen) {
+    private static void rageBand(HudFrame f, int x, int y, int w, long sinceOpen) {
         GuiGraphicsExtractor g = f.g;
         String text = HudLayout.tr("hud2.meter.blood_rage");
         boolean marked = Ui.first(sinceOpen);

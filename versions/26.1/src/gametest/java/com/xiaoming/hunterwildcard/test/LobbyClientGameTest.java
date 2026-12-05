@@ -19,6 +19,7 @@ import com.xiaoming.hunterwildcard.network.LobbyActionPayload;
 import com.xiaoming.hunterwildcard.network.LobbyActionPayload.Kind;
 import com.xiaoming.hunterwildcard.network.LobbyStatePayload;
 import com.xiaoming.hunterwildcard.team.PlayerRole;
+import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
 import com.xiaoming.hunterwildcard.wildcard.WildcardManager;
 import java.util.ArrayList;
 import java.util.List;
@@ -279,7 +280,41 @@ public final class LobbyClientGameTest implements FabricClientGameTest {
         c.waitTicks(SETTLE);
         c.takeScreenshot("lobby-cards");
         cardHover(c, enabled.getFirst());
+        encounterCards(c, enabled.getFirst());
         smallWindow(c, "lobby-cards-small");
+    }
+
+    /**
+     * Scrolled down, the list shows the encounter deck below the situation cards: Loaner Gear, whole, with its diamond
+     * chestplate; scrolled back afterwards.
+     */
+    private static void encounterCards(ClientGameTestContext c, String firstCard) {
+        String loaner = "card:" + WildcardIds.LOANER_GEAR;
+        // Hit areas are cut to the visible part of the list: the first card, at the top, gives a whole card's height.
+        int[] first = c.computeOnClient(client -> client.screen instanceof LobbyScreen lobby ? lobby.hitRect("card:" + firstCard) : null);
+        check(first != null, "The first card is on the list");
+        int whole = first[3] - first[1];
+        cursorOn(c, "card:" + firstCard);
+        c.getInput().scroll(-20);
+        c.waitTicks(SETTLE);
+        // At the end the row above the last one is cut by the list's top edge: back up a notch at a time until the card is whole.
+        int[] r = null;
+        for (int i = 0; i < 8; i++) {
+            r = c.computeOnClient(client -> client.screen instanceof LobbyScreen lobby ? lobby.hitRect(loaner) : null);
+            if (r != null && r[3] - r[1] >= whole) {
+                break;
+            }
+            c.getInput().scroll(1);
+            c.waitTicks(5);
+        }
+        check(r != null && r[3] - r[1] >= whole, "Scrolled down, the list shows Loaner Gear whole");
+        c.getInput().setCursorPos(0, 0);
+        c.waitTicks(5);
+        c.takeScreenshot("lobby-cards-encounter");
+        cursorOn(c, loaner);
+        c.getInput().scroll(20);
+        c.getInput().setCursorPos(0, 0);
+        c.waitTicks(5);
     }
 
     /**

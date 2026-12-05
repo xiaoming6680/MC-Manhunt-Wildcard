@@ -1,6 +1,5 @@
 package com.xiaoming.hunterwildcard.wildcard.rules;
 
-import com.xiaoming.hunterwildcard.HunterWildcardMod;
 import com.xiaoming.hunterwildcard.game.GameContext;
 import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
@@ -12,32 +11,28 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import net.minecraft.core.Holder;
-import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.Attribute;
-import net.minecraft.world.entity.ai.attributes.AttributeInstance;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * 「潜行冻结」 (encounter deck): for the players of the fight, sneaking freezes you in place for at most five seconds: invisible and safe from other players and mobs, but
- * you cannot move, attack, use items or place blocks. Standing up ends it; a freeze of half a second or more is
- * followed by a fifteen-second cooldown.
+ * 「潜行隐身」 (encounter deck): for the players of the fight, sneaking makes you vanish for at most five seconds:
+ * invisible and safe from other players and mobs. You still move at sneaking speed, but cannot attack, use items or
+ * place blocks. Standing up ends it; a vanish of half a second or more is followed by a fifteen-second cooldown.
  *
- * <p>Falls, the void, lava and commands still hurt a frozen player. Invisibility is short and refreshed while
- * frozen, so it fades by itself on thawing instead of being removed (which also deleted invisibility potions).</p>
+ * <p>The card was called 「潜行冻结」 and kept you in place; its id {@code sneak_freeze} and the class name stay, so
+ * saved configs keep their bans and votes.</p>
  *
- * <p>The freeze and the cooldown run as a card meter under the wildcard card, sent when the state changes and once a
+ * <p>Falls, the void, lava and commands still hurt a vanished player. Invisibility is short and refreshed while
+ * vanished, so it fades by itself on standing up instead of being removed (which also deleted invisibility potions).</p>
+ *
+ * <p>The vanish and the cooldown run as a card meter under the wildcard card, sent when the state changes and once a
  * second; a client without it is told in the action bar.</p>
  */
 public class SneakFreezeRule implements WildcardRule {
-    private static final Identifier MODIFIER_ID = Identifier.fromNamespaceAndPath(HunterWildcardMod.MOD_ID, "sneak_freeze");
-    private static final int MAX_FROZEN_TICKS = 5 * 20;
+    private static final int MAX_VANISHED_TICKS = 5 * 20;
     private static final int COOLDOWN_TICKS = 15 * 20;
     private static final int COOLDOWN_AFTER_TICKS = 10;
     private static final int INVISIBILITY_REFRESH_TICKS = 2;
@@ -48,21 +43,21 @@ public class SneakFreezeRule implements WildcardRule {
      * Read by the interaction callbacks in GameManager. Shared by the fight's instance and the round's (debug) one,
      * which never run at once: a card the round plays is not drawn for a fight.
      */
-    private static final Set<UUID> FROZEN = new HashSet<>();
+    private static final Set<UUID> VANISHED = new HashSet<>();
 
-    private final Map<UUID, Integer> frozenAt = new HashMap<>();
+    private final Map<UUID, Integer> vanishedAt = new HashMap<>();
     private final Map<UUID, Integer> readyAt = new HashMap<>();
     private int ticks;
 
-    public static boolean isFrozen(Player player) {
-        return FROZEN.contains(player.getUUID());
+    public static boolean isVanished(Player player) {
+        return VANISHED.contains(player.getUUID());
     }
 
     @Override
     public void onStart(GameContext context) {
         ticks = 0;
-        FROZEN.clear();
-        frozenAt.clear();
+        VANISHED.clear();
+        vanishedAt.clear();
         readyAt.clear();
     }
 
@@ -71,18 +66,18 @@ public class SneakFreezeRule implements WildcardRule {
         ticks++;
         for (ServerPlayer player : context.getParticipants()) {
             UUID id = player.getUUID();
-            boolean wantsFreeze = GameContext.isInField(player) && player.isShiftKeyDown();
+            boolean wantsVanish = GameContext.isInField(player) && player.isShiftKeyDown();
             Integer ready = readyAt.get(id);
             if (ready != null && ticks >= ready) {
                 readyAt.remove(id);
                 sync(player);
             }
-            if (FROZEN.contains(id)) {
-                int frozenFor = ticks - frozenAt.getOrDefault(id, ticks);
-                boolean timeUp = frozenFor >= MAX_FROZEN_TICKS;
-                if (!wantsFreeze || timeUp) {
-                    thaw(player);
-                    if (frozenFor >= COOLDOWN_AFTER_TICKS) {
+            if (VANISHED.contains(id)) {
+                int vanishedFor = ticks - vanishedAt.getOrDefault(id, ticks);
+                boolean timeUp = vanishedFor >= MAX_VANISHED_TICKS;
+                if (!wantsVanish || timeUp) {
+                    reappear(player);
+                    if (vanishedFor >= COOLDOWN_AFTER_TICKS) {
                         readyAt.put(id, ticks + COOLDOWN_TICKS);
                     }
                     if (!sync(player) && timeUp) {
@@ -91,10 +86,10 @@ public class SneakFreezeRule implements WildcardRule {
                 } else if (ticks % INVISIBILITY_REFRESH_TICKS == 0) {
                     RuleEffects.refresh(player, MobEffects.INVISIBILITY, 0, INVISIBILITY_TICKS, false);
                 }
-            } else if (wantsFreeze) {
+            } else if (wantsVanish) {
                 int wait = readyAt.getOrDefault(id, 0) - ticks;
                 if (wait <= 0) {
-                    freeze(player);
+                    vanish(player);
                 } else if (wait % 20 == 0 && !sync(player)) {
                     player.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.sneak_freeze.cooldown", wait / 20), true);
                 }
@@ -106,32 +101,32 @@ public class SneakFreezeRule implements WildcardRule {
     }
 
     /**
-     * Sends the player's state: frozen with the time left, cooling down with the time left, or ready (the meter shows
+     * Sends the player's state: vanished with the time left, cooling down with the time left, or ready (the meter shows
      * that briefly after a cooldown and stays folded otherwise). False when their client cannot show it.
      */
     private boolean sync(ServerPlayer player) {
         UUID id = player.getUUID();
         boolean visible = GameContext.isInField(player);
-        if (FROZEN.contains(id)) {
-            int left = MAX_FROZEN_TICKS - (ticks - frozenAt.getOrDefault(id, ticks));
-            return HunterWildcardPackets.sendCardMeter(player, WildcardIds.SNEAK_FREEZE, HunterWildcardPackets.FREEZE_FROZEN, 1,
-                    left, MAX_FROZEN_TICKS, visible);
+        if (VANISHED.contains(id)) {
+            int left = MAX_VANISHED_TICKS - (ticks - vanishedAt.getOrDefault(id, ticks));
+            return HunterWildcardPackets.sendCardMeter(player, WildcardIds.SNEAK_FREEZE, HunterWildcardPackets.VANISH_ACTIVE, 1,
+                    left, MAX_VANISHED_TICKS, visible);
         }
         Integer ready = readyAt.get(id);
         if (ready != null && ready > ticks) {
-            return HunterWildcardPackets.sendCardMeter(player, WildcardIds.SNEAK_FREEZE, HunterWildcardPackets.FREEZE_COOLING, 1,
+            return HunterWildcardPackets.sendCardMeter(player, WildcardIds.SNEAK_FREEZE, HunterWildcardPackets.VANISH_COOLING, 1,
                     ready - ticks, COOLDOWN_TICKS, visible);
         }
-        return HunterWildcardPackets.sendCardMeter(player, WildcardIds.SNEAK_FREEZE, HunterWildcardPackets.FREEZE_READY, 1, 0, 1, visible);
+        return HunterWildcardPackets.sendCardMeter(player, WildcardIds.SNEAK_FREEZE, HunterWildcardPackets.VANISH_READY, 1, 0, 1, visible);
     }
 
     @Override
     public float modifyDamage(GameContext context, LivingEntity victim, DamageSource source, float amount) {
         boolean fromSomeone = source.getEntity() != null || source.getDirectEntity() != null;
-        if (fromSomeone && victim instanceof ServerPlayer victimPlayer && FROZEN.contains(victimPlayer.getUUID())) {
+        if (fromSomeone && victim instanceof ServerPlayer victimPlayer && VANISHED.contains(victimPlayer.getUUID())) {
             return 0.0F;
         }
-        if (source.getEntity() instanceof ServerPlayer attacker && FROZEN.contains(attacker.getUUID())) {
+        if (source.getEntity() instanceof ServerPlayer attacker && VANISHED.contains(attacker.getUUID())) {
             return 0.0F;
         }
         return amount;
@@ -139,8 +134,8 @@ public class SneakFreezeRule implements WildcardRule {
 
     @Override
     public void onPlayerLeave(GameContext context, ServerPlayer player) {
-        if (FROZEN.contains(player.getUUID())) {
-            thaw(player);
+        if (VANISHED.contains(player.getUUID())) {
+            reappear(player);
         }
         readyAt.remove(player.getUUID());
         // Leaving the fight: the meter folds away for this player only.
@@ -149,51 +144,23 @@ public class SneakFreezeRule implements WildcardRule {
 
     @Override
     public void onStop(GameContext context) {
-        for (ServerPlayer player : context.getServer().getPlayerList().getPlayers()) {
-            if (FROZEN.contains(player.getUUID())) {
-                thaw(player);
-            }
-        }
-        FROZEN.clear();
-        frozenAt.clear();
+        VANISHED.clear();
+        vanishedAt.clear();
         readyAt.clear();
         HunterWildcardPackets.clearCardMeter(context.getServer(), WildcardIds.SNEAK_FREEZE);
     }
 
-    private void freeze(ServerPlayer player) {
-        FROZEN.add(player.getUUID());
-        frozenAt.put(player.getUUID(), ticks);
-        addLock(player, Attributes.MOVEMENT_SPEED);
-        addLock(player, Attributes.JUMP_STRENGTH);
-        if (player.isFallFlying()) {
-            player.stopFallFlying();
-        }
-        player.setDeltaMovement(0.0, Math.min(0.0, player.getDeltaMovement().y), 0.0);
-        player.needsSync = true;
+    private void vanish(ServerPlayer player) {
+        VANISHED.add(player.getUUID());
+        vanishedAt.put(player.getUUID(), ticks);
         RuleEffects.refresh(player, MobEffects.INVISIBILITY, 0, INVISIBILITY_TICKS, false);
         if (!sync(player)) {
             player.sendSystemMessage(HunterWildcardText.translatable("msg.wildcard.sneak_freeze.frozen"), true);
         }
     }
 
-    private void thaw(ServerPlayer player) {
-        FROZEN.remove(player.getUUID());
-        frozenAt.remove(player.getUUID());
-        removeLock(player, Attributes.MOVEMENT_SPEED);
-        removeLock(player, Attributes.JUMP_STRENGTH);
-    }
-
-    private static void addLock(ServerPlayer player, Holder<Attribute> attribute) {
-        AttributeInstance instance = player.getAttribute(attribute);
-        if (instance != null && !instance.hasModifier(MODIFIER_ID)) {
-            instance.addTransientModifier(new AttributeModifier(MODIFIER_ID, -1.0D, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
-        }
-    }
-
-    private static void removeLock(ServerPlayer player, Holder<Attribute> attribute) {
-        AttributeInstance instance = player.getAttribute(attribute);
-        if (instance != null && instance.hasModifier(MODIFIER_ID)) {
-            instance.removeModifier(MODIFIER_ID);
-        }
+    private void reappear(ServerPlayer player) {
+        VANISHED.remove(player.getUUID());
+        vanishedAt.remove(player.getUUID());
     }
 }

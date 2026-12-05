@@ -167,7 +167,7 @@ final class DrawOverlayAssertions {
     /**
      * The wildcard meters under the card, all three at once (one wildcard runs at a time, so a round shows one; this
      * only sets them side by side, without the weapon heat above them): settled, then just after a blink was spent,
-     * then a freeze about to end. Then the countdowns: World Tilt in its last seconds,
+     * then a vanish about to end. Then the countdowns: World Tilt in its last seconds,
      * a Backrooms reveal running out and a hunter's airdrop coming at the player.
      */
     private static void meterShots(ClientGameTestContext context, Runnable running) {
@@ -177,7 +177,7 @@ final class DrawOverlayAssertions {
             com.xiaoming.hunterwildcard.client.hud.EffectPanels.setWeaponOverheat(0, 4, false);
             CardMeters.set(WildcardIds.BLOOD_RAGE, 1, 1, 0, 1, true);
             CardMeters.set(WildcardIds.SHADOW_STEP, 3, 3, 0, 400, true);
-            CardMeters.set(WildcardIds.SNEAK_FREEZE, HunterWildcardPackets.FREEZE_COOLING, 1, 180, 300, true);
+            CardMeters.set(WildcardIds.SNEAK_FREEZE, HunterWildcardPackets.VANISH_COOLING, 1, 180, 300, true);
             CardMeters.set(WildcardIds.SHADOW_STEP, 2, 3, 240, 400, true);
             for (String card : cards) {
                 CardMeters.seek(card, 10_000L, 10_000L);
@@ -191,13 +191,13 @@ final class DrawOverlayAssertions {
         });
         context.takeScreenshot("hud-meters-loss");
         context.runOnClient(client -> {
-            CardMeters.set(WildcardIds.SNEAK_FREEZE, HunterWildcardPackets.FREEZE_FROZEN, 1, 16, 100, true);
+            CardMeters.set(WildcardIds.SNEAK_FREEZE, HunterWildcardPackets.VANISH_ACTIVE, 1, 16, 100, true);
             for (String card : cards) {
                 CardMeters.seek(card, 10_000L, 300L);
             }
         });
         context.waitTicks(2);
-        context.takeScreenshot("hud-meters-frozen");
+        context.takeScreenshot("hud-meters-vanished");
         context.runOnClient(client -> {
             for (String card : cards) {
                 CardMeters.set(card, 0, 1, 0, 1, false);

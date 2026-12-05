@@ -54,7 +54,7 @@ public final class WorldFx {
 
     /**
      * Vanilla particles at {@code at} for the nearby clients that cannot receive {@code payload}: the fallback for a
-     * marked entity (a fused item, a lethal player) that clients with the mod draw themselves.
+     * marked entity (a fused item, a player in Last Stand) that clients with the mod draw themselves.
      */
     public static void vanillaParticles(ServerLevel world, CustomPacketPayload.Type<?> payload, ParticleOptions particle,
             Vec3 at, int count, double spread, double spreadY, double speed) {
