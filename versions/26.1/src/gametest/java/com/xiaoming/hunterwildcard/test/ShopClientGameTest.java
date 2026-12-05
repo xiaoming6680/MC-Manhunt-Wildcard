@@ -1,8 +1,11 @@
 package com.xiaoming.hunterwildcard.test;
 
+import com.google.gson.JsonParser;
+import com.xiaoming.hunterwildcard.HunterWildcardMod;
 import com.xiaoming.hunterwildcard.client.console.ClientPoints;
 import com.xiaoming.hunterwildcard.client.console.ShopScreen;
 import com.xiaoming.hunterwildcard.client.hud.GameHud;
+import com.xiaoming.hunterwildcard.client.hud.HudLayout;
 import com.xiaoming.hunterwildcard.client.hud.ShopHud;
 import com.xiaoming.hunterwildcard.client.shop.ClientShop;
 import com.xiaoming.hunterwildcard.client.shop.ShopPickScreen;
@@ -17,6 +20,9 @@ import com.xiaoming.hunterwildcard.shop.ShopCatalog;
 import com.xiaoming.hunterwildcard.shop.ShopItems;
 import com.xiaoming.hunterwildcard.team.PlayerRole;
 import com.xiaoming.hunterwildcard.wildcard.rules.SupplyDropRule;
+import java.io.IOException;
+import java.io.Reader;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,12 +32,17 @@ import java.util.concurrent.atomic.AtomicReference;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -98,6 +109,7 @@ public final class ShopClientGameTest implements FabricClientGameTest {
             world.getClientLevel().waitForChunksRender();
             // The shop is written for Chinese first; screenshot it in Chinese, then switch back for the other suites.
             setLanguage(c, "zh_cn");
+            quickPlateFits(c);
             world.getServer().runCommand("time set 6000");
             world.getServer().runCommand("gamerule advance_time false");
             world.getServer().runCommand("difficulty peaceful");
@@ -248,6 +260,22 @@ public final class ShopClientGameTest implements FabricClientGameTest {
             check(ShopHud.shownBalance() == 300, "The hint shows the points held: " + ShopHud.shownBalance());
             fieldHint = hint.clone();
         });
+        // On the narrowest common window the hint stays inside the HUD and clear of every other box on it.
+        c.getInput().resizeWindow(854, 480);
+        c.waitTicks(5);
+        c.takeScreenshot("shop-hint-narrow");
+        c.runOnClient(client -> {
+            Map<String, int[]> boxes = GameHud.layoutBoxes();
+            int[] hint = boxes.get("shop_hint");
+            int gw = Math.round(client.getWindow().getGuiScaledWidth() / HudLayout.scale());
+            check(hint != null && hint[0] >= 0 && hint[0] + hint[2] <= gw, "The narrow hint is inside the HUD: "
+                    + java.util.Arrays.toString(hint) + " in " + gw);
+            check(ShopHud.shownBalance() == 300, "The narrow hint shows the points held: " + ShopHud.shownBalance());
+            boxes.forEach((key, box) -> check(key.equals("shop_hint") || !overlap(hint, box), "The narrow hint "
+                    + java.util.Arrays.toString(hint) + " overlaps " + key + " " + java.util.Arrays.toString(box)));
+        });
+        c.getInput().resizeWindow(1920, 1080);
+        c.waitTicks(5);
         // The hold is timed in real milliseconds; wait for the answer rather than for a number of ticks.
         c.getInput().holdKey(GLFW.GLFW_KEY_B);
         c.waitFor(client -> ClientShop.result() != null, 1200);
@@ -594,6 +622,59 @@ public final class ShopClientGameTest implements FabricClientGameTest {
 
     private static boolean makesEye(MinecraftServer server, ServerLevel level, ItemStack pearl, ItemStack blaze) {
         return server.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, CraftingInput.of(2, 1, List.of(pearl, blaze)), level).isPresent();
+    }
+
+    /**
+     * Every offer has a line saying what it does on the quick-buy plate, in Chinese and in English, with no stop at its
+     * end. No line of the plate is cut, for any offer, in either language, with just its price or with four-digit
+     * points, on the narrowest common window (854×480 at GUI scale 2: a HUD 427 px wide) or on the 1920×1080 one these
+     * tests use (scale 4: 480 px wide).
+     */
+    private static void quickPlateFits(ClientGameTestContext c) {
+        c.runOnClient(client -> {
+            Font font = client.font;
+            List<String> cut = new ArrayList<>();
+            for (String code : List.of("zh_cn", "en_us")) {
+                Map<String, String> lang = lang(client, code);
+                java.util.function.UnaryOperator<String> tr = key -> lang.getOrDefault(key, I18n.get(key));
+                String keys = String.format(tr.apply("hunterwildcard.hud2.shop.hint.keys"), "B");
+                for (ShopCatalog.Offer offer : ShopCatalog.OFFERS) {
+                    String name = tr.apply(offer.nameKey()) + (offer.count() > 1 ? " ×" + offer.count() : "");
+                    String price = String.format(tr.apply("hunterwildcard.hud2.shop.hint.price"), offer.cost());
+                    String effect = lang.get(offer.effectKey());
+                    check(effect != null, code + " says what " + offer.id() + " does on the quick-buy plate");
+                    check(!effect.matches(".*[。.！!]$"), code + " " + offer.id() + "'s effect line ends without a stop: " + effect);
+                    // The fewest points a hint shows (just the price) leave the keys the widest line; the most, not.
+                    for (int points : new int[] {offer.cost(), 9999}) {
+                        String balance = String.format(tr.apply("hunterwildcard.hud2.shop.hint.balance"), points);
+                        for (int gw : new int[] {427, 480}) {
+                            ShopHud.QuickPlate plate = ShopHud.quickPlate(font, gw, name, price, effect, balance, "B", keys);
+                            if (!plate.name().equals(name) || !plate.effect().equals(effect) || !plate.keys().equals(keys)) {
+                                cut.add(code + " " + offer.id() + " with " + points + " at " + gw + ": " + plate);
+                            }
+                        }
+                    }
+                }
+            }
+            check(cut.isEmpty(), "The quick-buy plate cuts no line: " + cut);
+        });
+    }
+
+    /** The mod's and the game's translations in language {@code code}, read from the loaded resources. */
+    private static Map<String, String> lang(Minecraft client, String code) {
+        Map<String, String> lang = new HashMap<>();
+        for (String namespace : List.of("minecraft", HunterWildcardMod.MOD_ID)) {
+            for (Resource resource : client.getResourceManager().getResourceStack(
+                    Identifier.fromNamespaceAndPath(namespace, "lang/" + code + ".json"))) {
+                try (Reader reader = resource.openAsReader()) {
+                    JsonParser.parseReader(reader).getAsJsonObject().entrySet()
+                            .forEach(entry -> lang.put(entry.getKey(), entry.getValue().getAsString()));
+                } catch (IOException e) {
+                    throw new AssertionError(namespace + ":lang/" + code + ".json is readable", e);
+                }
+            }
+        }
+        return lang;
     }
 
     /** The HUD boxes {@code a} and {@code b} of the last frame are both drawn and do not overlap. */

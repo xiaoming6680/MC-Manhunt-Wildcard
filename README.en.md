@@ -18,7 +18,7 @@ Hunters chase, runners run, and every few minutes a situation card rewrites the 
 
 1. An operator presses **M** to open the console and clicks **Open lobby**. The lobby pops up for everyone in the world.
 2. Step by step, everyone picks the red hunters or the blue runners and votes on the format, the wildcards to ban for this round and a few key settings. The host, the operator who opened the lobby, decides each step.
-3. Once everyone is ready, the host clicks **Start round**, and the round begins after a short countdown. Every participant is teleported to where the host stands and their items are cleared; during the preparation, hunters stay inside one fence around that spot. Hunters track runners with a compass; runners win by completing the round's goal.
+3. Once everyone is ready, the host clicks **Start round**, and the round begins after a short countdown. Every participant is teleported to where the host stands, their items are cleared and their hunger and saturation are reset; during the preparation, hunters stay inside one fence around that spot. Hunters track runners with a compass; runners win by completing the round's goal.
 
 Players without a side spectate. While waiting to respawn you watch a living teammate; press **Z / X** to switch.
 
@@ -80,7 +80,7 @@ Press **B**. Points are earned during a round and reset with it; click an item, 
 
 ![Points shop](screenshot/2.0/en/shop.webp)
 
-Every item says when it helps. The items that fit the player's situation right now (being hit, glowing, on the last life, a teammate out or waiting to respawn, the compass finding no one or pointing into another dimension) come first in the shop, marked "Fits". When one of them is affordable and no channel is running, a hint with its name, price, when it helps and the points the player holds shows above the hotbar for 8 seconds: hold **B** to buy it on the spot, or tap **B** to open the shop with it selected. While a hunter waits to respawn, Instant Respawn is offered the same way under the respawn band. "Shop hints" on the Display page turns the hints off.
+Every item says when it helps. The items that fit the player's situation right now (being hit, glowing, on the last life, a teammate out or waiting to respawn, the compass finding no one or pointing into another dimension) come first in the shop, marked "Fits". When one of them is affordable and no channel is running, a hint with its name, price, what it does and the points the player holds shows above the hotbar for 8 seconds: hold **B** to buy it on the spot, or tap **B** to open the shop with it selected. While a hunter waits to respawn, Instant Respawn is offered the same way under the respawn band. "Shop hints" on the Display page turns the hints off.
 
 | Earn points | Points |
 | --- | --- |

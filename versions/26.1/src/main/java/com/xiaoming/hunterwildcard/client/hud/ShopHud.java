@@ -8,6 +8,7 @@ import com.xiaoming.hunterwildcard.client.key.HunterWildcardKeyBindings;
 import com.xiaoming.hunterwildcard.client.shop.ClientShop;
 import com.xiaoming.hunterwildcard.network.ShopPayloads;
 import com.xiaoming.hunterwildcard.shop.ShopCatalog;
+import java.util.Map;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
@@ -25,7 +26,7 @@ import net.minecraft.network.chat.Component;
  * <li>A raid coming at this runner above the crosshair: a magenta slab with the hunter and the seconds left, its
  * edges beating once a second.</li>
  * <li>The quick-buy plate above the hotbar: the offer that helps now, its price with the points this player holds
- * under it, when it helps and the key; holding the key fills the plate's bottom edge in lime, otherwise that edge
+ * under it, what it does and the key; holding the key fills the plate's bottom edge in lime, otherwise that edge
  * shows the hint's time left. The answer to a quick purchase takes the plate's place. While this player waits to
  * respawn, Instant Respawn sits under the death band instead.</li>
  * <li>A Flashbang that struck this player whites the screen out and fades over {@link #FLASH_MS}; without flashes
@@ -221,6 +222,46 @@ public final class ShopHud {
         return shownBalance;
     }
 
+    /** The quick-buy plate's width and its three left-hand lines as drawn: the name, what it does and the keys. */
+    public record QuickPlate(int w, String name, String effect, String keys) {
+    }
+
+    /**
+     * Lays out the quick-buy plate in a HUD {@code gw} pixels wide: at least 170 px, wide enough for its widest line
+     * and at most 20 px short of the HUD; a line is cut only when the plate is at its widest. Public for the tests.
+     */
+    public static QuickPlate quickPlate(Font font, int gw, String name, String price, String effect, String balance,
+                                        String key, String keys) {
+        // Each line runs from x + 26 to 6 px before the plate's right edge, and shares it with what stands beside it:
+        // the price 4 px after the name, the points held 8 px after what it does, the key's tag 4 px before the keys.
+        int nameAside = 36 + font.width(price);
+        int effectAside = 40 + font.width(balance);
+        int keysAside = 36 + font.width(key) + 6;
+        int w = Math.min(gw - 20, Math.max(170, Math.max(font.width(name) + nameAside,
+                Math.max(font.width(effect) + effectAside, font.width(keys) + keysAside))));
+        return new QuickPlate(w, Ui.fit(font, name, w - nameAside), Ui.fit(font, effect, w - effectAside),
+                Ui.fit(font, keys, w - keysAside));
+    }
+
+    /**
+     * Left edge of a centred plate {@code w} by {@code h} at {@code y}, moved 4 px clear of a side panel of this frame
+     * that reaches into its rows, as the status card does on a narrow window. A panel across the centre (the respawn
+     * band the plate sits under) is not one to move from.
+     */
+    private static int clearOfSides(HudFrame f, int y, int w, int h) {
+        int mid = f.gw / 2;
+        int x = mid - w / 2;
+        for (Map.Entry<String, int[]> panel : GameHud.layoutBoxes().entrySet()) {
+            int[] b = panel.getValue();
+            boolean rows = b[1] < y + h && y < b[1] + b[3];
+            if (panel.getKey().equals("shop_hint") || !rows || b[0] <= mid && mid < b[0] + b[2]) {
+                continue;
+            }
+            x = b[0] + b[2] <= mid ? Math.max(x, b[0] + b[2] + 4) : Math.min(x, b[0] - 4 - w);
+        }
+        return Math.clamp(x, 4, f.gw - 4 - w);
+    }
+
     /** The quick-buy plate, or the answer to a quick purchase, above the hotbar. */
     static void renderQuick(HudFrame f) {
         shownBalance = -1;
@@ -246,31 +287,31 @@ public final class ShopHud {
         Font font = f.font;
         String name = Component.translatable(offer.nameKey()).getString() + (offer.count() > 1 ? " ×" + offer.count() : "");
         String price = HudLayout.tr("hud2.shop.hint.price", ShopScreen.price(offer));
-        String when = Component.translatable(offer.whenKey()).getString();
+        // What the offer does: the plate shows when the situation it helps in is already there.
+        String effect = Component.translatable(offer.effectKey()).getString();
         // The points held, under the price: the plate only offers what they pay for, and shows by how much.
         int points = ClientPoints.points();
         String balance = HudLayout.tr("hud2.shop.hint.balance", points);
-        // Room for when it helps, 8 px, then the points held, from x + 26 to 6 px before the plate's right edge.
         String key = HunterWildcardKeyBindings.shopKeyName();
         String keys = HudLayout.tr("hud2.shop.hint.keys", key);
-        int w = Math.min(f.gw - 20, Math.max(170, Math.max(font.width(name) + font.width(price) + 40,
-                Math.max(font.width(when) + font.width(balance) + 10, font.width(keys) + font.width(key) + 8) + 30)));
-        int x = f.gw / 2 - w / 2;
+        QuickPlate plate = quickPlate(font, f.gw, name, price, effect, balance, key, keys);
+        int w = plate.w();
         int y = bottom - QUICK_H;
+        int x = clearOfSides(f, y, w, QUICK_H);
         float hold = ClientShop.holdProgress();
         Ui.plate(g, x, y, w, QUICK_H, Ui.alpha(Ui.INK, 0.82F), 4);
         Ui.fill(g, x, y + 2, x + 2, y + QUICK_H - 2, Ui.LIME);
         Ui.fill(g, x + 6, y + 5, x + 22, y + 21, 0xFF24242C);
         Icons.draw(g, offer.icon(), x + 6, y + 5, 2);
-        Ui.text(g, font, Ui.fit(font, name, w - 36 - font.width(price)), x + 26, y + 5, Ui.PAPER, true);
+        Ui.text(g, font, plate.name(), x + 26, y + 5, Ui.PAPER, true);
         Ui.textRight(g, font, price, x + w - 6, y + 5, Ui.LIME, false);
-        Ui.text(g, font, Ui.fit(font, when, w - 40 - font.width(balance)), x + 26, y + 15, Ui.MUTED, false);
+        Ui.text(g, font, plate.effect(), x + 26, y + 15, Ui.MUTED, false);
         Ui.textRight(g, font, balance, x + w - 6, y + 15, Ui.PAPER, false);
         shownBalance = points;
         int kw = font.width(key) + 6;
         Ui.plate(g, x + 26, y + 26, kw, 10, hold > 0 ? Ui.LIME : Ui.PAPER, 1);
         Ui.text(g, font, key, x + 29, y + 27, Ui.INK, false);
-        Ui.text(g, font, Ui.fit(font, keys, w - 36 - kw), x + 30 + kw, y + 27, Ui.DIM, false);
+        Ui.text(g, font, plate.keys(), x + 30 + kw, y + 27, Ui.DIM, false);
         int bw = w - 4;
         if (hold > 0) {
             Ui.fill(g, x + 2, y + QUICK_H - 2, x + 2 + Math.round(bw * hold), y + QUICK_H, Ui.LIME);
@@ -284,8 +325,8 @@ public final class ShopHud {
         GuiGraphicsExtractor g = f.g;
         Font font = f.font;
         int w = Math.min(f.gw - 20, font.width(result.text()) + 16);
-        int x = f.gw / 2 - w / 2;
         int y = bottom - 16;
+        int x = clearOfSides(f, y, w, 16);
         boolean inv = Ui.first(f.now - result.at());
         int color = result.success() ? Ui.LIME : Ui.MAG;
         Ui.plate(g, x, y, w, 16, inv ? Ui.PAPER : Ui.alpha(Ui.INK, 0.85F), 3);

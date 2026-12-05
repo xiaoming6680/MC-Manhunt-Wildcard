@@ -18,7 +18,7 @@ Hunters chase, runners run, and every few minutes a situation card rewrites the 
 
 1. An operator presses **M** to open the console and clicks **Open lobby**. The lobby pops up for everyone in the world.
 2. Step by step, everyone picks the red hunters or the blue runners and votes on the format, the wildcards to ban for this round and a few key settings. The host, the operator who opened the lobby, decides each step.
-3. Once everyone is ready, the host clicks **Start round**, and the round begins after a short countdown. Every participant is teleported to where the host stands and their items are cleared; during the preparation, hunters stay inside one fence around that spot. Hunters track runners with a compass; runners win by completing the round's goal.
+3. Once everyone is ready, the host clicks **Start round**, and the round begins after a short countdown. Every participant is teleported to where the host stands, their items are cleared and their hunger and saturation are reset; during the preparation, hunters stay inside one fence around that spot. Hunters track runners with a compass; runners win by completing the round's goal.
 
 Players without a side spectate. While waiting to respawn you watch a living teammate; press **Z / X** to switch.
 
@@ -80,7 +80,7 @@ Press **B**. Points are earned during a round and reset with it; click an item, 
 
 ![Points shop](screenshot/2.0/en/shop.webp)
 
-Every item says when it helps. The items that fit the player's situation right now (being hit, glowing, on the last life, a teammate out or waiting to respawn, the compass finding no one or pointing into another dimension) come first in the shop, marked "Fits". When one of them is affordable and no channel is running, a hint with its name, price, when it helps and the points the player holds shows above the hotbar for 8 seconds: hold **B** to buy it on the spot, or tap **B** to open the shop with it selected. While a hunter waits to respawn, Instant Respawn is offered the same way under the respawn band. "Shop hints" on the Display page turns the hints off.
+Every item says when it helps. The items that fit the player's situation right now (being hit, glowing, on the last life, a teammate out or waiting to respawn, the compass finding no one or pointing into another dimension) come first in the shop, marked "Fits". When one of them is affordable and no channel is running, a hint with its name, price, what it does and the points the player holds shows above the hotbar for 8 seconds: hold **B** to buy it on the spot, or tap **B** to open the shop with it selected. While a hunter waits to respawn, Instant Respawn is offered the same way under the respawn band. "Shop hints" on the Display page turns the hints off.
 
 | Earn points | Points |
 | --- | --- |
@@ -261,7 +261,7 @@ Minecraft `26.1–26.2`（2.0）· `1.21.1–1.21.11`（1.4.6）· Fabric · 22 
 
 1. 管理员按 **M** 打开控制台，点 **发起开局**，世界里所有人同时弹出开局大厅。
 2. 大家一步步选红色猎人或蓝色逃亡者，再对赛制、本局禁用的外卡和几项关键参数投票，每一步由房主（发起开局的管理员）拍板。
-3. 全员就绪后房主点 **开始对局**，倒计时结束就开局。开局时所有参赛者传送到房主所在位置，物品清空；准备阶段猎人须留在以该位置为中心的围栏内。猎人用指南针追踪逃亡者，逃亡者完成本局目标即获胜。
+3. 全员就绪后房主点 **开始对局**，倒计时结束就开局。开局时所有参赛者传送到房主所在位置，物品清空，饥饿值与饱和度恢复为初始值；准备阶段猎人须留在以该位置为中心的围栏内。猎人用指南针追踪逃亡者，逃亡者完成本局目标即获胜。
 
 没有加入阵营的玩家自动旁观。死亡后等待复活期间自动观察存活队友，按 **Z / X** 切换。
 
@@ -321,7 +321,7 @@ Minecraft `26.1–26.2`（2.0）· `1.21.1–1.21.11`（1.4.6）· Fabric · 22 
 
 ![积分商城](screenshot/2.0/zh/shop.webp)
 
-每件商品均写明适用时机。当前适用的商品（受到攻击、发光、只剩 1 条命、有队友出局或等待复活、指南针找不到目标或目标位于其他维度等）在商城中排在最前，并标注「适用」。其中有积分足以购买的商品、且没有正在进行的引导时，快捷栏上方显示提示，写明商品名称、价格、适用时机与当前持有的积分，持续 8 秒：长按 **B** 直接购买，短按 **B** 打开商城并选中该商品。猎人等待复活时，「立即复活」以同样方式显示在等待复活横幅下方。在「显示」页关闭「商店提示」后不再提示。
+每件商品均写明适用时机。当前适用的商品（受到攻击、发光、只剩 1 条命、有队友出局或等待复活、指南针找不到目标或目标位于其他维度等）在商城中排在最前，并标注「适用」。其中有积分足以购买的商品、且没有正在进行的引导时，快捷栏上方显示提示，写明商品名称、价格、效果与当前持有的积分，持续 8 秒：长按 **B** 直接购买，短按 **B** 打开商城并选中该商品。猎人等待复活时，「立即复活」以同样方式显示在等待复活横幅下方。在「显示」页关闭「商店提示」后不再提示。
 
 | 获得积分 | 积分 |
 | --- | --- |
