@@ -22,6 +22,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 final class DisplayPage {
     private static final int ROW = 16;
     private static final int GROUP = 14;
+    /** The narrowest a slider or number box gets beside a long label. */
+    private static final int CONTROL_MIN = 56;
     private static final String PREVIEW_MARK = "display:preview";
 
     /** Draws a row's control into the given box. */
@@ -65,7 +67,9 @@ final class DisplayPage {
         c.pageHeader(g, "04", ConsoleScreen.tr("console.tab.display"), "DISPLAY", ConsoleScreen.tr("console.display.local_only"), Ui.MUTED);
         int x0 = c.cx0();
         int cw = c.cw();
-        int formW = (int) Math.floor(cw * 0.56);
+        List<Row> rows = rows();
+        // A label that would be cut beside its control widens the form (up to 72 per cent of the page); the preview narrows.
+        int formW = Math.max((int) Math.floor(cw * 0.56), Math.min(formNeed(rows) + 10, (int) Math.floor(cw * 0.72)));
         int pvX = x0 + formW + 10;
         int pvW = cw - formW - 12;
         int pvH = Math.round(pvW * 9 / 16.0F);
@@ -76,7 +80,7 @@ final class DisplayPage {
                 Ui.text(g, font, lines.get(i), x0 + e1.dx(), 31 + i * 10, Ui.MUTED, false);
             }
         }
-        form(g, rows(), x0 + 6, 54, formW - 10, c.gh() - 32);
+        form(g, rows, x0 + 6, 54, formW - 10, c.gh() - 32);
         ConsoleScreen.Enter e2 = c.enterFrom(2, 30);
         if (e2.vis()) {
             preview(g, pvX + e2.dx(), 34, pvW, pvH);
@@ -144,7 +148,7 @@ final class DisplayPage {
         }
         int max = Math.max(0, total - (y1 - y0));
         int off = c.scroll("display", x0 - 8, y0, x0 + cw + 6, y1, max);
-        int ctrlW = Math.min(124, (int) Math.floor(cw * 0.46));
+        int ctrlW = Math.max(CONTROL_MIN, Math.min(Math.min(124, (int) Math.floor(cw * 0.46)), cw - longestLabel(rows, false) - 22));
         c.clip(x0 - 8, y0, x0 + cw + 2, y1);
         int y = y0 - off;
         int field = 0;
@@ -165,6 +169,22 @@ final class DisplayPage {
         }
         c.unclip();
         c.scrollbar(g, x0 + cw + 5, y0, y1, total, off, max);
+    }
+
+    /** The width the form's rows need for every label to show whole beside its control. */
+    private int formNeed(List<Row> rows) {
+        return Math.max(longestLabel(rows, true) + 22 + c.toggleWidth(), longestLabel(rows, false) + 22 + CONTROL_MIN);
+    }
+
+    /** The widest label among the switches ({@code toggles}) or among the other fields. */
+    private int longestLabel(List<Row> rows, boolean toggles) {
+        int w = 0;
+        for (Row r : rows) {
+            if (!r.isGroup() && r.toggle() == toggles) {
+                w = Math.max(w, c.font().width(r.label()));
+            }
+        }
+        return w;
     }
 
     /** Label on the left (a small "i" when it has a description), control on the right. */

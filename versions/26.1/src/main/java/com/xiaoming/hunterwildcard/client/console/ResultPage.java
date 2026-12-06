@@ -269,11 +269,42 @@ final class ResultPage {
         }
         Player best = sorted.get(0);
         boolean hasBest = best.kills() > 0 || (points && best.points() > 0);
+        // In a narrow window the table needs the card's room: beside it a name or the purchases heading would be cut.
+        if (hasBest && !tableFits(sorted, points, cw - MVP_W - 8)) {
+            hasBest = false;
+        }
         if (hasBest) {
             bestCard(g, best, points, x0, y, y1, base);
         }
         int indent = hasBest ? MVP_W + 8 : 0;
         table(g, sorted, points, x0 + indent, y, cw - indent, y1, base);
+    }
+
+    /** Where the table's columns sit in a table {@code rw} wide. */
+    private record Columns(int deathsX, int kx0, int nameW, int buyX0, int buyW) {
+    }
+
+    private Columns columns(boolean points, int rw) {
+        Font font = c.font();
+        int deathsX = Math.round(rw * (points ? 0.84F : 1.0F));
+        // Further left when the headings are wide (English), so the kills and deaths headings keep a gap.
+        int kx0 = Math.min(Math.round(rw * 0.62F), deathsX - font.width(ConsoleScreen.tr("console.result.col.deaths"))
+                - font.width(ConsoleScreen.tr("console.result.col.kills")) - 8);
+        int nameW = Math.round(rw * (points ? 0.34F : 0.6F)) - 8;
+        int buyX0 = Math.round(rw * 0.36F);
+        return new Columns(deathsX, kx0, nameW, buyX0, kx0 - buyX0 - 6);
+    }
+
+    /** True when every player's name and (while the shop is on) the purchases heading show whole in a table {@code rw} wide. */
+    private boolean tableFits(List<Player> sorted, boolean points, int rw) {
+        Font font = c.font();
+        Columns col = columns(points, rw);
+        for (Player p : sorted) {
+            if (font.width(p.name()) > col.nameW()) {
+                return false;
+            }
+        }
+        return !points || font.width(ConsoleScreen.tr("console.result.col.bought")) <= col.buyW();
     }
 
     private void bestCard(GuiGraphicsExtractor g, Player best, boolean points, int x0, int y, int y1, long base) {
@@ -321,16 +352,16 @@ final class ResultPage {
         int rowH = Math.clamp((y1 - y - 12) / n, 10, 13);
         String killsLabel = ConsoleScreen.tr("console.result.col.kills");
         String deathsLabel = ConsoleScreen.tr("console.result.col.deaths");
-        int deathsX = Math.round(rw * (points ? 0.84F : 1.0F));
-        // Further left when the headings are wide (English), so the kills and deaths headings keep a gap.
-        int kx0 = Math.min(Math.round(rw * 0.62F), deathsX - font.width(deathsLabel) - font.width(killsLabel) - 8);
+        Columns col = columns(points, rw);
+        int deathsX = col.deathsX();
+        int kx0 = col.kx0();
         int bwMax = Math.clamp(deathsX - kx0 - font.width("00") - font.width(String.valueOf(maxK)) - 6, 6,
                 Math.max(6, Math.round(rw * 0.16F)));
         int cap = Math.floorDiv(y1 - y - 22, rowH) + 1;
         int shown = cap >= n ? n : Math.max(0, cap - 1);
-        int nameW = Math.round(rw * (points ? 0.34F : 0.6F)) - 8;
-        int buyX0 = Math.round(rw * 0.36F);
-        int buyW = kx0 - buyX0 - 6;
+        int nameW = col.nameW();
+        int buyX0 = col.buyX0();
+        int buyW = col.buyW();
         Ui.text(g, font, ConsoleScreen.tr("console.result.col.player"), rx, y, Ui.DIM, false);
         if (points) {
             Ui.text(g, font, Ui.fit(font, ConsoleScreen.tr("console.result.col.bought"), buyW), rx + buyX0, y, Ui.DIM, false);

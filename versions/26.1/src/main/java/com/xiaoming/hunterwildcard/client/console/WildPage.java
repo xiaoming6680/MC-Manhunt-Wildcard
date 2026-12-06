@@ -122,8 +122,9 @@ final class WildPage {
         grid(g, x0, y, cw, deck);
         launchTokens(now);
         c.drawFx(g);
-        preview(g);
         c.draftBar(g);
+        // Over the draft bar: a long description (English) or a low window takes the enlarged card down to it.
+        preview(g);
     }
 
     private void reset() {

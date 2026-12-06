@@ -48,7 +48,7 @@ import org.lwjgl.glfw.GLFW;
  * the narrowest content the earn rules, the empty-shop note and the lines under the grid (the hint, each offer's
  * description and every answer to a purchase);</li>
  * <li>every page of the console in a 1920×1080 window, the size the README's pictures are taken at: nothing drawn on
- * it is cut ({@link #console}); the rules page also in an 854×480 window.</li>
+ * it is cut ({@link #console}); every page also in an 854×480 window.</li>
  * </ul>
  *
  * <p>The last three read names and descriptions through the game's language, in a world ({@link #translated},
@@ -106,63 +106,90 @@ final class TextFitAssertions {
         report(cut);
     }
 
+    /** The windows the console is checked in: the size the README's pictures are taken at, and the smallest the launcher offers. */
+    private static final int[][] CONSOLE_WINDOWS = {{1920, 1080}, {854, 480}};
+
     /**
-     * Every page of the console in each language, in the window the test has made 1920×1080: no text drawn on it is cut
-     * ({@link Ui#recordCuts}). The match and rules pages are checked with each goal of each side (the rules page with
-     * limited hunter respawns once); the wildcard page is scrolled through so that every card's face is drawn
-     * ({@link #wildCards}); the result page shows {@link ConsoleClientGameTest#madeUpRound}. Elsewhere the mouse rests in
-     * the top left corner, over nothing; the configuration and the round are put back afterwards, and the game is left
-     * in English.
+     * Every page of the console in each language, in a 1920×1080 and an 854×480 window (a GUI 480 by 270 and 427 by
+     * 240): no text drawn on it is cut ({@link Ui#recordCuts}). The match and rules pages are checked with each goal of
+     * each side (the rules page with limited hunter respawns once); the wildcard page is scrolled through so that every
+     * card's face is drawn ({@link #wildCards}); the result page shows {@link ConsoleClientGameTest#madeUpRound}.
+     * Elsewhere the mouse rests in the top left corner, over nothing, but on entering the wildcard page in the window's
+     * middle, on a card; the configuration and the round are put back afterwards, and the game is left in English in a
+     * 1920×1080 window.
      */
     static void console(ClientGameTestContext c) {
         List<String> cut = new ArrayList<>();
-        AtomicReference<HunterWildcardPackets.RoundDetailsPayload> round = new AtomicReference<>();
-        ModConfig base = new ModConfig();
         for (String language : LANGUAGES) {
             ShopTestKit.setLanguage(c, language);
-            c.getInput().setCursorPos(0, 0);
-            c.runOnClient(client -> client.setScreen(ConsoleScreen.open()));
-            c.waitTicks(40);
-            // The match page reads the server's rules (the client's copy of them), the rules page the edited draft.
-            c.runOnClient(client -> base.copyFrom(RulesDraft.base()));
-            for (String[] goal : GOALS) {
-                c.runOnClient(client -> {
-                    RulePresets.setRunnerWin(RulesDraft.base(), goal[0]);
-                    RulePresets.setHunterWin(RulesDraft.base(), goal[1]);
-                });
-                record(c, cut, language + " match " + goal[0] + "/" + goal[1]);
+            for (int[] size : CONSOLE_WINDOWS) {
+                c.getInput().resizeWindow(size[0], size[1]);
+                c.waitTicks(10);
+                // The small window's pages are screenshotted too: overlaps are not cuts, so they are looked at.
+                consolePages(c, cut, size[0] == 1920 ? language : language + " " + size[0] + "x" + size[1],
+                        size[0] == 1920 ? null : "console-" + size[0] + "-" + language);
             }
-            c.runOnClient(client -> RulesDraft.base().copyFrom(base));
-            c.getInput().pressKey(GLFW.GLFW_KEY_TAB);
-            c.waitTicks(40);
-            rulesPage(c, cut, language + " rules");
-            // The rules page also in the smallest window the launcher offers (a GUI 427 by 240).
-            c.getInput().resizeWindow(854, 480);
-            c.waitTicks(10);
-            rulesPage(c, cut, language + " rules 854x480");
             c.getInput().resizeWindow(1920, 1080);
             c.waitTicks(10);
-            c.getInput().pressKey(GLFW.GLFW_KEY_TAB);
-            c.waitTicks(40);
-            wildCards(c, cut, language + " wild");
-            c.getInput().pressKey(GLFW.GLFW_KEY_TAB);
-            c.waitTicks(40);
-            record(c, cut, language + " display");
-            c.runOnClient(client -> {
-                round.set(ClientGameStatus.details);
-                ClientGameStatus.details = ConsoleClientGameTest.madeUpRound();
-                ((ConsoleScreen) client.screen).showTab("result");
-            });
-            c.waitTicks(60);
-            record(c, cut, language + " result");
-            c.runOnClient(client -> {
-                client.setScreen(null);
-                ClientGameStatus.details = round.get();
-            });
-            c.waitTicks(5);
         }
         ShopTestKit.setLanguage(c, "en_us");
         report(cut);
+    }
+
+    /** Every page of a console opened in the window as it is, each text cut noted with {@code where} and the page. */
+    private static void consolePages(ClientGameTestContext c, List<String> cut, String where, String shot) {
+        AtomicReference<HunterWildcardPackets.RoundDetailsPayload> round = new AtomicReference<>();
+        ModConfig base = new ModConfig();
+        c.runOnClient(client -> client.setScreen(ConsoleScreen.open()));
+        c.waitTicks(40);
+        // Opening the console puts the mouse in the window's middle, where on the rules page a tooltip would cover rows.
+        double[] middle = c.computeOnClient(client -> new double[]{client.getWindow().getWidth() / 2.0, client.getWindow().getHeight() / 2.0});
+        c.getInput().setCursorPos(0, 0);
+        // The match page reads the server's rules (the client's copy of them), the rules page the edited draft.
+        c.runOnClient(client -> base.copyFrom(RulesDraft.base()));
+        for (String[] goal : GOALS) {
+            c.runOnClient(client -> {
+                RulePresets.setRunnerWin(RulesDraft.base(), goal[0]);
+                RulePresets.setHunterWin(RulesDraft.base(), goal[1]);
+            });
+            record(c, cut, where + " match " + goal[0] + "/" + goal[1]);
+            screenshot(c, shot, "match-" + goal[0].toLowerCase(java.util.Locale.ROOT));
+        }
+        c.runOnClient(client -> RulesDraft.base().copyFrom(base));
+        c.getInput().pressKey(GLFW.GLFW_KEY_TAB);
+        c.waitTicks(40);
+        rulesPage(c, cut, where + " rules");
+        screenshot(c, shot, "rules");
+        // Back in the middle the mouse rests on a card, whose enlarged copy the picture shows above the draft bar.
+        c.getInput().setCursorPos(middle[0], middle[1]);
+        c.getInput().pressKey(GLFW.GLFW_KEY_TAB);
+        c.waitTicks(40);
+        screenshot(c, shot, "wild");
+        wildCards(c, cut, where + " wild");
+        c.getInput().pressKey(GLFW.GLFW_KEY_TAB);
+        c.waitTicks(40);
+        record(c, cut, where + " display");
+        screenshot(c, shot, "display");
+        c.runOnClient(client -> {
+            round.set(ClientGameStatus.details);
+            ClientGameStatus.details = ConsoleClientGameTest.madeUpRound();
+            ((ConsoleScreen) client.screen).showTab("result");
+        });
+        c.waitTicks(60);
+        record(c, cut, where + " result");
+        screenshot(c, shot, "result");
+        c.runOnClient(client -> {
+            client.setScreen(null);
+            ClientGameStatus.details = round.get();
+        });
+        c.waitTicks(5);
+    }
+
+    /** A screenshot named {@code shot}-{@code page}, when {@code shot} is set. */
+    private static void screenshot(ClientGameTestContext c, String shot, String page) {
+        if (shot != null) {
+            c.takeScreenshot(shot + "-" + page);
+        }
     }
 
     /**
