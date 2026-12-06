@@ -137,7 +137,7 @@
   "hunterwildcard.lobby.hint.host.ready": "阵营中的成员全部就绪后单击「开始对局」，倒计时结束即开始对局",
   "hunterwildcard.lobby.hint.member.sides": "单击列以加入阵营",
   "hunterwildcard.lobby.hint.member.format": "单击赛制以投票，再次单击可撤回",
-  "hunterwildcard.lobby.hint.member.cards": "单击外卡以投票禁用，每人至多 3 张，再次单击可撤回",
+  "hunterwildcard.lobby.hint.member.cards": "单击外卡以投票禁用，每人至多 %s 张，再次单击可撤回",
   "hunterwildcard.lobby.hint.member.params": "单击档位以投票，再次单击可撤回",
   "hunterwildcard.lobby.hint.member.ready": "确认无误后单击「就绪」",
   "hunterwildcard.lobby.hint.side_chosen": "已加入%s阵营，可随时更换",

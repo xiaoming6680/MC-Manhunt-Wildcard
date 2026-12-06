@@ -33,6 +33,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.client.sounds.SoundEventListener;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -275,6 +276,10 @@ public final class LobbyClientGameTest implements FabricClientGameTest {
         UUID first = bots.getFirst().getUUID();
         check(state.members().stream().filter(m -> m.id().equals(first)).findFirst().orElseThrow().bans().size()
                 == LobbyManager.MAX_BAN_VOTES, "A member's ban votes stop at " + LobbyManager.MAX_BAN_VOTES);
+        // A member's hint on this step states that same limit.
+        String hint = c.computeOnClient(client -> I18n.get("hunterwildcard.lobby.hint.member.cards", LobbyManager.MAX_BAN_VOTES));
+        check(hint.contains(String.valueOf(LobbyManager.MAX_BAN_VOTES)),
+                "A member's hint on the card step states the limit of " + LobbyManager.MAX_BAN_VOTES + " votes: " + hint);
         check(state.members().stream().noneMatch(m -> m.bans().contains("no_such_card")), "A card that does not exist cannot be voted on");
         // The screen opened over the world with the mouse in the window's middle, on a card: move it off the cards.
         c.getInput().setCursorPos(0, 0);

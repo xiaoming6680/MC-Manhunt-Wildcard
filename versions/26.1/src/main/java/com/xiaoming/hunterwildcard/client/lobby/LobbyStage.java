@@ -119,7 +119,11 @@ final class LobbyStage {
         if (step == LobbyStep.READY) {
             return "none".equals(me.role()) ? tr("lobby.hint.spectator") : me.ready() ? tr("lobby.hint.ready_done") : tr("lobby.hint.member.ready");
         }
-        return acted(me, s.step()) ? tr("lobby.hint.voted") : tr("lobby.hint.member." + id);
+        if (acted(me, s.step())) {
+            return tr("lobby.hint.voted");
+        }
+        // The card step's hint states how many cards a member may vote to ban, the limit the server holds the votes to.
+        return step == LobbyStep.CARDS ? tr("lobby.hint.member.cards", LobbyManager.MAX_BAN_VOTES) : tr("lobby.hint.member." + id);
     }
 
     void resetScroll() {

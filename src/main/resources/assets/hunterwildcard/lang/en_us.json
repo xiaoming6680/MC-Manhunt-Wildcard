@@ -137,7 +137,7 @@
   "hunterwildcard.lobby.hint.host.ready": "Click Start round once every member on a side is ready; the round starts when the countdown ends",
   "hunterwildcard.lobby.hint.member.sides": "Click a column to join a side",
   "hunterwildcard.lobby.hint.member.format": "Click a format to vote for it; click it again to take the vote back",
-  "hunterwildcard.lobby.hint.member.cards": "Click a card to vote to ban it, up to 3 cards; click it again to take the vote back",
+  "hunterwildcard.lobby.hint.member.cards": "Click a card to vote to ban it, up to %s cards; click it again to take the vote back",
   "hunterwildcard.lobby.hint.member.params": "Click a tier to vote for it; click it again to take the vote back",
   "hunterwildcard.lobby.hint.member.ready": "Click Ready when you are set",
   "hunterwildcard.lobby.hint.side_chosen": "You are on the %s side and can switch at any time",
