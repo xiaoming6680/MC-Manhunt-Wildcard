@@ -361,12 +361,15 @@ final class RuleWidgets {
         return Math.max(base, Math.min(need * opts.length, room));
     }
 
-    /** Segmented switch: the selected plate slides fast-then-slow to its new place, inverted the frame it starts. */
+    /**
+     * Segmented switch: the selected plate slides fast-then-slow to its new place, inverted the frame it starts. The
+     * segments share the width equally, or in proportion to their labels when an equal share would cut one.
+     */
     void segmented(GuiGraphicsExtractor g, String key, int x0, int y, int w, int h, String[][] opts, Consumer<String> set) {
         Font font = c.font();
         boolean off = locked(key);
         int n = opts.length;
-        int sw = w / n;
+        int[] sx = segEdges(font, opts, w);
         int x = x0 + c.shakeX("seg:" + key);
         String value = String.valueOf(RulesDraft.value(key));
         int ti = -1;
@@ -378,18 +381,25 @@ final class RuleWidgets {
         // A hand-written pace (CUSTOM) matches no segment: nothing is selected.
         float pos = ti >= 0 ? ease("seg:" + key, ti, 0.55) : -10;
         for (int i = 0; i < n; i++) {
-            int bx = x + i * sw;
+            int bx = x + sx[i];
+            int sw = sx[i + 1] - sx[i];
             boolean hov = !off && i != ti && c.mouseIn(bx, y, bx + sw - 1, y + h);
             Ui.plate(g, bx, y, sw - 1, h, hov ? HOVER_PLATE : Ui.PANEL2, i == 0 ? 2 : 0);
         }
         if (ti >= 0) {
-            int bx = Math.round(x + pos * sw);
+            // Between two segments the plate's place and width move from the one to the other.
+            int from = Math.clamp((int) Math.floor(pos), 0, n - 1);
+            int to = Math.min(n - 1, from + 1);
+            float f = Math.clamp(pos - from, 0.0F, 1.0F);
+            int bx = Math.round(x + sx[from] + f * (sx[to] - sx[from]));
+            int bw = Math.round(sx[from + 1] - sx[from] + f * ((sx[to + 1] - sx[to]) - (sx[from + 1] - sx[from])));
             boolean inv = Ui.first(c.t() - c.markT("seg:" + key));
-            Ui.plate(g, bx, y, sw - 1, h, inv ? Ui.PAPER : off ? Ui.MUTED : c.acc(Ui.LIME), 2);
+            Ui.plate(g, bx, y, bw - 1, h, inv ? Ui.PAPER : off ? Ui.MUTED : c.acc(Ui.LIME), 2);
         }
         int selected = ti;
         for (int i = 0; i < n; i++) {
-            int cx = x + i * sw;
+            int cx = x + sx[i];
+            int sw = sx[i + 1] - sx[i];
             boolean under = ti >= 0 && Math.abs(pos - i) < 0.5F;
             Ui.textCentered(g, font, Ui.fit(font, opts[i][1], sw - 4), cx + (sw - 1) / 2, y + (h - 8) / 2,
                     under ? Ui.INK : off ? Ui.DIM : Ui.PAPER, false);
@@ -404,5 +414,27 @@ final class RuleWidgets {
                 Sfx.play(Sfx.CLICK, 0.5F);
             });
         }
+    }
+
+    /**
+     * The left edge of each segment of a switch {@code w} wide, and its right edge last: equal shares, or, when an equal
+     * share would cut a label and the labels fit together, each label's width plus an equal part of the room left.
+     */
+    private static int[] segEdges(Font font, String[][] opts, int w) {
+        int n = opts.length;
+        int[] need = new int[n];
+        int sum = 0;
+        boolean cut = false;
+        for (int i = 0; i < n; i++) {
+            need[i] = font.width(opts[i][1]) + 6;
+            sum += need[i];
+            cut |= need[i] - 2 > w / n;
+        }
+        boolean shared = cut && sum <= w;
+        int[] edges = new int[n + 1];
+        for (int i = 0; i < n; i++) {
+            edges[i + 1] = edges[i] + (shared ? need[i] + (w - sum) / n : w / n);
+        }
+        return edges;
     }
 }

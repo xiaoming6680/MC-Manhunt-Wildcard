@@ -48,6 +48,7 @@ public final class ConsoleClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("time set 6000");
             world.getServer().runCommand("gamerule advance_time false");
             world.getServer().runOnServer(server -> GameManager.getInstance().join(server.getPlayerList().getPlayers().getFirst(), PlayerRole.HUNTER));
+            TextFitAssertions.console(c);
             // The console is written for Chinese first and screenshotted in Chinese. HW_README_SHOTS=1 also takes the
             // README pictures: every screen in Chinese and English, plus the HUD in a made-up running round.
             boolean readme = "1".equals(System.getenv("HW_README_SHOTS"));
@@ -62,10 +63,20 @@ public final class ConsoleClientGameTest implements FabricClientGameTest {
                 c.takeScreenshot(p + "console-match-entering");
                 c.waitTicks(40);
                 c.takeScreenshot(p + "console-match");
+                double[] middle = c.computeOnClient(client -> new double[]{client.getWindow().getWidth() / 2.0, client.getWindow().getHeight() / 2.0});
                 for (String page : List.of("rules", "wild", "display")) {
                     c.getInput().pressKey(GLFW.GLFW_KEY_TAB);
+                    if (page.equals("rules")) {
+                        // In the window's middle, where opening the console put it, the mouse rests on the hunters'
+                        // item drop row, whose tooltip would cover the pace row and the feature switches.
+                        c.getInput().setCursorPos(0, 0);
+                    }
                     c.waitTicks(40);
                     c.takeScreenshot(p + "console-" + page);
+                    if (page.equals("rules")) {
+                        // Back to the middle: there it rests on a card of the wildcard page, whose enlarged copy the picture shows.
+                        c.getInput().setCursorPos(middle[0], middle[1]);
+                    }
                     if (page.equals("wild")) {
                         hoverCard(c, false, p + "console-wild-hover");
                         hoverCard(c, true, p + "console-wild-hover-right");
@@ -234,27 +245,7 @@ public final class ConsoleClientGameTest implements FabricClientGameTest {
         c.waitTicks(10);
         c.runOnClient(client -> {
             saved.set(ClientGameStatus.details);
-            String hunter = "hunterwildcard.role.hunter";
-            String runner = "hunterwildcard.role.runner";
-            String out = "hunterwildcard.ui.member.out";
-            String alive = "hunterwildcard.ui.member.alive";
-            List<HunterWildcardPackets.MemberEntry> members = List.of(
-                    new HunterWildcardPackets.MemberEntry("Player0", hunter, alive, -1, 0, 3, 2, 41,
-                            java.util.Map.of("chase_swiftness", 2, "pulse", 1, "rift_tracker", 1)),
-                    new HunterWildcardPackets.MemberEntry("Herobrine_x", hunter, alive, -1, 0, 1, 4, 18, java.util.Map.of()),
-                    // More purchases than the column holds: the rest are counted after the icons.
-                    new HunterWildcardPackets.MemberEntry("Alex", runner, alive, 2, 0, 1, 1, 33, ordered("golden_apple", 2, "ender_pearl", 3,
-                            "decoy", 1, "flashbang", 2, "cloak", 1, "evac", 1, "extra_life", 1, "team_life", 1, "recall", 1)),
-                    new HunterWildcardPackets.MemberEntry("Notch", runner, out, 0, 0, 0, 3, 12, java.util.Map.of("supply_flare", 1)));
-            List<HunterWildcardPackets.RoundEvent> events = List.of(
-                    new HunterWildcardPackets.RoundEvent(180, "wildcard", "", "hunterwildcard.console.event.wildcard\u001Fhunterwildcard.wildcard.flash.name"),
-                    new HunterWildcardPackets.RoundEvent(305, "kill", "hunter", "hunterwildcard.console.event.kill\u001FPlayer0\u001FNotch"),
-                    new HunterWildcardPackets.RoundEvent(420, "wildcard", "", "hunterwildcard.console.event.wildcard\u001Fhunterwildcard.wildcard.supply_drop.name"),
-                    new HunterWildcardPackets.RoundEvent(610, "kill", "runner", "hunterwildcard.console.event.kill\u001FAlex\u001FHerobrine_x"),
-                    new HunterWildcardPackets.RoundEvent(720, "out", "runner", "hunterwildcard.console.event.out\u001FNotch"),
-                    new HunterWildcardPackets.RoundEvent(900, "end", "runner", "hunterwildcard.msg.win.runner.survive_time\u001F900"));
-            ClientGameStatus.details = new HunterWildcardPackets.RoundDetailsPayload(members, "hunterwildcard.team.runners",
-                    "hunterwildcard.msg.win.runner.survive_time\u001F900", members, "", "", alive, -1, events);
+            ClientGameStatus.details = madeUpRound();
             if (client.screen instanceof ConsoleScreen console) {
                 console.showTab("result");
             }
@@ -266,6 +257,31 @@ public final class ConsoleClientGameTest implements FabricClientGameTest {
             ClientGameStatus.details = saved.get();
         });
         c.waitTicks(5);
+    }
+
+    /** A made-up finished round for the result page: four players, one of them out, the runners winning on time. */
+    static HunterWildcardPackets.RoundDetailsPayload madeUpRound() {
+        String hunter = "hunterwildcard.role.hunter";
+        String runner = "hunterwildcard.role.runner";
+        String out = "hunterwildcard.ui.member.out";
+        String alive = "hunterwildcard.ui.member.alive";
+        List<HunterWildcardPackets.MemberEntry> members = List.of(
+                new HunterWildcardPackets.MemberEntry("Player0", hunter, alive, -1, 0, 3, 2, 41,
+                        java.util.Map.of("chase_swiftness", 2, "pulse", 1, "rift_tracker", 1)),
+                new HunterWildcardPackets.MemberEntry("Herobrine_x", hunter, alive, -1, 0, 1, 4, 18, java.util.Map.of()),
+                // More purchases than the column holds: the rest are counted after the icons.
+                new HunterWildcardPackets.MemberEntry("Alex", runner, alive, 2, 0, 1, 1, 33, ordered("golden_apple", 2, "ender_pearl", 3,
+                        "decoy", 1, "flashbang", 2, "cloak", 1, "evac", 1, "extra_life", 1, "team_life", 1, "recall", 1)),
+                new HunterWildcardPackets.MemberEntry("Notch", runner, out, 0, 0, 0, 3, 12, java.util.Map.of("supply_flare", 1)));
+        List<HunterWildcardPackets.RoundEvent> events = List.of(
+                new HunterWildcardPackets.RoundEvent(180, "wildcard", "", "hunterwildcard.console.event.wildcard\u001Fhunterwildcard.wildcard.flash.name"),
+                new HunterWildcardPackets.RoundEvent(305, "kill", "hunter", "hunterwildcard.console.event.kill\u001FPlayer0\u001FNotch"),
+                new HunterWildcardPackets.RoundEvent(420, "wildcard", "", "hunterwildcard.console.event.wildcard\u001Fhunterwildcard.wildcard.supply_drop.name"),
+                new HunterWildcardPackets.RoundEvent(610, "kill", "runner", "hunterwildcard.console.event.kill\u001FAlex\u001FHerobrine_x"),
+                new HunterWildcardPackets.RoundEvent(720, "out", "runner", "hunterwildcard.console.event.out\u001FNotch"),
+                new HunterWildcardPackets.RoundEvent(900, "end", "runner", "hunterwildcard.msg.win.runner.survive_time\u001F900"));
+        return new HunterWildcardPackets.RoundDetailsPayload(members, "hunterwildcard.team.runners",
+                "hunterwildcard.msg.win.runner.survive_time\u001F900", members, "", "", alive, -1, events);
     }
 
     /** Offer id -> count in the given order, as the server sends purchases (catalog order). */

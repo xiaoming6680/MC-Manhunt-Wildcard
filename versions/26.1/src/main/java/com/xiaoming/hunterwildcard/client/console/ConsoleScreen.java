@@ -726,6 +726,11 @@ public final class ConsoleScreen extends Screen {
         return widgets.linkBtn(g, x, y, label, color, action);
     }
 
+    /** The width a switch needs, its word included. */
+    public int toggleWidth() {
+        return widgets.toggleWidth();
+    }
+
     /** On/off switch with its state word on the left; the knob slides fast then slow. */
     public void toggle(GuiGraphicsExtractor g, String key, int x, int y, int w, int h, boolean on, boolean off, Consumer<Boolean> set) {
         widgets.toggle(g, key, x, y, w, h, on, off, set);

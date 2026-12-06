@@ -1237,7 +1237,6 @@
   "hunterwildcard.console.rules.chip.shop": "积分商城",
   "hunterwildcard.console.rules.chip.on": "已启用",
   "hunterwildcard.console.rules.chip.off": "未启用",
-  "hunterwildcard.console.rules.chip.shop_on": "已启用，按 B 键打开",
   "hunterwildcard.console.rules.chip.boost_tip": "猪灵交易末影珍珠的概率提高至 %s%%，烈焰人掉落烈焰棒的概率提高至 %s%%",
   "hunterwildcard.console.rules.chip.shop_tip": "按 B 键打开商城，以对局积分兑换道具；情况适用时屏幕下方提示商品，长按 B 直接购买。积分每局清零。",
   "hunterwildcard.hud2.join": "%s　%s",

@@ -555,7 +555,7 @@ final class RulesPage {
         // While encounter cards are on, their chip states the trigger distance in place of "on", with ▲▼ to step it.
         String unit = tr("console.rules.chip.encounter_unit");
         String[] states = {tr(boost ? "console.rules.chip.on" : "console.rules.chip.off"),
-                tr(shop ? "console.rules.chip.shop_on" : "console.rules.chip.off"),
+                tr(shop ? "console.rules.chip.on" : "console.rules.chip.off"),
                 tr(draw ? "console.rules.chip.on" : "console.rules.chip.off"),
                 encounter ? d.encounterTriggerBlocks + " " + unit : tr("console.rules.chip.off")};
         int[] w = chipWidths(cw, 4, titles, states, new int[]{0, 0, 0, encounter ? TRIGGER_ARROWS : 0});

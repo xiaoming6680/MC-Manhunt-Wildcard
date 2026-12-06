@@ -30,10 +30,21 @@ final class DisplayPage {
         void draw(GuiGraphicsExtractor g, int x, int y, int w, int h);
     }
 
-    /** A form row: a field with an optional hover description, or a group title when {@code control} is null. */
-    private record Row(String label, String desc, Control control) {
+    /**
+     * A form row: a field with an optional hover description, or a group title when {@code control} is null. A
+     * switch's control is only as wide as the switch and its word, leaving the rest to the label.
+     */
+    private record Row(String label, String desc, Control control, boolean toggle) {
+        Row(String label, String desc, Control control) {
+            this(label, desc, control, false);
+        }
+
         static Row group(String label) {
             return new Row(label, null, null);
+        }
+
+        static Row toggle(String label, String desc, Control control) {
+            return new Row(label, desc, control, true);
         }
 
         boolean isGroup() {
@@ -97,28 +108,28 @@ final class DisplayPage {
                 new Row(holdLabel, null, (g, x, y, w, h) -> c.numBox(g, "display:feedStay", x, y, w, h, holdSpec,
                         p.feedbackHoldSeconds, false, false, v -> change(() -> p.feedbackHoldSeconds = v))),
                 Row.group(ConsoleScreen.tr("console.display.group_switches")),
-                new Row(ConsoleScreen.tr("console.display.motion"), null, (g, x, y, w, h) -> c.toggle(g, "display:anim", x, y, w, h,
+                Row.toggle(ConsoleScreen.tr("console.display.motion"), null, (g, x, y, w, h) -> c.toggle(g, "display:anim", x, y, w, h,
                         !p.reducedMotion, false, on -> change(() -> p.reducedMotion = !on))),
-                new Row(ConsoleScreen.tr("console.display.flash"), null, (g, x, y, w, h) -> c.toggle(g, "display:flash", x, y, w, h,
+                Row.toggle(ConsoleScreen.tr("console.display.flash"), null, (g, x, y, w, h) -> c.toggle(g, "display:flash", x, y, w, h,
                         p.killFlash, false, on -> change(() -> p.killFlash = on))),
-                new Row(ConsoleScreen.tr("console.display.status_hud"),
+                Row.toggle(ConsoleScreen.tr("console.display.status_hud"),
                         ConsoleScreen.tr("console.display.status_hud_desc", HunterWildcardKeyBindings.hudKeyName()),
                         (g, x, y, w, h) -> c.toggle(g, "display:statusHud", x, y, w, h,
                                 p.statusHud, false, on -> change(() -> p.statusHud = on))),
-                new Row(ConsoleScreen.tr("console.display.teammate_glow"), ConsoleScreen.tr("console.display.teammate_glow_desc"),
+                Row.toggle(ConsoleScreen.tr("console.display.teammate_glow"), ConsoleScreen.tr("console.display.teammate_glow_desc"),
                         (g, x, y, w, h) -> c.toggle(g, "display:teammateGlow", x, y, w, h,
                                 p.teammateGlow, false, on -> change(() -> p.teammateGlow = on))),
-                new Row(ConsoleScreen.tr("console.display.shop_hints"),
+                Row.toggle(ConsoleScreen.tr("console.display.shop_hints"),
                         ConsoleScreen.tr("console.display.shop_hints_desc", HunterWildcardKeyBindings.shopKeyName()),
                         (g, x, y, w, h) -> c.toggle(g, "display:shopHints", x, y, w, h,
                                 p.shopHints, false, on -> change(() -> p.shopHints = on)))));
         // Only builds that carry the music have something to switch.
         if (MusicDirector.available()) {
-            rows.add(new Row(ConsoleScreen.tr("console.display.music"), ConsoleScreen.tr("console.display.music_desc"),
+            rows.add(Row.toggle(ConsoleScreen.tr("console.display.music"), ConsoleScreen.tr("console.display.music_desc"),
                     (g, x, y, w, h) -> c.toggle(g, "display:music", x, y, w, h,
                             p.modMusic, false, on -> change(() -> p.modMusic = on))));
         }
-        rows.add(new Row(ConsoleScreen.tr("console.display.title"), ConsoleScreen.tr("console.display.title_desc"),
+        rows.add(Row.toggle(ConsoleScreen.tr("console.display.title"), ConsoleScreen.tr("console.display.title_desc"),
                 (g, x, y, w, h) -> c.toggle(g, "display:title", x, y, w, h,
                         p.customTitle, false, on -> change(() -> p.customTitle = on))));
         return rows;
@@ -162,15 +173,16 @@ final class DisplayPage {
         if (c.mouseIn(x - 6, y, x + cw, y + ROW)) {
             Ui.fill(g, x - 6, y, x + cw, y + ROW, Ui.alpha(Ui.PAPER, 0.035F));
         }
-        int cx = x + cw - ctrlW;
-        String label = Ui.fit(font, r.label(), cw - ctrlW - 22);
+        int w = r.toggle() ? Math.min(ctrlW, c.toggleWidth()) : ctrlW;
+        int cx = x + cw - w;
+        String label = Ui.fit(font, r.label(), cw - w - 22);
         Ui.text(g, font, label, x, y + 4, Ui.PAPER, false);
         if (r.desc() != null) {
             int ix = x + font.width(label) + 4;
             Ui.fill(g, ix, y + 5, ix + 1, y + 6, Ui.DIM);
             Ui.fill(g, ix, y + 7, ix + 1, y + 11, Ui.DIM);
         }
-        r.control().draw(g, cx, y + 2, ctrlW, 12);
+        r.control().draw(g, cx, y + 2, w, 12);
         if (r.desc() != null && c.mouseIn(x - 6, y, cx - 2, y + ROW)) {
             c.tipAtMouse(r.desc());
         }

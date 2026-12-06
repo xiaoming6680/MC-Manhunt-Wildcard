@@ -4,7 +4,9 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.xiaoming.hunterwildcard.HunterWildcardMod;
 import com.xiaoming.hunterwildcard.client.ui.DisplayPreferences;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -363,11 +365,28 @@ public final class Ui {
     }
 
     private static final String ELLIPSIS = "…";
+    /** The texts {@link #fit} has cut since a test began recording them, or null while nothing records (in play). */
+    private static Set<String> cuts;
+
+    /** Begins recording every text {@link #fit} cuts, for a test that checks a screen shows its labels whole. */
+    public static void recordCuts() {
+        cuts = new LinkedHashSet<>();
+    }
+
+    /** Ends the recording begun by {@link #recordCuts} and returns the texts cut since, in the order first cut. */
+    public static Set<String> recordedCuts() {
+        Set<String> recorded = cuts == null ? Set.of() : cuts;
+        cuts = null;
+        return recorded;
+    }
 
     /** {@code s} cut to at most {@code max} pixels, ending in an ellipsis when cut. */
     public static String fit(Font font, String s, int max) {
         if (font.width(s) <= max) {
             return s;
+        }
+        if (cuts != null) {
+            cuts.add(s);
         }
         int room = max - font.width(ELLIPSIS);
         return room <= 0 ? "" : font.plainSubstrByWidth(s, room) + ELLIPSIS;

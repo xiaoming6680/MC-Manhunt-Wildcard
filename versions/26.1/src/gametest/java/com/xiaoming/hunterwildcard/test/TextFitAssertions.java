@@ -1,12 +1,19 @@
 package com.xiaoming.hunterwildcard.test;
 
 import com.google.gson.JsonObject;
+import com.xiaoming.hunterwildcard.client.ClientGameStatus;
+import com.xiaoming.hunterwildcard.client.console.CardFace;
 import com.xiaoming.hunterwildcard.client.console.CardPreview;
 import com.xiaoming.hunterwildcard.client.console.ConsoleScreen;
+import com.xiaoming.hunterwildcard.client.console.RulesDraft;
 import com.xiaoming.hunterwildcard.client.console.ShopScreen;
+import com.xiaoming.hunterwildcard.client.console.Ui;
 import com.xiaoming.hunterwildcard.client.hud.CombatFeed;
 import com.xiaoming.hunterwildcard.client.lobby.LobbyScreen;
 import com.xiaoming.hunterwildcard.client.shop.ShopPickScreen;
+import com.xiaoming.hunterwildcard.config.ModConfig;
+import com.xiaoming.hunterwildcard.config.RulePresets;
+import com.xiaoming.hunterwildcard.network.HunterWildcardPackets;
 import com.xiaoming.hunterwildcard.shop.ShopCatalog;
 import com.xiaoming.hunterwildcard.shop.ShopItems;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
@@ -14,6 +21,7 @@ import com.xiaoming.hunterwildcard.util.ModItems;
 import com.xiaoming.hunterwildcard.wildcard.WildcardCatalog;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.IntStream;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.gui.Font;
@@ -21,6 +29,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import org.lwjgl.glfw.GLFW;
 
 /**
  * Texts that sit in a box of fixed width show whole in both languages, at the narrowest the box gets:
@@ -35,10 +44,13 @@ import net.minecraft.world.item.TooltipFlag;
  * <li>the descriptions in the tooltips of the shop's and the wildcards' items, wrapped within the narrowest GUI;</li>
  * <li>the shop screen: each offer's name, side or category line and situation line on the narrowest card, and across
  * the narrowest content the earn rules, the empty-shop note and the lines under the grid (the hint, each offer's
- * description and every answer to a purchase).</li>
+ * description and every answer to a purchase);</li>
+ * <li>every page of the console in a 1920×1080 window, the size the README's pictures are taken at: nothing drawn on
+ * it is cut ({@link #console}).</li>
  * </ul>
  *
- * <p>The last two read names and descriptions through the game's language, in a world ({@link #translated}).</p>
+ * <p>The last three read names and descriptions through the game's language, in a world ({@link #translated},
+ * {@link #console}).</p>
  *
  * <p>Placeholders are filled with a five-letter name, the longest value most of them take. A cut text ends in an
  * ellipsis.</p>
@@ -53,6 +65,9 @@ final class TextFitAssertions {
     /** Feed texts that never reach a notice card: the victory result raises a banner, a kill is its own card. */
     private static final List<String> NOT_CARDS = List.of("hud.feedback.runner_victory.", "hud.feedback.hunter_victory.",
             "hud.feedback.reason.", "hud.feedback.ending.", "hud.feedback.versus");
+    /** The runners' and the hunters' goal shown together while the console is checked: each goal of each side once. */
+    private static final List<String[]> GOALS = List.of(new String[]{"DRAGON", "ALL"}, new String[]{"SURVIVE", "ANY"},
+            new String[]{"COLLECT", "KILLS"}, new String[]{"REACH", "ALL"});
 
     private TextFitAssertions() {
     }
@@ -87,6 +102,77 @@ final class TextFitAssertions {
         }
         ShopTestKit.setLanguage(c, "en_us");
         report(cut);
+    }
+
+    /**
+     * Every page of the console in each language, in the window the test has made 1920×1080: no text drawn on it is cut
+     * ({@link Ui#recordCuts}). The match and rules pages are checked with each goal of each side (the rules page with
+     * limited hunter respawns once); the result page shows {@link ConsoleClientGameTest#madeUpRound}. The faces of the
+     * wildcard page show as much of a card's name as they hold, the enlarged card beside the hovered one all of it, so
+     * card names cut there are not counted. The mouse rests in the top left corner, over nothing; the configuration and
+     * the round are put back afterwards, and the game is left in English.
+     */
+    static void console(ClientGameTestContext c) {
+        List<String> cut = new ArrayList<>();
+        AtomicReference<HunterWildcardPackets.RoundDetailsPayload> round = new AtomicReference<>();
+        ModConfig base = new ModConfig();
+        for (String language : LANGUAGES) {
+            ShopTestKit.setLanguage(c, language);
+            c.getInput().setCursorPos(0, 0);
+            c.runOnClient(client -> client.setScreen(ConsoleScreen.open()));
+            c.waitTicks(40);
+            // The match page reads the server's rules (the client's copy of them), the rules page the edited draft.
+            c.runOnClient(client -> base.copyFrom(RulesDraft.base()));
+            for (String[] goal : GOALS) {
+                c.runOnClient(client -> {
+                    RulePresets.setRunnerWin(RulesDraft.base(), goal[0]);
+                    RulePresets.setHunterWin(RulesDraft.base(), goal[1]);
+                });
+                record(c, cut, language + " match " + goal[0] + "/" + goal[1]);
+            }
+            c.runOnClient(client -> RulesDraft.base().copyFrom(base));
+            c.getInput().pressKey(GLFW.GLFW_KEY_TAB);
+            c.waitTicks(40);
+            for (String[] goal : GOALS) {
+                c.runOnClient(client -> {
+                    RulesDraft.setRunnerWin(goal[0]);
+                    RulesDraft.setHunterWin(goal[1]);
+                    RulesDraft.setHunterResp("ANY".equals(goal[1]) ? "LIM" : "INF");
+                });
+                record(c, cut, language + " rules " + goal[0] + "/" + goal[1]);
+            }
+            c.runOnClient(client -> RulesDraft.revert());
+            for (String page : List.of("wild", "display")) {
+                c.getInput().pressKey(GLFW.GLFW_KEY_TAB);
+                c.waitTicks(40);
+                List<String> here = new ArrayList<>();
+                record(c, here, language + " " + page);
+                List<String> names = c.computeOnClient(client -> WildcardCatalog.CARDS.stream().map(card -> CardFace.name(card.id())).toList());
+                here.stream().filter(line -> !page.equals("wild") || names.stream().noneMatch(name -> line.endsWith(": " + name))).forEach(cut::add);
+            }
+            c.runOnClient(client -> {
+                round.set(ClientGameStatus.details);
+                ClientGameStatus.details = ConsoleClientGameTest.madeUpRound();
+                ((ConsoleScreen) client.screen).showTab("result");
+            });
+            c.waitTicks(60);
+            record(c, cut, language + " result");
+            c.runOnClient(client -> {
+                client.setScreen(null);
+                ClientGameStatus.details = round.get();
+            });
+            c.waitTicks(5);
+        }
+        ShopTestKit.setLanguage(c, "en_us");
+        report(cut);
+    }
+
+    /** The texts cut in a few frames drawn after what changed has settled, each noted with {@code where}. */
+    private static void record(ClientGameTestContext c, List<String> cut, String where) {
+        c.waitTicks(10);
+        c.runOnClient(client -> Ui.recordCuts());
+        c.waitTicks(3);
+        c.runOnClient(client -> Ui.recordedCuts().forEach(text -> cut.add(where + ": " + text)));
     }
 
     private static void report(List<String> cut) {

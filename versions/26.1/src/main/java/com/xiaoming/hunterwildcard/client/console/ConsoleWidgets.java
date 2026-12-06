@@ -23,6 +23,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 final class ConsoleWidgets {
     private static final long HOLD_MS = 900L;
     private static final int TOGGLE_HOVER = 0xFF2C2C38;
+    private static final int TOGGLE_W = 20;
 
     /** The danger button being held: its hit id and the action to run once held long enough. */
     private record Hold(String id, Runnable action) {
@@ -150,9 +151,15 @@ final class ConsoleWidgets {
         return w;
     }
 
+    /** The width a switch needs: the wider of its two words, the gap before the switch and the switch itself. */
+    int toggleWidth() {
+        Font font = c.font();
+        return Math.max(font.width(tr("console.on")), font.width(tr("console.off"))) + 5 + TOGGLE_W;
+    }
+
     void toggle(GuiGraphicsExtractor g, String key, int x, int y, int w, int h, boolean on, boolean off, Consumer<Boolean> set) {
         Font font = c.font();
-        int tw = 20;
+        int tw = TOGGLE_W;
         int tx = x + w - tw;
         boolean hover = !off && c.mouseIn(x, y, x + w, y + h);
         String word = tr(on ? "console.on" : "console.off");

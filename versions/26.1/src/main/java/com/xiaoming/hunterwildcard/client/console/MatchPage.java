@@ -15,7 +15,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
  * 01 Match: the line-up. Hunters on the left (red), runners on the right (blue), a VS on the spine between them;
- * the top band states the phase and its clock in large type.
+ * the top band states the phase and its clock in large type. Each side's goal stands under its slab, in two lines
+ * when one does not hold it; both rosters then start one line lower.
  *
  * <p>Entrance: both rosters slide in fast-then-slow and meet at the spine; on contact the VS appears at its largest
  * with one inverted frame and drops back, and the members are stamped in one row per frame. Joining a side sends a
@@ -49,6 +50,8 @@ final class MatchPage {
     private long rulerSecondAt = -100_000L;
     private final int[][] youRow = new int[2][];
     private int[] bench;
+    /** Goal lines of the side with more in the last frame: the rosters start one line lower for each past the first. */
+    private int goalRows = 1;
 
     MatchPage(ConsoleScreen c) {
         this.c = c;
@@ -85,6 +88,11 @@ final class MatchPage {
             case "KILLS" -> ConsoleScreen.tr("console.goal.hunter.kills", cfg.hunterRunnerKillTarget);
             default -> ConsoleScreen.tr("console.goal.hunter.all");
         };
+    }
+
+    /** A side's goal under its slab {@code w} wide: at most two lines, the second one only when the first cannot hold it. */
+    private static List<String> goalLines(Font font, String team, ModConfig cfg, int w) {
+        return Ui.wrap(font, "runner".equals(team) ? runnerGoal(cfg) : hunterGoal(cfg), w - 2, 2);
     }
 
     private static String phaseName(GameState phase) {
@@ -211,12 +219,13 @@ final class MatchPage {
         long rowsBase = c.pageBase() + (long) (11 * Ui.FRAME_MS);
         youRow[0] = null;
         youRow[1] = null;
+        goalRows = cfg == null ? 1 : Math.max(goalLines(font, "hunter", cfg, colW).size(), goalLines(font, "runner", cfg, colW).size());
         c.clip(ConsoleScreen.LW + 2, y - 2, c.gw(), y + areaH + 2);
         if (left.vis()) {
-            roster(g, "hunter", x0 + left.dx(), y, colW, areaH, left, rowsBase, all, cfg);
+            roster(g, "hunter", x0 + left.dx(), y, colW, areaH, left, rowsBase, all, cfg, goalRows);
         }
         if (right.vis()) {
-            roster(g, "runner", x0 + colW + 30 + right.dx(), y, colW, areaH, right, rowsBase, all, cfg);
+            roster(g, "runner", x0 + colW + 30 + right.dx(), y, colW, areaH, right, rowsBase, all, cfg, goalRows);
         }
         c.unclip();
         // Spine and VS: the frame both sides meet, the VS appears at its largest, inverted for one frame, then drops back.
@@ -271,8 +280,9 @@ final class MatchPage {
         c.drawFx(g);
     }
 
+    /** One side's slab, goal and members; {@code goalRows} is the number of goal lines of the side that has more. */
     private void roster(GuiGraphicsExtractor g, String team, int x, int y, int w, int h, ConsoleScreen.Enter ent, long rowsBase,
-                        List<Member> all, ModConfig cfg) {
+                        List<Member> all, ModConfig cfg, int goalRows) {
         Font font = c.font();
         int color = ConsoleScreen.teamColor(team);
         List<Member> list = all.stream().filter(m -> m.team().equals(team)).toList();
@@ -288,12 +298,16 @@ final class MatchPage {
         String count = ConsoleScreen.tr("console.match.count", list.size());
         Ui.text(g, font, count, Ui.slabRightX(font, count, x, y, w, 14, y + 3, 1, 6), y + 3, Ui.alpha(Ui.INK, 0.75F), false);
         if (cfg != null) {
-            Ui.textFit(g, font, "runner".equals(team) ? runnerGoal(cfg) : hunterGoal(cfg), x + 2, y + 18, w - 2, Ui.MUTED, false);
+            List<String> goal = goalLines(font, team, cfg, w);
+            for (int i = 0; i < goal.size(); i++) {
+                Ui.text(g, font, goal.get(i), x + 2, y + 18 + i * 10, Ui.MUTED, false);
+            }
         }
         // Two text lines (y 3 and 12, 9 px each with descenders) plus a pixel above the bottom border.
         int rowH = 22;
-        int ry0 = y + 30;
-        int maxRows = Math.max(0, (h - 30 - 17) / (rowH + 2));
+        int top = 30 + (goalRows - 1) * 10;
+        int ry0 = y + top;
+        int maxRows = Math.max(0, (h - top - 17) / (rowH + 2));
         int slot = "hunter".equals(team) ? 0 : 1;
         long joinAt = c.markT("row:" + team);
         boolean mine = team.equals(ConsoleScreen.role());
@@ -446,7 +460,7 @@ final class MatchPage {
         // The own row of the new side is only known once the server's roster arrives; aim at the first row slot.
         int colW = (c.cw() - 30) / 2;
         int tx = "hunter".equals(team) ? c.cx0() + colW / 2 : c.cx0() + colW + 30 + colW / 2;
-        int ty = 63 + 30 + 10;
+        int ty = 63 + 30 + (goalRows - 1) * 10 + 10;
         if (from != null && !Ui.reduce()) {
             int color = ConsoleScreen.teamColor(team);
             c.fxToken(from[0], from[1], tx, ty, 18, color, () -> {
