@@ -53,17 +53,18 @@ final class PaceSection {
         String[][] opts = new String[PACES.length][];
         int need = 0;
         for (int i = 0; i < PACES.length; i++) {
-            opts[i] = new String[]{PACES[i], tr("console.rules.pace." + PACES[i])};
+            opts[i] = new String[]{PACES[i], tr("console.rules.pace." + PACES[i]), tr("console.rules.pace." + PACES[i] + ".short")};
             need = Math.max(need, (font.width(opts[i][1]) + 6) * PACES.length);
         }
-        int segW = Math.min(Math.max(132, need), w - (sx - x) - 84);
+        String prep = tr("console.rules.prep");
+        int px = x + w - 59 - font.width(prep) - 3;
+        // Up to the preparation stepper; a switch too narrow for the full names shows the short ones.
+        int segW = Math.min(Math.max(132, need), px - 6 - sx);
         widgets.segmented(g, "wildPace", sx, y, segW, 12, opts, v -> {
             RulesDraft.d().wildcardPace = v;
             RulesDraft.d().validate();
             sweep(c.t() + (long) (2 * FR));
         });
-        String prep = tr("console.rules.prep");
-        int px = x + w - 59 - font.width(prep) - 3;
         Ui.text(g, font, prep, px, y + 2, Ui.MUTED, false);
         widgets.changeDot(g, "preparing", px - 5, y + 4);
         widgets.stepper(g, "preparing", px + font.width(prep) + 3, y, 34, 10);

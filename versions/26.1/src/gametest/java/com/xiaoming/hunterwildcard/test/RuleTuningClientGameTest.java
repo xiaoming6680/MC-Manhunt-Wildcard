@@ -37,7 +37,8 @@ import org.lwjgl.glfw.GLFW;
  * <li>On the rules page, "more settings" opens a scrolled list; typing a wildcard duration turns the pace to Custom and
  * keeps the interval; the switch and number rows are applied to the server; the timing rows lock while wildcards are
  * off.</li>
- * <li>No text of the list is cut in either language, in a 1920×1080 and an 854×480 window.</li>
+ * <li>No text of the rules page (with each goal of each side) or of the list is cut in either language, in a 1920×1080
+ * and an 854×480 window.</li>
  * <li>In the round the values hold: the timed-survival border has the radius set, a situation card lasts the duration
  * set, the duel the length set. During the round the border rows are locked and a respawn wait can still be applied.</li>
  * </ul>
@@ -219,13 +220,16 @@ public final class RuleTuningClientGameTest implements FabricClientGameTest {
                 });
                 c.getInput().setCursorPos(0, 0);
                 c.waitTicks(40);
-                // At 854×480 the set-up desk under the header cuts labels of its own (presets, item drops, pace,
-                // switches), older than the list; like the console test, only its 1920×1080 view is held to the check.
-                List<String> desk = TextFitAssertions.cuts(c, where + " rules");
-                if (size[0] == 1920) {
-                    cut.addAll(desk);
-                }
+                TextFitAssertions.rulesPage(c, cut, where + " rules");
                 c.takeScreenshot("tuning-rules-" + language + "-" + size[0]);
+                // Limited hunter respawns put the lives beside the switch: in a narrow column they must stay inside it.
+                c.runOnClient(client -> {
+                    RulesDraft.setHunterWin("ANY");
+                    RulesDraft.setHunterResp("LIM");
+                });
+                c.waitTicks(10);
+                c.takeScreenshot("tuning-rules-limited-" + language + "-" + size[0]);
+                c.runOnClient(client -> RulesDraft.revert());
                 click(c, "rules:more");
                 pointAtList(c);
                 c.waitTicks(30);

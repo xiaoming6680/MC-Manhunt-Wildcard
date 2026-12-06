@@ -352,6 +352,34 @@ final class RuleWidgets {
 
     // ---------------------------------------------------------------- segmented switch
 
+    /** True when the labels of {@code opts} fit side by side in {@code w}, each with its padding. */
+    boolean labelsFit(String[][] opts, int w) {
+        int sum = 0;
+        for (String[] o : opts) {
+            sum += c.font().width(o[1]) + 6;
+        }
+        return sum <= w;
+    }
+
+    /**
+     * The options as a switch {@code w} wide shows them: an option may carry a shorter label third ({@code {value,
+     * label, short}}), used by every option when the full labels do not fit side by side.
+     */
+    private String[][] shownLabels(String[][] opts, int w) {
+        boolean shorter = false;
+        for (String[] o : opts) {
+            shorter |= o.length > 2;
+        }
+        if (!shorter || labelsFit(opts, w)) {
+            return opts;
+        }
+        String[][] out = new String[opts.length][];
+        for (int i = 0; i < opts.length; i++) {
+            out[i] = new String[]{opts[i][0], opts[i].length > 2 ? opts[i][2] : opts[i][1]};
+        }
+        return out;
+    }
+
     /** Width of a segmented switch: the prototype's {@code base}, wider (up to {@code room}) only when labels need it. */
     int segWidth(String[][] opts, int base, int room) {
         int need = 0;
@@ -363,10 +391,12 @@ final class RuleWidgets {
 
     /**
      * Segmented switch: the selected plate slides fast-then-slow to its new place, inverted the frame it starts. The
-     * segments share the width equally, or in proportion to their labels when an equal share would cut one.
+     * segments share the width equally, or in proportion to their labels when an equal share would cut one; options
+     * with a short label show it when the full labels do not fit.
      */
-    void segmented(GuiGraphicsExtractor g, String key, int x0, int y, int w, int h, String[][] opts, Consumer<String> set) {
+    void segmented(GuiGraphicsExtractor g, String key, int x0, int y, int w, int h, String[][] full, Consumer<String> set) {
         Font font = c.font();
+        String[][] opts = shownLabels(full, w);
         boolean off = locked(key);
         int n = opts.length;
         int[] sx = segEdges(font, opts, w);

@@ -25,7 +25,9 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  * ({@link PaceSection}), the switch chips (the encounter cards chip also sets the trigger distance), and the draft
  * bar. The shared controls live in {@link RuleWidgets}. A link at the right end of the header switches everything under
  * the header to the "more settings" list ({@link MoreRules}) and back; it carries a change dot while that list has an
- * unapplied change.
+ * unapplied change. In a narrow window (854×480) every text stays whole: the preset buttons take widths that fit their
+ * names, switches too narrow for their full labels show short ones, the drop switch follows its own row label, the
+ * hunters' limited lives take a small number with ▲▼ and the switch chips leave out their icons.
  *
  * <p>Entrance: the columns slide in from both sides fast-then-slow; the frame they land their colour bars invert and
  * a diamond bursts on the seam; the goal tiles are stamped one per frame and the selection bar comes last. Picking a
@@ -45,6 +47,9 @@ final class RulesPage {
     private static final int PRESETS = 4;
     /** Room the ▲▼ of the trigger distance take on the encounter chip's state line, gap included. */
     private static final int TRIGGER_ARROWS = 10;
+    /** What a switch chip takes besides its text: with the icon well, and without it on a narrow row. */
+    private static final int CHIP_ICON = 28;
+    private static final int CHIP_PAD = 8;
 
     /** One piece of a headline: a word in small (1) or large (2) type, a number rule, or the target item. */
     private sealed interface Seg permits Word, Num, Item {
@@ -69,6 +74,8 @@ final class RulesPage {
     private boolean moreOpen;
     private long rulesBase = -1;
     private int labelCol = 24;
+    /** Where a switch chip's text starts: right of the icon well, or at the left edge on a narrow row. */
+    private int chipText = 23;
 
     RulesPage(ConsoleScreen c) {
         this.c = c;
@@ -199,9 +206,10 @@ final class RulesPage {
         int x = x0 + e.dx() + c.shakeX("presets");
         Ui.text(g, font, label, x, y + 3, Ui.MUTED, false);
         int bx = x + font.width(label) + 8;
-        int pw = (cw - font.width(label) - 8 - 9) / PRESETS;
+        int[] widths = presetWidths(font, cw - font.width(label) - 8 - 9);
         boolean off = !ConsoleScreen.op() || ConsoleScreen.inGame();
         for (int i = 0; i < PRESETS; i++) {
+            int pw = widths[i];
             boolean act = RulesDraft.presetActive(i);
             boolean hov = !off && c.mouseIn(bx, y, bx + pw, y + 13);
             boolean inv = Ui.first(c.t() - c.markT("preset:" + i));
@@ -220,6 +228,27 @@ final class RulesPage {
             c.hit(bx, y, bx + pw, y + 13, () -> pickPreset(index, px, y, pw));
             bx += pw + 3;
         }
+    }
+
+    /**
+     * The preset buttons' widths in {@code room}: equal shares, or, when an equal share would cut a name and the names
+     * fit together, each name's width plus an equal part of the room left.
+     */
+    private static int[] presetWidths(Font font, int room) {
+        int[] need = new int[PRESETS];
+        int sum = 0;
+        boolean cut = false;
+        for (int i = 0; i < PRESETS; i++) {
+            need[i] = font.width(tr("console.rules.preset." + i)) + 6;
+            sum += need[i];
+            cut |= need[i] > room / PRESETS;
+        }
+        boolean shared = cut && sum <= room;
+        int[] widths = new int[PRESETS];
+        for (int i = 0; i < PRESETS; i++) {
+            widths[i] = shared ? need[i] + (room - sum) / PRESETS : room / PRESETS;
+        }
+        return widths;
     }
 
     private static String presetDesc(int i) {
@@ -556,10 +585,18 @@ final class RulesPage {
         String[][] opts = {{"INF", tr("console.rules.resp.INF")}, {"LIM", tr("console.rules.resp.LIM")}};
         boolean lim = "LIM".equals(RulesDraft.hunterResp(d));
         int sx = x + 6 + labelCol;
-        int segW = widgets.segWidth(opts, 52, x + w - 4 - sx - (lim ? 4 + 47 : 0));
+        int room = x + w - 4 - sx;
+        // In a narrow column the lives take the small number with ▲▼ of the runners' row instead of [−] n [+].
+        boolean smallLives = lim && !widgets.labelsFit(opts, room - 4 - 47);
+        int livesW = !lim ? 0 : smallLives ? 4 + font.width(String.valueOf(RulesDraft.hunterLives(d))) + 3 + 6 : 4 + 47;
+        int segW = widgets.segWidth(opts, Math.min(52, room - livesW), room - livesW);
         widgets.segmented(g, "hunterResp", sx, ly, segW, 12, opts, RulesDraft::setHunterResp);
         int after = sx + segW + 4;
-        if (lim) {
+        if (smallLives) {
+            int nw = widgets.miniNum(g, "hunterLives", after, ly + 2, Ui.PAPER, FIELDS.get("hunterLives").set());
+            widgets.miniArrows(g, "hunterLives", after + nw + 3, ly + 1, 1, FIELDS.get("hunterLives").set());
+            widgets.changeDot(g, "hunterLives", after - 2, ly - 3);
+        } else if (lim) {
             widgets.stepper(g, "hunterLives", after, ly, 22, 1);
             widgets.changeDot(g, "hunterLives", after - 2, ly - 3);
         } else {
@@ -576,12 +613,18 @@ final class RulesPage {
     private void dropRow(GuiGraphicsExtractor g, String team, int x, int dy, int w) {
         Font font = c.font();
         String key = "runner".equals(team) ? "runnerDrop" : "hunterDrop";
-        Ui.text(g, font, tr("console.rules.label.items"), x + 6, dy + 2, Ui.MUTED, false);
         widgets.changeDot(g, key, x + 2, dy + 5);
-        String[][] opts = {{"DROP", tr("console.rules.drop.DROP")}, {"PARTIAL", tr("console.rules.drop.PARTIAL")},
+        String[][] opts = {{"DROP", tr("console.rules.drop.DROP")},
+                {"PARTIAL", tr("console.rules.drop.PARTIAL"), tr("console.rules.drop.PARTIAL.short")},
                 {"KEEP", tr("console.rules.drop.KEEP")}};
+        String label = tr("console.rules.label.items");
         int sx = x + 6 + labelCol;
+        if (!widgets.labelsFit(opts, x + w - 4 - sx)) {
+            // A narrow column: the switch follows its own label rather than the column's label width.
+            sx = x + 6 + font.width(label) + 4;
+        }
         int segW = widgets.segWidth(opts, 52, x + w - 4 - sx);
+        Ui.text(g, font, label, x + 6, dy + 2, Ui.MUTED, false);
         widgets.segmented(g, key, sx, dy, segW, 12, opts, v -> RulesDraft.setDrop(team, v));
         int percent = RulesDraft.d().deathDropPartialPercent;
         String note = tr("console.rules.drop_note." + RulesDraft.value(key), percent);
@@ -610,7 +653,14 @@ final class RulesPage {
                 tr(shop ? "console.rules.chip.on" : "console.rules.chip.off"),
                 tr(draw ? "console.rules.chip.on" : "console.rules.chip.off"),
                 encounter ? d.encounterTriggerBlocks + " " + unit : tr("console.rules.chip.off")};
-        int[] w = chipWidths(cw, 4, titles, states, new int[]{0, 0, 0, encounter ? TRIGGER_ARROWS : 0});
+        int[] extra = {0, 0, 0, encounter ? TRIGGER_ARROWS : 0};
+        int[] w = chipWidths(cw, 4, titles, states, extra, CHIP_ICON);
+        // Too narrow for every title and state beside its icon: the chips leave the icon out.
+        boolean compact = !chipsFit(w, titles, states, extra, CHIP_ICON);
+        if (compact) {
+            w = chipWidths(cw, 4, titles, states, extra, CHIP_PAD);
+        }
+        chipText = compact ? CHIP_PAD / 2 : 23;
         ruleChip(g, "speedrunBoost", x, y, w[0], 22, "pearl", titles[0], states[0], boost, () -> RulesDraft.setSpeedrunBoost(!boost),
                 tr("console.rules.chip.boost_tip", d.piglinPearlChancePercent, d.blazeRodChancePercent));
         x += w[0] + 4;
@@ -640,7 +690,7 @@ final class RulesPage {
     private void triggerDistance(GuiGraphicsExtractor g, int x, int y, String unit) {
         Font font = c.font();
         int color = c.acc(Ui.LIME);
-        int nx = x + 23;
+        int nx = x + chipText;
         nx += widgets.miniNum(g, "encounterTrigger", nx, y + 12, color, FIELDS.get("encounterTrigger").set()) + 2;
         Ui.text(g, font, unit, nx, y + 12, color, false);
         nx += font.width(unit) + 3;
@@ -657,14 +707,14 @@ final class RulesPage {
      * need and the room left over is shared equally; on a row too narrow for all of them, the width is shared in
      * proportion to need.
      */
-    private int[] chipWidths(int cw, int gap, String[] titles, String[] states, int[] extra) {
+    private int[] chipWidths(int cw, int gap, String[] titles, String[] states, int[] extra, int around) {
         Font font = c.font();
         int n = titles.length;
         int room = cw - gap * (n - 1);
         int[] need = new int[n];
         int sum = 0;
         for (int i = 0; i < n; i++) {
-            need[i] = Math.max(font.width(titles[i]), font.width(states[i]) + extra[i]) + 28;
+            need[i] = Math.max(font.width(titles[i]), font.width(states[i]) + extra[i]) + around;
             sum += need[i];
         }
         int[] w = new int[n];
@@ -672,6 +722,17 @@ final class RulesPage {
             w[i] = sum <= room ? need[i] + (room - sum) / n : need[i] * room / sum;
         }
         return w;
+    }
+
+    /** True when every title and state shows whole on chips {@code w} wide that take {@code around} besides their text. */
+    private boolean chipsFit(int[] w, String[] titles, String[] states, int[] extra, int around) {
+        Font font = c.font();
+        for (int i = 0; i < w.length; i++) {
+            if (Math.max(font.width(titles[i]), font.width(states[i]) + extra[i]) > w[i] - around + 2) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -690,21 +751,24 @@ final class RulesPage {
         if (hov && !off && !inv) {
             Ui.frame(g, x, y, w, h, Ui.alpha(Ui.LIME, 0.6F));
         }
-        Ui.fill(g, x + 3, y + 3, x + 19, y + 19, ICON_WELL);
-        float k = Ui.pop(c.t() - mk, Ui.POP_BIG);
-        g.pose().pushMatrix();
-        g.pose().translate(x + 11, y + 11);
-        g.pose().scale(k, k);
-        g.pose().translate(-8, -8);
-        float fade = Ui.fade;
-        Ui.fade = on ? 1.0F : 0.35F;
-        Icons.draw(g, icon, 0, 0, 2);
-        Ui.fade = fade;
-        g.pose().popMatrix();
-        Ui.text(g, font, Ui.fit(font, title, w - 26), x + 23, y + 3, inv ? Ui.INK : Ui.PAPER, false);
+        if (chipText > CHIP_PAD) {
+            Ui.fill(g, x + 3, y + 3, x + 19, y + 19, ICON_WELL);
+            float k = Ui.pop(c.t() - mk, Ui.POP_BIG);
+            g.pose().pushMatrix();
+            g.pose().translate(x + 11, y + 11);
+            g.pose().scale(k, k);
+            g.pose().translate(-8, -8);
+            float fade = Ui.fade;
+            Ui.fade = on ? 1.0F : 0.35F;
+            Icons.draw(g, icon, 0, 0, 2);
+            Ui.fade = fade;
+            g.pose().popMatrix();
+        }
+        int textW = w - chipText - 3;
+        Ui.text(g, font, Ui.fit(font, title, textW), x + chipText, y + 3, inv ? Ui.INK : Ui.PAPER, false);
         int dy = Ui.reduce() ? 0 : Math.round(Ui.steps(c.t() - mk, 1, 4, 2, 0));
-        g.enableScissor(x + 22, y + 11, x + w - 2, y + 20);
-        Ui.text(g, font, Ui.fit(font, state, w - 26), x + 23, y + 12 + dy, on ? c.acc(Ui.LIME) : Ui.MUTED, false);
+        g.enableScissor(x + chipText - 1, y + 11, x + w - 2, y + 20);
+        Ui.text(g, font, Ui.fit(font, state, textW), x + chipText, y + 12 + dy, on ? c.acc(Ui.LIME) : Ui.MUTED, false);
         g.disableScissor();
         widgets.changeDot(g, key, x + w - 5, y + 2);
         if (hov) {

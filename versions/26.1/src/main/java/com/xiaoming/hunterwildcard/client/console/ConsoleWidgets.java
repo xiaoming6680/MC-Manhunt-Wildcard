@@ -239,6 +239,10 @@ final class ConsoleWidgets {
         if (!c.statusShown()) {
             String line = !op() ? tr("console.draft.view_only") : pending ? tr("console.draft.pending")
                     : n > 0 ? tr("console.draft.changed", n) : tr("console.draft.none");
+            // Beside the buttons of a narrow page the line takes its short form.
+            if (font.width(line) > c.cw() - 120) {
+                line = !op() ? tr("console.draft.view_only_short") : n > 0 && !pending ? tr("console.draft.changed_short", n) : line;
+            }
             Ui.text(g, font, Ui.fit(font, line, c.cw() - 120), x0, y + 3, n > 0 && op() ? c.acc(Ui.LIME) : Ui.MUTED, false);
         }
         if (!op()) {

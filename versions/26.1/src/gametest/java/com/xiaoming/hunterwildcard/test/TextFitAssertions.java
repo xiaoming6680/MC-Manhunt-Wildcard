@@ -48,7 +48,7 @@ import org.lwjgl.glfw.GLFW;
  * the narrowest content the earn rules, the empty-shop note and the lines under the grid (the hint, each offer's
  * description and every answer to a purchase);</li>
  * <li>every page of the console in a 1920×1080 window, the size the README's pictures are taken at: nothing drawn on
- * it is cut ({@link #console}).</li>
+ * it is cut ({@link #console}); the rules page also in an 854×480 window.</li>
  * </ul>
  *
  * <p>The last three read names and descriptions through the game's language, in a world ({@link #translated},
@@ -135,15 +135,13 @@ final class TextFitAssertions {
             c.runOnClient(client -> RulesDraft.base().copyFrom(base));
             c.getInput().pressKey(GLFW.GLFW_KEY_TAB);
             c.waitTicks(40);
-            for (String[] goal : GOALS) {
-                c.runOnClient(client -> {
-                    RulesDraft.setRunnerWin(goal[0]);
-                    RulesDraft.setHunterWin(goal[1]);
-                    RulesDraft.setHunterResp("ANY".equals(goal[1]) ? "LIM" : "INF");
-                });
-                record(c, cut, language + " rules " + goal[0] + "/" + goal[1]);
-            }
-            c.runOnClient(client -> RulesDraft.revert());
+            rulesPage(c, cut, language + " rules");
+            // The rules page also in the smallest window the launcher offers (a GUI 427 by 240).
+            c.getInput().resizeWindow(854, 480);
+            c.waitTicks(10);
+            rulesPage(c, cut, language + " rules 854x480");
+            c.getInput().resizeWindow(1920, 1080);
+            c.waitTicks(10);
             c.getInput().pressKey(GLFW.GLFW_KEY_TAB);
             c.waitTicks(40);
             wildCards(c, cut, language + " wild");
@@ -165,6 +163,22 @@ final class TextFitAssertions {
         }
         ShopTestKit.setLanguage(c, "en_us");
         report(cut);
+    }
+
+    /**
+     * The rules page of the open console with each goal of each side (and limited hunter respawns once), each noted
+     * with {@code where}; the draft is put back afterwards.
+     */
+    static void rulesPage(ClientGameTestContext c, List<String> cut, String where) {
+        for (String[] goal : GOALS) {
+            c.runOnClient(client -> {
+                RulesDraft.setRunnerWin(goal[0]);
+                RulesDraft.setHunterWin(goal[1]);
+                RulesDraft.setHunterResp("ANY".equals(goal[1]) ? "LIM" : "INF");
+            });
+            record(c, cut, where + " " + goal[0] + "/" + goal[1]);
+        }
+        c.runOnClient(client -> RulesDraft.revert());
     }
 
     /**
