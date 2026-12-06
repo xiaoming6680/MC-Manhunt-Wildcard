@@ -17,8 +17,11 @@ import com.xiaoming.hunterwildcard.network.ShopPayloads;
 import com.xiaoming.hunterwildcard.respawn.RespawnManager;
 import com.xiaoming.hunterwildcard.shop.PointsManager;
 import com.xiaoming.hunterwildcard.shop.ShopCatalog;
+import com.xiaoming.hunterwildcard.shop.ShopEffects;
 import com.xiaoming.hunterwildcard.shop.ShopItems;
 import com.xiaoming.hunterwildcard.team.PlayerRole;
+import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
+import com.xiaoming.hunterwildcard.wildcard.rules.BountyRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.SupplyDropRule;
 import java.io.IOException;
 import java.io.Reader;
@@ -63,8 +66,9 @@ import static com.xiaoming.hunterwildcard.test.ShopTestKit.*;
  * <p>Round 1, the test client is a runner with one life, with a runner teammate, against three hunters: the smaller
  * side earns 1.5 times the points, a hunter's runner kills pay 5, 4, 3, 3 and a runner's death pays every hunter;
  * side, player and side limits; the Pulse and its shared cooldown; the quick-buy hint with the points held, bought by
- * holding the shop key; the shop screen with the fitting offers first; Cloak, Decoy (neither offered nor usable during
- * Silence), a really thrown Flashbang, Slow Splash, the Raid with its choice of runner, Evac; the Supply Flare by a
+ * holding the shop key; the shop screen with the fitting offers first; Cloak (neither offered nor usable during
+ * Exposure or for the runner who carries a bounty, and ended as either card takes effect), Decoy (neither offered nor
+ * usable during Silence), a really thrown Flashbang, Slow Splash, the Raid with its choice of runner, Evac; the Supply Flare by a
  * real right-click; a Recall broken by damage and then completed; Extra Life and Team Life; Pick a Wildcard through
  * its list on screen, never with an encounter card, and a flare's alert below the card it plays, whose description
  * keeps clear of the status card centred under it; bought pearls make no Eye of Ender; an item of another round is
@@ -175,6 +179,7 @@ public final class ShopClientGameTest implements FabricClientGameTest {
         sidesAndLimits(world, b);
         pulseAndQuickBuy(c, world, b);
         cloak(c, world, b);
+        cloakAgainstCards(c, world, b);
         decoy(c, world, b);
         flashbang(c, world, b, home.get());
         slowSplash(c, world, b);
@@ -324,6 +329,94 @@ public final class ShopClientGameTest implements FabricClientGameTest {
             check(!player(server).hasEffect(MobEffects.INVISIBILITY), "The runner is visible again");
         });
         c.waitFor(client -> !hasBar("cloak", ShopPayloads.State.TIMER), 20);
+    }
+
+    /**
+     * Exposure shows every runner and a bounty shows the runner who carries it, so the Cloak cannot be used while
+     * either card is in effect against the runner: a Cloak running when such a card takes effect ends, and using one
+     * then is refused with the item kept (nor is it offered). During a bounty the other runner keeps their Cloak.
+     */
+    private static void cloakAgainstCards(ClientGameTestContext c, TestSingleplayerContext world, Bots bots) {
+        world.getServer().runOnServer(server -> {
+            ServerPlayer runner = player(server);
+            giveCloak(runner);
+            check(works(use(runner, ShopItems.CLOAK)), "The client's Cloak works");
+            startCard(server, WildcardIds.EXPOSURE);
+        });
+        TestWait.untilServer(c, world, server -> cardInEffect(WildcardIds.EXPOSURE), 40, "Exposure to take effect");
+        world.getServer().runOnServer(server -> {
+            ShopEffects effects = GameManager.getInstance().getShopEffects();
+            ServerPlayer runner = player(server);
+            check(!effects.cloaked(runner.getUUID()) && !runner.hasEffect(MobEffects.INVISIBILITY),
+                    "A Cloak running when Exposure takes effect ends");
+            giveCloak(runner);
+            check(use(runner, ShopItems.CLOAK) == InteractionResult.FAIL, "The Cloak cannot be used during Exposure");
+            check(count(runner, ShopItems.CLOAK) == 1 && !effects.cloaked(runner.getUUID()), "A Cloak refused during Exposure is kept");
+            runner.addEffect(new MobEffectInstance(MobEffects.GLOWING, 100, 0));
+        });
+        c.waitFor(client -> !hasBar("cloak", ShopPayloads.State.TIMER), 20);
+        // Glowing makes the Cloak and the Decoy fit; during Exposure only the Decoy is offered.
+        c.waitFor(client -> ClientShop.fits().contains("decoy"), 40);
+        c.runOnClient(client -> check(!ClientShop.fits().contains("cloak"), "The Cloak is not offered during Exposure: "
+                + ClientShop.fits()));
+        c.takeScreenshot("shop-cloak-exposure");
+        world.getServer().runOnServer(server -> {
+            GameManager manager = GameManager.getInstance();
+            ServerPlayer runner = player(server);
+            runner.removeEffect(MobEffects.GLOWING);
+            check(manager.getWildcardManager().stopActiveRule(context(server)), "Exposure stops");
+            check(works(use(runner, ShopItems.CLOAK)), "The Cloak works again once Exposure ends");
+            giveCloak(bots.runnerB());
+            check(works(use(bots.runnerB(), ShopItems.CLOAK)), "Runner_B's Cloak works");
+            manager.getConfig().setWildcardEnabled(WildcardIds.BOUNTY, true);
+            startCard(server, WildcardIds.BOUNTY);
+        });
+        TestWait.untilServer(c, world, server -> cardInEffect(WildcardIds.BOUNTY), 40, "the bounty to take effect");
+        world.getServer().runOnServer(server -> {
+            GameManager manager = GameManager.getInstance();
+            ShopEffects effects = manager.getShopEffects();
+            UUID carrier = ((BountyRule) manager.getWildcardManager().getActiveRule()).target();
+            ServerPlayer bounty = server.getPlayerList().getPlayer(carrier);
+            ServerPlayer other = bounty == player(server) ? bots.runnerB() : player(server);
+            check(!effects.cloaked(carrier) && !bounty.hasEffect(MobEffects.INVISIBILITY),
+                    "The Cloak of the runner who carries the bounty ends");
+            check(effects.cloaked(other.getUUID()), "The other runner keeps their Cloak during the bounty");
+            giveCloak(bounty);
+            check(use(bounty, ShopItems.CLOAK) == InteractionResult.FAIL, "The runner who carries the bounty cannot use the Cloak");
+            check(count(bounty, ShopItems.CLOAK) == 1 && !effects.cloaked(carrier), "A Cloak refused during the bounty is kept");
+            check(manager.getWildcardManager().stopActiveRule(context(server)), "The bounty stops");
+            manager.getConfig().setWildcardEnabled(WildcardIds.BOUNTY, false);
+            effects.onDamageDealt(other);
+            for (ServerPlayer runner : List.of(player(server), bots.runnerB())) {
+                runner.getInventory().clearOrCountMatchingItems(stack -> stack.is(ShopItems.CLOAK), -1, runner.inventoryMenu.getCraftSlots());
+            }
+        });
+        // The next steps are photographed without the cards of this one: wait until the bounty's reveal has gone too.
+        c.waitFor(client -> !hasBar("cloak", ShopPayloads.State.TIMER) && !GameHud.layoutBoxes().containsKey("reveal"), 400);
+    }
+
+    /** A Cloak of this round, given without buying it (the purchase limit is tested elsewhere). */
+    private static void giveCloak(ServerPlayer player) {
+        ItemStack cloak = ShopItems.create(ShopItems.CLOAK);
+        ShopItems.bind(cloak, GameManager.getInstance().getPointsManager().round());
+        player.getInventory().add(cloak);
+    }
+
+    private static GameContext context(MinecraftServer server) {
+        GameManager manager = GameManager.getInstance();
+        return new GameContext(server, manager.getConfig(), manager.getTeamManager(), new Random(5));
+    }
+
+    /** Draws {@code id} and skips its reveal, so it takes effect on the next tick. */
+    private static void startCard(MinecraftServer server, String id) {
+        var cards = GameManager.getInstance().getWildcardManager();
+        check(cards.startRuleByName(context(server), id), "The card starts: " + id);
+        cards.skipDrawDelay();
+    }
+
+    private static boolean cardInEffect(String id) {
+        var cards = GameManager.getInstance().getWildcardManager();
+        return cards.getActiveRule() != null && id.equals(cards.getActiveRuleName());
     }
 
     /**

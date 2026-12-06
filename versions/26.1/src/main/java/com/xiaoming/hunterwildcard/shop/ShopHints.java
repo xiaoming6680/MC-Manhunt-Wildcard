@@ -24,7 +24,8 @@ import net.minecraft.world.effect.MobEffects;
  *   <caption>Situations, most urgent first</caption>
  *   <tr><th>Side</th><th>Situation</th><th>Offer</th></tr>
  *   <tr><td>Runner</td><td>hit by a hunter in the last {@link #HIT_WINDOW_TICKS}</td><td>Evac below half health, otherwise Flashbang</td></tr>
- *   <tr><td>Runner</td><td>glowing</td><td>Cloak, then Decoy (not during Silence, when it cannot be used)</td></tr>
+ *   <tr><td>Runner</td><td>glowing</td><td>Cloak (not while Exposure, or a bounty on the runner, is in effect), then
+ *       Decoy (not during Silence); neither is hinted while it cannot be used</td></tr>
  *   <tr><td>Runner</td><td>on their last life</td><td>Extra Life</td></tr>
  *   <tr><td>Runner</td><td>a teammate is out and was not recalled</td><td>Recall</td></tr>
  *   <tr><td>Runner</td><td>the runners hold fewer than half their starting lives</td><td>Team Life</td></tr>
@@ -91,7 +92,9 @@ final class ShopHints {
                 fits.add(player.getHealth() * 2.0F < player.getMaxHealth() ? "evac" : "flashbang");
             }
             if (inField && player.hasEffect(MobEffects.GLOWING) && !effects.cloaked(id)) {
-                fits.add("cloak");
+                if (effects.cardAgainstCloak(player) == null) {
+                    fits.add("cloak");
+                }
                 if (!compass.silenced(context.getServer())) {
                     fits.add("decoy");
                 }

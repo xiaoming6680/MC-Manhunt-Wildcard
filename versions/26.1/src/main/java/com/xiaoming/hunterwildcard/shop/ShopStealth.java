@@ -12,6 +12,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -31,7 +32,8 @@ import net.minecraft.world.phys.Vec3;
  *       placed as the runner's position; the hunters are not told. It ends early when a hunter comes within
  *       {@link #DECOY_BREAK_DISTANCE} blocks of it, and a new Decoy of the same runner replaces the old one.</li>
  *   <li>Cloak: the runner is invisible for {@link #CLOAK_TICKS}, armour and held items included (the clients of the
- *       other players do not draw them), and neither compasses nor the Pulse find them. Attacking anyone ends it.</li>
+ *       other players do not draw them), and neither compasses nor the Pulse find them. Attacking anyone ends it, and
+ *       so does a card in effect that shows the runner (see {@link ShopEffects#cardAgainstCloak}).</li>
  *   <li>Pulse: every runner who is not cloaked glows for {@link #PULSE_GLOW_TICKS} and every hunter gets their
  *       coordinates; the hunters can use the next Pulse after {@link #PULSE_COOLDOWN_TICKS}.</li>
  * </ul>
@@ -169,19 +171,29 @@ final class ShopStealth {
         return true;
     }
 
-    private boolean tickCloaks(GameContext context, int now) {
+    /** Ends Cloaks that ran out, whose runner left the field, or that a card in effect against the runner cancels. */
+    private boolean tickCloaks(GameContext context, int now, Function<ServerPlayer, String> cardAgainst) {
         boolean changed = false;
         Iterator<Map.Entry<UUID, Integer>> it = cloaks.entrySet().iterator();
         while (it.hasNext()) {
             Map.Entry<UUID, Integer> entry = it.next();
             ServerPlayer runner = context.getServer().getPlayerList().getPlayer(entry.getKey());
             boolean gone = runner == null || !GameContext.isInField(runner);
-            if (gone || now >= entry.getValue()) {
+            String card = gone ? null : cardAgainst.apply(runner);
+            if (gone || now >= entry.getValue() || card != null) {
                 it.remove();
                 changed = true;
-                if (!gone) {
-                    runner.removeEffect(MobEffects.INVISIBILITY);
+                if (gone) {
+                    continue;
+                }
+                runner.removeEffect(MobEffects.INVISIBILITY);
+                if (card == null) {
                     runner.sendSystemMessage(HunterWildcardText.translatable("shop.notice.cloak.expired").withStyle(ChatFormatting.YELLOW), true);
+                } else {
+                    // The card's own notice takes the action bar as it starts, so this one goes to the HUD.
+                    ShopEffects.smoke(runner, 20);
+                    HunterWildcardPackets.sendHudFeedback(runner, HunterWildcardText.spec("shop.notice.cloak.title"),
+                            HunterWildcardText.spec("shop.notice.cloak.ended_" + card), "", "hunter");
                 }
             } else if (runner.hasEffect(MobEffects.GLOWING)) {
                 // Nothing finds a cloaked runner, a glow from elsewhere included.
@@ -239,11 +251,14 @@ final class ShopStealth {
         return Math.max(0, pulseCooldownEnd - now);
     }
 
-    /** True when something the compasses depend on changed this tick. */
-    boolean tick(GameContext context) {
+    /**
+     * True when something the compasses depend on changed this tick. {@code cardAgainstCloak} names the card in effect
+     * that ends a runner's Cloak, or gives null.
+     */
+    boolean tick(GameContext context, Function<ServerPlayer, String> cardAgainstCloak) {
         int now = context.getServer().getTickCount();
         boolean decoysChanged = tickDecoys(context, now);
-        boolean cloaksChanged = tickCloaks(context, now);
+        boolean cloaksChanged = tickCloaks(context, now, cardAgainstCloak);
         return decoysChanged || cloaksChanged;
     }
 

@@ -7,7 +7,11 @@ import com.xiaoming.hunterwildcard.network.ShopPayloads;
 import com.xiaoming.hunterwildcard.respawn.RespawnManager;
 import com.xiaoming.hunterwildcard.util.HunterWildcardText;
 import com.xiaoming.hunterwildcard.util.PlayerUtil;
+import com.xiaoming.hunterwildcard.wildcard.WildcardIds;
 import com.xiaoming.hunterwildcard.wildcard.WildcardManager;
+import com.xiaoming.hunterwildcard.wildcard.WildcardRule;
+import com.xiaoming.hunterwildcard.wildcard.rules.BountyRule;
+import com.xiaoming.hunterwildcard.wildcard.rules.ExposureRule;
 import com.xiaoming.hunterwildcard.wildcard.rules.SupplyDropRule;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -136,6 +140,22 @@ public final class ShopEffects {
         return stealth.cloaked(runner);
     }
 
+    /**
+     * The card in effect that keeps {@code runner} from the Cloak, as its id, or null. Exposure scans every runner and
+     * a bounty shows its runner live, so while either is in effect against the runner the Cloak cannot be used, and
+     * one already running ends.
+     */
+    String cardAgainstCloak(ServerPlayer runner) {
+        WildcardRule card = wildcards.getActiveRule();
+        if (card instanceof ExposureRule) {
+            return WildcardIds.EXPOSURE;
+        }
+        if (card instanceof BountyRule bounty && runner.getUUID().equals(bounty.target())) {
+            return WildcardIds.BOUNTY;
+        }
+        return null;
+    }
+
     /** True once the hunters bought the Rift Tracker this round. */
     public boolean riftTrackerActive() {
         return riftTracker;
@@ -164,6 +184,10 @@ public final class ShopEffects {
         } else if (item == ShopItems.FLASHBANG || item == ShopItems.SLOW_SPLASH) {
             return throwItem(player, stack);
         } else if (item == ShopItems.CLOAK) {
+            String card = cardAgainstCloak(player);
+            if (card != null) {
+                return Use.fail("shop.error.cloak_" + card);
+            }
             compass.refreshSoon();
             return stealth.cloak(context, player);
         } else if (item == ShopItems.EVAC) {
@@ -511,7 +535,7 @@ public final class ShopEffects {
 
     public void tick(GameContext context, long round) {
         int now = context.getServer().getTickCount();
-        if (stealth.tick(context) && compass != null) {
+        if (stealth.tick(context, this::cardAgainstCloak) && compass != null) {
             compass.refreshSoon();
         }
         moves.tick(context, respawns, round);
