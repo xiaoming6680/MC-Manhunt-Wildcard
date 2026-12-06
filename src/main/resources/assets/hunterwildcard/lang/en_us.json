@@ -134,7 +134,7 @@
   "hunterwildcard.lobby.hint.host.format": "Click a format to decide; votes advise",
   "hunterwildcard.lobby.hint.host.cards": "Click a card to ban or allow it",
   "hunterwildcard.lobby.hint.host.params": "Click a tier to decide; Keep leaves it as is",
-  "hunterwildcard.lobby.hint.host.ready": "Click Start round once all players are ready",
+  "hunterwildcard.lobby.hint.host.ready": "Click Start round once both sides are ready",
   "hunterwildcard.lobby.hint.member.sides": "Click a column to join a side",
   "hunterwildcard.lobby.hint.member.format": "Click a format to vote for it; click it again to take the vote back",
   "hunterwildcard.lobby.hint.member.cards": "Click a card to vote to ban it, up to %s cards; click it again to take the vote back",
