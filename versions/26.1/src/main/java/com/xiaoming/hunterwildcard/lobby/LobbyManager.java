@@ -218,7 +218,7 @@ public final class LobbyManager {
         }
         for (LobbyParam param : LobbyParam.values()) {
             int tier = s.params[param.ordinal()];
-            if (tier >= 0) {
+            if (tier >= 0 && param.appliesTo(next)) {
                 param.apply(next, tier);
             }
         }

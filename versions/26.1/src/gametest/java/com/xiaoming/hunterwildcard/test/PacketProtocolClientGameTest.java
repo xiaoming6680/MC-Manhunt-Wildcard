@@ -74,9 +74,9 @@ public final class PacketProtocolClientGameTest implements FabricClientGameTest 
         roundTrip(GameActionPayload.CODEC, new GameActionPayload(GameAction.OPEN_LOBBY));
         java.util.UUID host = java.util.UUID.randomUUID();
         roundTripS2C(new LobbyStatePayload(true, "", host, 2, 3, List.of(
-                new LobbyStatePayload.Member(host, "QIAN996", "hunter", true, true, 1, List.of("backrooms", "world_tilt"), List.of(2, -1, 3)),
+                new LobbyStatePayload.Member(host, "QIAN996", "hunter", true, true, 1, List.of("backrooms", "world_tilt"), List.of(2, -1, 3, 1, -1)),
                 new LobbyStatePayload.Member(java.util.UUID.randomUUID(), "Runner", "none", false, false, -1, List.of(), LobbyStatePayload.NO_PARAMS)),
-                RulePresets.KEEP, List.of("backrooms"), List.of(-1, 0, 3), "hunterwildcard.msg.lobby.host_changed\u001fQIAN996"));
+                RulePresets.KEEP, List.of("backrooms"), List.of(-1, 0, 3, -1, 2), "hunterwildcard.msg.lobby.host_changed\u001fQIAN996"));
         roundTripS2C(LobbyStatePayload.closed("hunterwildcard.msg.lobby.closed.cancelled"));
         roundTrip(LobbyActionPayload.CODEC, new LobbyActionPayload(LobbyActionPayload.Kind.ASSIGN, 0, "runner", host));
         roundTrip(LobbyActionPayload.CODEC, new LobbyActionPayload(LobbyActionPayload.Kind.VOTE_PARAM, "pace", -1));

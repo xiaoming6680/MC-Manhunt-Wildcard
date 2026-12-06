@@ -38,6 +38,8 @@ A face-off board: hunters on the left, runners on the right, one row per member 
 
 Each side's column first states in large type how that side wins, then lists lives, respawns and death drops; the wildcard pace can be Relaxed, Standard, Intense, Off or Custom. Changes stay a draft until **Apply**, and operators editing at the same time do not overwrite each other.
 
+**More settings** at the right end of the header lists the other numbers in three groups: wildcard timing (time between cards, card duration and the own lengths of Bounty, Deadline, Backrooms, encounters and duels), borders and ranges (the timed-survival world border, the hunters' preparation boundary, the reach radius, random respawn distances) and respawn and round pace (respawn waits, the seat hold, the partial drop share, the stalemate duel, the late game, the compass update). Hover a name for what it does. The defaults are the previous values; the world border and the preparation boundary are set up when a round starts and cannot change during one.
+
 ![Rules page](screenshot/2.0/en/console-rules.webp)
 
 | Preset | Runners' goal | Lives and wildcards |

@@ -2,6 +2,7 @@ package com.xiaoming.hunterwildcard.network;
 
 import com.xiaoming.hunterwildcard.HunterWildcardMod;
 import com.xiaoming.hunterwildcard.config.RulePresets;
+import com.xiaoming.hunterwildcard.lobby.LobbyParam;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -28,7 +29,8 @@ public record LobbyStatePayload(boolean open, String reason, UUID host, int step
     private static final int MAX_MEMBERS = 256;
     private static final int MAX_CARDS = 64;
     public static final UUID NOBODY = new UUID(0L, 0L);
-    public static final List<Integer> NO_PARAMS = List.of(-1, -1, -1);
+    /** No tier for any parameter; its size is the number of parameters the packet carries. */
+    public static final List<Integer> NO_PARAMS = java.util.Collections.nCopies(LobbyParam.values().length, -1);
 
     public static final Type<LobbyStatePayload> TYPE = new Type<>(Identifier.fromNamespaceAndPath(HunterWildcardMod.MOD_ID,
             "v" + HunterWildcardPackets.PROTOCOL_VERSION + "/lobby_state"));

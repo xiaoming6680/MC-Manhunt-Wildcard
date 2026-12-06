@@ -9,6 +9,7 @@ import com.xiaoming.hunterwildcard.client.console.Sfx;
 import com.xiaoming.hunterwildcard.client.console.Ui;
 import com.xiaoming.hunterwildcard.config.ModConfig;
 import com.xiaoming.hunterwildcard.config.RulePresets;
+import com.xiaoming.hunterwildcard.game.RunnerVictoryType;
 import com.xiaoming.hunterwildcard.lobby.LobbyManager;
 import com.xiaoming.hunterwildcard.lobby.LobbyParam;
 import com.xiaoming.hunterwildcard.lobby.LobbyStep;
@@ -578,16 +579,43 @@ final class LobbyStage {
         Font font = c.font();
         Member me = LobbyScreen.find(s, c.self());
         SyncConfigPayload sync = ClientGameStatus.latest();
-        LobbyParam[] all = LobbyParam.values();
-        int rowH = Math.max(24, Math.min(34, (h - (all.length - 1) * 4) / all.length));
+        List<LobbyParam> all = shownParams(s, sync);
+        int n = all.size();
+        // Rows of two lines (label and setting now; a tier with its votes and voters' faces), 24 to 34 high; closer and
+        // down to 20 high when space is short; on a still lower stage one line each, the label column only as wide as
+        // the longest label, the chips closer and the votes as ticks along the chip's bottom edge.
+        int gapY = 4;
+        int rowH = Math.min(34, (h - (n - 1) * gapY) / n);
+        if (rowH < 24) {
+            gapY = 3;
+            rowH = Math.min(24, (h - (n - 1) * gapY) / n);
+        }
+        boolean compact = rowH < 20;
+        if (compact) {
+            gapY = 2;
+            rowH = Math.max(12, (h - (n - 1) * gapY) / n);
+        }
+        int textY = compact ? (rowH - 8) / 2 : rowH >= 24 ? 3 : 2;
+        int lowY = rowH >= 24 ? rowH - 11 : rowH - 10;
         int labelW = Math.min(86, w / 4);
+        if (compact) {
+            int longest = 0;
+            for (LobbyParam p : all) {
+                longest = Math.max(longest, font.width(tr("lobby.param." + p.name().toLowerCase(Locale.ROOT))));
+            }
+            labelW = Math.min(labelW, longest + 6);
+        }
+        int chipGap = compact ? 2 : 4;
+        int pad = compact ? 3 : 5;
         int chips = LobbyParam.TIERS + 1;
-        for (int r = 0; r < all.length; r++) {
-            LobbyParam p = all[r];
-            int ry = y + r * (rowH + 4);
+        for (int r = 0; r < n; r++) {
+            LobbyParam p = all.get(r);
+            int ry = y + r * (rowH + gapY);
             String id = p.name().toLowerCase(Locale.ROOT);
-            Ui.textFit(g, font, tr("lobby.param." + id), x, ry + 3, labelW - 6, Ui.PAPER, false);
-            Ui.textFit(g, font, tr("lobby.param.current", currentLabel(p, sync)), x, ry + 14, labelW - 6, Ui.DIM, false);
+            Ui.textFit(g, font, tr("lobby.param." + id), x, ry + textY, labelW - 6, Ui.PAPER, false);
+            if (!compact) {
+                Ui.textFit(g, font, tr("lobby.param.current", currentLabel(p, sync)), x, ry + Math.min(14, rowH - 9), labelW - 6, Ui.DIM, false);
+            }
             int decided = s.params().get(p.ordinal());
             int mine = me == null ? -1 : me.params().get(p.ordinal());
             List<String> labels = new ArrayList<>();
@@ -595,7 +623,7 @@ final class LobbyStage {
             for (int t = 0; t < LobbyParam.TIERS; t++) {
                 labels.add(tierLabel(p, t));
             }
-            int[] widths = chipWidths(font, labels, w - labelW - (chips - 1) * 4);
+            int[] widths = chipWidths(font, labels, w - labelW - (chips - 1) * chipGap, pad * 2 - 2);
             int cx = x + labelW;
             for (int t = -1; t < LobbyParam.TIERS; t++) {
                 int tier = t;
@@ -615,10 +643,14 @@ final class LobbyStage {
                 int fill = inv ? Ui.PAPER : isDecided ? c.acc(Ui.LIME) : hov ? Ui.PANEL2 : Ui.PANEL;
                 Ui.plate(g, cx, ry, chipW, rowH, fill, 3);
                 int ink = inv || isDecided ? Ui.INK : Ui.PAPER;
-                Ui.textFit(g, font, labels.get(t + 1), cx + 5, ry + 3, chipW - 8, ink, false);
-                if (tier >= 0) {
-                    Ui.text(g, font, String.valueOf(voters.size()), cx + 5, ry + rowH - 11, isDecided ? Ui.INK : Ui.DIM, false);
-                    faces(g, voters, cx + 13, ry + rowH - 11, chipW - 16);
+                Ui.textFit(g, font, labels.get(t + 1), cx + pad, ry + textY, chipW - pad * 2 + 2, ink, false);
+                if (compact) {
+                    for (int v = 0; v < voters.size() && pad + v * 3 + 2 <= chipW - pad; v++) {
+                        Ui.fill(g, cx + pad + v * 3, ry + rowH - 2, cx + pad + v * 3 + 2, ry + rowH - 1, isDecided ? Ui.INK : c.acc(Ui.LIME));
+                    }
+                } else if (tier >= 0) {
+                    Ui.text(g, font, String.valueOf(voters.size()), cx + 5, ry + lowY, isDecided ? Ui.INK : Ui.DIM, false);
+                    faces(g, voters, cx + 13, ry + lowY, chipW - 16);
                 }
                 if (isMine) {
                     Ui.frame(g, cx, ry, chipW, rowH, isDecided ? Ui.INK : c.acc(Ui.LIME));
@@ -635,7 +667,7 @@ final class LobbyStage {
                         sent(false, isMine);
                     }
                 });
-                cx += chipW + 4;
+                cx += chipW + chipGap;
             }
         }
     }
@@ -644,13 +676,13 @@ final class LobbyStage {
      * The widths of a row's chips, {@code labels} on them, sharing {@code room}: equal shares, or, when an equal share
      * would cut a label and the labels fit together, each label's width plus an equal part of the room left.
      */
-    private static int[] chipWidths(Font font, List<String> labels, int room) {
+    private static int[] chipWidths(Font font, List<String> labels, int room, int padding) {
         int n = labels.size();
         int[] need = new int[n];
         int sum = 0;
         boolean cut = false;
         for (int i = 0; i < n; i++) {
-            need[i] = font.width(labels.get(i)) + 8;
+            need[i] = font.width(labels.get(i)) + padding;
             sum += need[i];
             cut |= need[i] > room / n;
         }
@@ -664,10 +696,30 @@ final class LobbyStage {
 
     static String tierLabel(LobbyParam p, int tier) {
         return switch (p) {
-            case PREPARING -> tr("lobby.param.seconds", p.value(tier));
+            case PREPARING, WILD_DURATION -> tr("lobby.param.seconds", p.value(tier));
             case RUNNER_LIVES -> tr("lobby.param.lives", p.value(tier));
             case PACE -> tr("console.rules.pace." + LobbyParam.PACES[tier]);
+            // The unit is on the setting's current value beside it; the tiers are the numbers alone.
+            case SURVIVE_BORDER -> String.valueOf(p.value(tier));
         };
+    }
+
+    /**
+     * The parameters the lobby offers, in the order they are applied: the timed-survival border only when the format
+     * picked (or, kept, the current rules) leads to a timed-survival round.
+     */
+    static List<LobbyParam> shownParams(LobbyStatePayload s, SyncConfigPayload sync) {
+        int format = s.format();
+        boolean survive = format >= 0 && format < RulePresets.KEEP ? "SURVIVE".equals(RulePresets.runnerWin(format))
+                : sync != null && RunnerVictoryType.fromConfig(sync.config().runnerVictoryType(), RunnerVictoryType.DRAGON)
+                == RunnerVictoryType.SURVIVE_TIME;
+        List<LobbyParam> shown = new ArrayList<>();
+        for (LobbyParam p : LobbyParam.values()) {
+            if (p != LobbyParam.SURVIVE_BORDER || survive) {
+                shown.add(p);
+            }
+        }
+        return shown;
     }
 
     /** The format the host picked, as the summary and the countdown show it. */
@@ -678,7 +730,11 @@ final class LobbyStage {
     /** The tier the host picked for a parameter, or the setting as it stays when none was picked. */
     static String paramLabel(LobbyParam p, LobbyStatePayload s, SyncConfigPayload sync) {
         int tier = s.params().get(p.ordinal());
-        return tier >= 0 ? tierLabel(p, tier) : tr("lobby.summary.unchanged", currentLabel(p, sync));
+        if (tier < 0) {
+            return tr("lobby.summary.unchanged", currentLabel(p, sync));
+        }
+        // Away from its row of tiers the border's number takes its unit.
+        return p == LobbyParam.SURVIVE_BORDER ? tr("lobby.param.blocks", p.value(tier)) : tierLabel(p, tier);
     }
 
     /** The setting as the config the server last sent has it. */
@@ -690,6 +746,10 @@ final class LobbyStage {
             case PREPARING -> tr("lobby.param.seconds", sync.config().preparingSeconds());
             case RUNNER_LIVES -> tr("lobby.param.lives", sync.config().runnerLives());
             case PACE -> tr("console.rules.pace." + sync.config().wildcardPace());
+            case WILD_DURATION -> "OFF".equals(sync.config().wildcardPace()) ? tr("console.rules.pace.OFF")
+                    : tr("lobby.param.seconds", RulePresets.wildcardTiming(sync.config().toConfig(), false));
+            case SURVIVE_BORDER -> sync.config().surviveBorderEnabled() ? tr("lobby.param.blocks", sync.config().surviveBorderRadius())
+                    : tr("lobby.param.border_off");
         };
     }
 
@@ -700,29 +760,19 @@ final class LobbyStage {
         int lw = w * 11 / 20;
         Ui.plate(g, x, y, lw - 4, h, Ui.PANEL, 4);
         SyncConfigPayload sync = ClientGameStatus.latest();
-        List<String[]> rows = new ArrayList<>();
-        rows.add(new String[]{tr("lobby.summary.format"), formatLabel(s)});
         List<String> bans = new ArrayList<>();
         for (String id : s.bans()) {
             bans.add(CardFace.name(id));
         }
-        int bansRow = rows.size();
-        rows.add(new String[]{tr("lobby.summary.bans"), bans.isEmpty() ? tr("lobby.summary.none") : String.join(tr("common.list_separator"), bans)});
-        for (LobbyParam p : LobbyParam.values()) {
-            rows.add(new String[]{tr("lobby.param." + p.name().toLowerCase(Locale.ROOT)), paramLabel(p, s, sync)});
+        int bansRow = BANS_ROW;
+        Summary summary = summary(font, s, sync, bans, false, lw, h);
+        if (!summary.layout().fits()) {
+            summary = summary(font, s, sync, bans, true, lw, h);
         }
-        int[] sides = new int[3];
-        for (Member m : s.members()) {
-            sides["hunter".equals(m.role()) ? 0 : "runner".equals(m.role()) ? 1 : 2]++;
-        }
-        rows.add(new String[]{tr("lobby.summary.sides"), tr("lobby.summary.sides.value", sides[0], sides[1], sides[2])});
-        int keyW = 0;
-        for (String[] row : rows) {
-            keyW = Math.max(keyW, font.width(row[0]));
-        }
-        keyW = Math.min(keyW, (lw - 20) / 2);
-        int max = lw - keyW - 30;
-        SummaryLayout layout = summaryLayout(font, rows, bans.isEmpty() ? -1 : bansRow, max, h);
+        List<String[]> rows = summary.rows();
+        int keyW = summary.keyW();
+        int max = summary.max();
+        SummaryLayout layout = summary.layout();
         int[] lines = layout.lines();
         int ly = y + 6;
         for (int i = 0; i < rows.size() && ly + 9 <= y + h; i++) {
@@ -796,8 +846,51 @@ final class LobbyStage {
         return kept;
     }
 
-    /** How the summary's rows sit in its panel: the step from one row to the next, and the lines each value takes. */
-    private record SummaryLayout(int gap, int[] lines) {
+    /** The summary's row of the banned cards, right under the format. */
+    private static final int BANS_ROW = 1;
+
+    /** The summary's rows (label and value), the width of the labels and of the values, and how they sit. */
+    private record Summary(List<String[]> rows, int keyW, int max, SummaryLayout layout) {
+    }
+
+    /**
+     * The summary in a panel {@code lw} wide and {@code h} high: the format, the bans, one row per parameter and the
+     * sides. {@code folded}: the parameters share one row that says how many were changed, for a panel too low for a
+     * row each (they are listed in full on the parameter step).
+     */
+    private static Summary summary(Font font, LobbyStatePayload s, SyncConfigPayload sync, List<String> bans, boolean folded, int lw, int h) {
+        List<String[]> rows = new ArrayList<>();
+        rows.add(new String[]{tr("lobby.summary.format"), formatLabel(s)});
+        rows.add(new String[]{tr("lobby.summary.bans"), bans.isEmpty() ? tr("lobby.summary.none") : String.join(tr("common.list_separator"), bans)});
+        List<LobbyParam> params = shownParams(s, sync);
+        if (folded) {
+            long changed = params.stream().filter(p -> s.params().get(p.ordinal()) >= 0).count();
+            rows.add(new String[]{tr("lobby.summary.params"),
+                    changed == 0 ? tr("lobby.summary.params.none") : tr("lobby.summary.params.changed", changed)});
+        } else {
+            for (LobbyParam p : params) {
+                rows.add(new String[]{tr("lobby.param." + p.name().toLowerCase(Locale.ROOT)), paramLabel(p, s, sync)});
+            }
+        }
+        int[] sides = new int[3];
+        for (Member m : s.members()) {
+            sides["hunter".equals(m.role()) ? 0 : "runner".equals(m.role()) ? 1 : 2]++;
+        }
+        rows.add(new String[]{tr("lobby.summary.sides"), tr("lobby.summary.sides.value", sides[0], sides[1], sides[2])});
+        int keyW = 0;
+        for (String[] row : rows) {
+            keyW = Math.max(keyW, font.width(row[0]));
+        }
+        keyW = Math.min(keyW, (lw - 20) / 2);
+        int max = lw - keyW - 30;
+        return new Summary(rows, keyW, max, summaryLayout(font, rows, bans.isEmpty() ? -1 : BANS_ROW, max, h));
+    }
+
+    /**
+     * How the summary's rows sit in its panel: the step from one row to the next, and the lines each value takes.
+     * {@code fits}: every row is in the panel and every value but the ban list has the lines it needs.
+     */
+    private record SummaryLayout(int gap, int[] lines, boolean fits) {
     }
 
     /**
@@ -824,6 +917,7 @@ final class LobbyStage {
             gap--;
         }
         int extra = Math.max(0, (h - 15 - gap * (n - 1)) / 10);
+        boolean fits = 15 + gap * (n - 1) <= h;
         int[] lines = new int[n];
         for (int i = 0; i < n; i++) {
             lines[i] = 1;
@@ -831,12 +925,13 @@ final class LobbyStage {
                 int more = Math.min(need[i] - 1, extra);
                 lines[i] += more;
                 extra -= more;
+                fits &= lines[i] == need[i];
             }
         }
         if (bansRow >= 0) {
             lines[bansRow] += Math.min(2, extra);
         }
-        return new SummaryLayout(gap, lines);
+        return new SummaryLayout(gap, lines, fits);
     }
 
     /**

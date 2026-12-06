@@ -38,6 +38,8 @@ A face-off board: hunters on the left, runners on the right, one row per member 
 
 Each side's column first states in large type how that side wins, then lists lives, respawns and death drops; the wildcard pace can be Relaxed, Standard, Intense, Off or Custom. Changes stay a draft until **Apply**, and operators editing at the same time do not overwrite each other.
 
+**More settings** at the right end of the header lists the other numbers in three groups: wildcard timing (time between cards, card duration and the own lengths of Bounty, Deadline, Backrooms, encounters and duels), borders and ranges (the timed-survival world border, the hunters' preparation boundary, the reach radius, random respawn distances) and respawn and round pace (respawn waits, the seat hold, the partial drop share, the stalemate duel, the late game, the compass update). Hover a name for what it does. The defaults are the previous values; the world border and the preparation boundary are set up when a round starts and cannot change during one.
+
 ![Rules page](screenshot/2.0/en/console-rules.webp)
 
 | Preset | Runners' goal | Lives and wildcards |
@@ -280,6 +282,8 @@ Minecraft `26.1–26.2`（2.0）· `1.21.1–1.21.11`（1.4.6）· Fabric · 22 
 ### 规则
 
 赛制编排台：每一栏先用大字写出这一方怎样获胜，下面才是生命、复活、死亡掉落等调整项；外卡节奏可选舒缓、标准、密集、关闭或自定义。修改先存为草稿，点 **应用** 才生效；多名管理员同时修改时不会互相覆盖。
+
+标题栏右侧的 **更多设置** 列出其余数值，分为外卡时长（抽卡间隔、外卡持续时间，以及悬赏、限时任务、后室、交战与决斗各自的时长）、边界与范围（限时生存的世界边界、猎人准备边界、到达判定半径、随机复活距离）、复活与对局节奏（复活等待、掉线保留席位、部分掉落比例、僵持决斗、收束阶段、追踪指南针刷新）三组，悬停名称可看说明。默认值与以往相同；世界边界与准备边界在开局时设置，对局中不可修改。
 
 ![规则页](screenshot/2.0/zh/console-rules.webp)
 

@@ -23,7 +23,9 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  * a click on it types a value in place), picks the goal with icon tiles, and sets lives (hearts for runners, see
  * {@link LivesRow}; a segmented switch and a stepper for hunters) and death drops. Then the wildcard pace
  * ({@link PaceSection}), the switch chips (the encounter cards chip also sets the trigger distance), and the draft
- * bar. The shared controls live in {@link RuleWidgets}.
+ * bar. The shared controls live in {@link RuleWidgets}. A link at the right end of the header switches everything under
+ * the header to the "more settings" list ({@link MoreRules}) and back; it carries a change dot while that list has an
+ * unapplied change.
  *
  * <p>Entrance: the columns slide in from both sides fast-then-slow; the frame they land their colour bars invert and
  * a diamond bursts on the seam; the goal tiles are stamped one per frame and the selection bar comes last. Picking a
@@ -62,6 +64,9 @@ final class RulesPage {
     private final LivesRow lives;
     private final ReachBlock reach;
     private final PaceSection pace;
+    private final MoreRules more;
+    /** True while the page shows the "more settings" list instead of the set-up desk. */
+    private boolean moreOpen;
     private long rulesBase = -1;
     private int labelCol = 24;
 
@@ -71,6 +76,7 @@ final class RulesPage {
         this.lives = new LivesRow(widgets);
         this.reach = new ReachBlock(widgets);
         this.pace = new PaceSection(widgets);
+        this.more = new MoreRules(widgets);
     }
 
     void render(GuiGraphicsExtractor g) {
@@ -83,12 +89,19 @@ final class RulesPage {
         }
         String right = !ConsoleScreen.op() ? tr("console.rules.read_only")
                 : ConsoleScreen.inGame() ? tr("console.rules.locked_in_round") : null;
-        c.pageHeader(g, "02", tr("console.tab.rules"), "RULES", right, Ui.MUTED);
+        c.pageHeader(g, "02", tr("console.tab.rules"), "RULES", right, Ui.MUTED, moreLinkReserve());
         if (!RulesDraft.ready()) {
             ConsoleScreen.Enter e = c.enter(1);
             if (e.vis()) {
                 Ui.text(g, c.font(), tr("console.rules.waiting"), c.cx0() + e.dx(), 34, Ui.MUTED, false);
             }
+            return;
+        }
+        moreLink(g);
+        if (moreOpen) {
+            more.render(g, c.cx0() + 6, 31, c.cw() - 14, c.gh() - 32);
+            c.drawFx(g);
+            c.draftBar(g);
             return;
         }
         // The labels on the left of each column row; the prototype's 24 pixels, wider only for longer words.
@@ -133,6 +146,45 @@ final class RulesPage {
         }
         c.drawFx(g);
         c.draftBar(g);
+    }
+
+    // ---------------------------------------------------------------- more settings
+
+    /** Room the link to the other view takes at the header's right end: the longer of its two words, the change dot, a gap. */
+    private int moreLinkReserve() {
+        return widgets.maxWidth(tr("console.rules.more.open"), tr("console.rules.more.back")) + 14;
+    }
+
+    /** "More settings" / "Basic settings" at the header's right end; the click inverts it for a frame and swaps the view. */
+    private void moreLink(GuiGraphicsExtractor g) {
+        ConsoleScreen.Enter e = c.enter(0);
+        if (!e.vis()) {
+            return;
+        }
+        Font font = c.font();
+        String label = tr(moreOpen ? "console.rules.more.back" : "console.rules.more.open");
+        int w = font.width(label);
+        int x = c.cx0() + c.cw() - w;
+        int y = 14;
+        boolean hov = c.mouseIn(x - 2, y - 2, x + w + 2, y + 11);
+        boolean inv = Ui.first(c.t() - c.markT("rules:more"));
+        if (inv) {
+            Ui.plate(g, x - 2, y - 2, w + 4, 12, Ui.PAPER, 1);
+        }
+        Ui.text(g, font, label, x, y, inv ? Ui.INK : hov ? Ui.PAPER : c.acc(Ui.LIME), false);
+        Ui.fill(g, x, y + 9, x + w, y + 10, hov ? c.acc(Ui.LIME) : Ui.alpha(Ui.LIME, 0.35F));
+        widgets.changeDot(g, !moreOpen && MoreRules.anyChanged(), x - 6, y + 3);
+        if (hov && !moreOpen) {
+            widgets.tip(200, tr("console.rules.more.tip"));
+        }
+        c.hit("rules:more", x - 2, y - 2, x + w + 2, y + 11, () -> {
+            moreOpen = !moreOpen;
+            c.mark("rules:more");
+            if (moreOpen) {
+                more.opened();
+            }
+            Sfx.play(Sfx.CLICK, 0.5F);
+        });
     }
 
     // ---------------------------------------------------------------- presets

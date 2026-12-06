@@ -49,7 +49,6 @@ import net.minecraft.world.phys.Vec3;
  */
 public class DuelRule implements WildcardRule {
     public static final int COUNTDOWN_TICKS = 5 * 20;
-    public static final int FIGHT_TICKS = 90 * 20;
     private static final int RETURN_DELAY_TICKS = 40;
     private static final double HOLD_SLACK = 0.6;
     /** Arena sides by sign ({@link Arena#spawnSpot}): the hunter starts on the west pad, the runner on the east pad. */
@@ -76,6 +75,8 @@ public class DuelRule implements WildcardRule {
 
     private Phase phase = Phase.NONE;
     private int ticks;
+    /** The fight's length, taken from the config when the duel starts ({@code duelFightSeconds}). */
+    private int fightTicks;
     private int doneTicks;
     private UUID hunterId;
     private UUID runnerId;
@@ -97,7 +98,11 @@ public class DuelRule implements WildcardRule {
 
     @Override
     public int getDurationTicks(com.xiaoming.hunterwildcard.config.ModConfig config, Random random) {
-        return COUNTDOWN_TICKS + FIGHT_TICKS + RETURN_DELAY_TICKS + 20;
+        return COUNTDOWN_TICKS + fightTicks(config) + RETURN_DELAY_TICKS + 20;
+    }
+
+    private static int fightTicks(com.xiaoming.hunterwildcard.config.ModConfig config) {
+        return com.xiaoming.hunterwildcard.config.ModConfig.ticksOf(config.duelFightSeconds);
     }
 
     /** A duel needs a hunter and a runner in the field. */
@@ -174,6 +179,7 @@ public class DuelRule implements WildcardRule {
         active = this;
         phase = Phase.NONE;
         ticks = 0;
+        fightTicks = fightTicks(context.getConfig());
         doneTicks = 0;
         fighters.clear();
         watchers.clear();
@@ -293,7 +299,7 @@ public class DuelRule implements WildcardRule {
 
     private void tickFight(GameContext context, MinecraftServer server) {
         int fought = ticks - COUNTDOWN_TICKS;
-        float progress = Math.min(1.0F, fought / (float) FIGHT_TICKS);
+        float progress = Math.min(1.0F, fought / (float) fightTicks);
         Arena.collapseTick(server, progress);
         BlockPos center = Arena.center(server);
         for (ServerPlayer p : fighterPlayers(server)) {
@@ -309,7 +315,7 @@ public class DuelRule implements WildcardRule {
                 p.teleportTo(Arena.level(server), back.x, back.y, back.z, Set.of(), p.getYRot(), p.getXRot(), false);
             }
         }
-        if (phase == Phase.FIGHT && fought >= FIGHT_TICKS) {
+        if (phase == Phase.FIGHT && fought >= fightTicks) {
             finish(context, null);
         }
     }
@@ -452,11 +458,11 @@ public class DuelRule implements WildcardRule {
     private void broadcast(MinecraftServer server) {
         int remaining = switch (phase) {
             case COUNTDOWN -> COUNTDOWN_TICKS - ticks;
-            case FIGHT -> Math.max(0, COUNTDOWN_TICKS + FIGHT_TICKS - ticks);
+            case FIGHT -> Math.max(0, COUNTDOWN_TICKS + fightTicks - ticks);
             default -> 0;
         };
         HunterWildcardPackets.sendDuel(server, new HunterWildcardPackets.DuelPayload(phase.ordinal(), hunterName, runnerName,
-                Math.max(0, remaining), FIGHT_TICKS, winnerName, hunterId == null ? new UUID(0, 0) : hunterId,
+                Math.max(0, remaining), fightTicks, winnerName, hunterId == null ? new UUID(0, 0) : hunterId,
                 runnerId == null ? new UUID(0, 0) : runnerId));
     }
 }

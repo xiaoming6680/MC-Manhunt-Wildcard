@@ -280,7 +280,7 @@ final class LobbyLaunch {
         List<String[]> items = new ArrayList<>();
         items.add(new String[]{LobbyScreen.tr("lobby.summary.format"), LobbyStage.formatLabel(s)});
         items.add(new String[]{LobbyScreen.tr("lobby.summary.bans"), LobbyScreen.tr("lobby.launch.cards", s.bans().size())});
-        for (LobbyParam p : LobbyParam.values()) {
+        for (LobbyParam p : LobbyStage.shownParams(s, sync)) {
             items.add(new String[]{LobbyScreen.tr("lobby.param." + p.name().toLowerCase(Locale.ROOT)), LobbyStage.paramLabel(p, s, sync)});
         }
         return items;

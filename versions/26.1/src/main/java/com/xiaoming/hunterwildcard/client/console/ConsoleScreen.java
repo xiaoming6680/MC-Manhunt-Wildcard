@@ -704,6 +704,11 @@ public final class ConsoleScreen extends Screen {
         widgets.pageHeader(g, num, title, micro, right, rightColor);
     }
 
+    /** A page header whose right end keeps {@code reserve} pixels free for the page's own control. */
+    public void pageHeader(GuiGraphicsExtractor g, String num, String title, String micro, String right, int rightColor, int reserve) {
+        widgets.pageHeader(g, num, title, micro, right, rightColor, reserve);
+    }
+
     public void panel(GuiGraphicsExtractor g, int x, int y, int w, int h, int accent) {
         widgets.panel(g, x, y, w, h, accent);
     }

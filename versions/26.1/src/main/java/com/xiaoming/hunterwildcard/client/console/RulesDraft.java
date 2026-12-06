@@ -42,7 +42,7 @@ public final class RulesDraft {
         FIELDS.put("hunterResp", RulesDraft::hunterResp);
         FIELDS.put("hunterLives", RulesDraft::hunterLives);
         FIELDS.put("preparing", c -> c.preparingSeconds);
-        FIELDS.put("wildPace", c -> c.wildcardPace);
+        FIELDS.put("wildPace", RulesDraft::wildPace);
         FIELDS.put("hunterDrop", c -> c.getHunterDeathDrops().name());
         FIELDS.put("runnerDrop", c -> c.getRunnerDeathDrops().name());
         FIELDS.put("speedrunBoost", RulesDraft::speedrunBoost);
@@ -50,11 +50,18 @@ public final class RulesDraft {
         FIELDS.put("adaptiveDraw", c -> c.adaptiveWildcardDraw);
         FIELDS.put("encounterCards", c -> c.encounterCards);
         FIELDS.put("encounterTrigger", c -> c.encounterTriggerBlocks);
+        // The "more settings" list; its wildcard timing rows are part of the pace's rule.
+        for (MoreRules.Row row : MoreRules.rules()) {
+            if (!MoreRules.isTiming(row.key())) {
+                FIELDS.put(row.key(), c -> row.get().applyAsInt(c));
+            }
+        }
     }
 
     /** Rules that only change between rounds (the server ignores them while a round runs). */
     public static final java.util.Set<String> ROUND_ONLY = java.util.Set.of(
-            "runnerWin", "reachMode", "reachDist", "reachSpot", "hunterWin", "runnerLives", "hunterResp", "hunterLives", "preparing");
+            "runnerWin", "reachMode", "reachDist", "reachSpot", "hunterWin", "runnerLives", "hunterResp", "hunterLives", "preparing",
+            "surviveBorder", "surviveRadius", "prepFence", "prepRadius", "prepWarn");
 
     private static ModConfig base;
     private static ModConfig draft;
@@ -118,7 +125,17 @@ public final class RulesDraft {
                 to.hunterLives = from.hunterLives;
             }
             case "preparing" -> to.preparingSeconds = from.preparingSeconds;
-            case "wildPace" -> to.wildcardPace = from.wildcardPace;
+            case "wildPace" -> {
+                to.wildcardPace = from.wildcardPace;
+                to.wildcardIntervalMode = from.wildcardIntervalMode;
+                to.wildcardIntervalSeconds = from.wildcardIntervalSeconds;
+                to.wildcardIntervalMinSeconds = from.wildcardIntervalMinSeconds;
+                to.wildcardIntervalMaxSeconds = from.wildcardIntervalMaxSeconds;
+                to.wildcardDurationMode = from.wildcardDurationMode;
+                to.wildcardDurationSeconds = from.wildcardDurationSeconds;
+                to.wildcardDurationMinSeconds = from.wildcardDurationMinSeconds;
+                to.wildcardDurationMaxSeconds = from.wildcardDurationMaxSeconds;
+            }
             case "hunterDrop" -> to.hunterDeathDrops = from.hunterDeathDrops;
             case "runnerDrop" -> to.runnerDeathDrops = from.runnerDeathDrops;
             case "speedrunBoost" -> {
@@ -129,7 +146,11 @@ public final class RulesDraft {
             case "adaptiveDraw" -> to.adaptiveWildcardDraw = from.adaptiveWildcardDraw;
             case "encounterCards" -> to.encounterCards = from.encounterCards;
             case "encounterTrigger" -> to.encounterTriggerBlocks = from.encounterTriggerBlocks;
-            default -> throw new IllegalArgumentException("Unknown rule " + key);
+            default -> {
+                MoreRules.Row row = MoreRules.rules().stream().filter(r -> r.key().equals(key)).findFirst()
+                        .orElseThrow(() -> new IllegalArgumentException("Unknown rule " + key));
+                row.set().accept(to, row.get().applyAsInt(from));
+            }
         }
     }
 
@@ -195,6 +216,16 @@ public final class RulesDraft {
     }
 
     // ---------------------------------------------------------------- simplified rules over ModConfig
+
+    /** The pace, with its own timings when they are hand-written (Custom). */
+    public static String wildPace(ModConfig c) {
+        if (!"CUSTOM".equals(c.wildcardPace)) {
+            return c.wildcardPace;
+        }
+        return "CUSTOM:" + c.wildcardIntervalMode + c.wildcardIntervalSeconds + "," + c.wildcardIntervalMinSeconds + "-"
+                + c.wildcardIntervalMaxSeconds + ":" + c.wildcardDurationMode + c.wildcardDurationSeconds + ","
+                + c.wildcardDurationMinSeconds + "-" + c.wildcardDurationMaxSeconds;
+    }
 
     public static String runnerWin(ModConfig c) {
         return switch (c.getRunnerVictoryType()) {

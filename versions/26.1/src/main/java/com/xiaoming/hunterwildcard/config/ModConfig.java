@@ -35,6 +35,26 @@ public class ModConfig {
      */
     public static final int CONFIG_REVISION = 4;
 
+    /** The range a number setting is kept in where the server reads it; the console offers the same range. */
+    public record Range(int min, int max) {
+        public int clamp(int value) {
+            return Math.max(min, Math.min(max, value));
+        }
+    }
+
+    // Ranges of the settings the rules page's "more settings" list edits (the card settings keep theirs in CardTuning).
+    public static final Range WILDCARD_SECONDS = new Range(5, 3600);
+    public static final Range BACKROOMS_SECONDS = new Range(30, 3600);
+    public static final Range PREPARE_BOUNDARY_RADIUS = new Range(5, 500);
+    public static final Range PREPARE_BOUNDARY_WARN = new Range(0, 64);
+    public static final Range TARGET_RADIUS = new Range(1, 500);
+    public static final Range RESPAWN_SECONDS = new Range(1, 600);
+    public static final Range RESPAWN_PENALTY_SECONDS = new Range(0, 60);
+    public static final Range RESPAWN_DISTANCE = new Range(16, 2000);
+    public static final Range RESPAWN_CLEARANCE = new Range(0, 5000);
+    public static final Range SURVIVE_BORDER_RADIUS = new Range(16, 30_000);
+    public static final Range COMPASS_SECONDS = new Range(1, 60);
+
     public int preparingSeconds = 60;
     public int endingSeconds = 10;
     public int compassUpdateSeconds = 3;
@@ -223,6 +243,8 @@ public class ModConfig {
      */
     public int stalemateDuelSeconds = 180;
     public int stalemateDuelBlocks = 200;
+    /** A duel's fight after its countdown, in seconds; the arena shrinks over it. */
+    public int duelFightSeconds = 90;
     /**
      * Late game: this many minutes into the running round, blazes and endermen killed by runners always drop their rod
      * or pearl, the tracking compasses update every second and wildcards come twice as often; 0 turns it off.
@@ -397,25 +419,25 @@ public class ModConfig {
         hunterDeathDrops = getHunterDeathDrops().name();
         preparingSeconds = clampSeconds(preparingSeconds);
         endingSeconds = clampSeconds(endingSeconds);
-        compassUpdateSeconds = clampSeconds(compassUpdateSeconds);
-        hunterRespawnSeconds = clampSeconds(hunterRespawnSeconds);
-        wildcardIntervalSeconds = clampSeconds(wildcardIntervalSeconds);
-        wildcardDurationSeconds = clampSeconds(wildcardDurationSeconds);
+        compassUpdateSeconds = COMPASS_SECONDS.clamp(compassUpdateSeconds);
+        hunterRespawnSeconds = RESPAWN_SECONDS.clamp(hunterRespawnSeconds);
+        wildcardIntervalSeconds = WILDCARD_SECONDS.clamp(wildcardIntervalSeconds);
+        wildcardDurationSeconds = WILDCARD_SECONDS.clamp(wildcardDurationSeconds);
         wildcardIntervalMode = sanitizeTimingMode(wildcardIntervalMode);
         wildcardDurationMode = sanitizeTimingMode(wildcardDurationMode);
         applyWildcardPace();
-        wildcardIntervalMinSeconds = clampSeconds(wildcardIntervalMinSeconds);
-        wildcardIntervalMaxSeconds = Math.max(wildcardIntervalMinSeconds, clampSeconds(wildcardIntervalMaxSeconds));
-        wildcardDurationMinSeconds = clampSeconds(wildcardDurationMinSeconds);
-        wildcardDurationMaxSeconds = Math.max(wildcardDurationMinSeconds, clampSeconds(wildcardDurationMaxSeconds));
+        wildcardIntervalMinSeconds = WILDCARD_SECONDS.clamp(wildcardIntervalMinSeconds);
+        wildcardIntervalMaxSeconds = Math.max(wildcardIntervalMinSeconds, WILDCARD_SECONDS.clamp(wildcardIntervalMaxSeconds));
+        wildcardDurationMinSeconds = WILDCARD_SECONDS.clamp(wildcardDurationMinSeconds);
+        wildcardDurationMaxSeconds = Math.max(wildcardDurationMinSeconds, WILDCARD_SECONDS.clamp(wildcardDurationMaxSeconds));
         actionBarIntervalSeconds = clampSeconds(actionBarIntervalSeconds);
         supplyDropIntervalSeconds = clampSeconds(supplyDropIntervalSeconds);
         normalizeWildcardToggles();
         windChargeBrawlIntervalSeconds = clampSeconds(windChargeBrawlIntervalSeconds);
         windChargeExplosionMultiplierPercent = clampPositive(windChargeExplosionMultiplierPercent);
-        backroomsDurationSeconds = clampSeconds(backroomsDurationSeconds);
-        hunterPrepareBoundaryRadius = clampPositive(hunterPrepareBoundaryRadius);
-        hunterPrepareBoundaryWarnDistance = Math.max(0, hunterPrepareBoundaryWarnDistance);
+        backroomsDurationSeconds = BACKROOMS_SECONDS.clamp(backroomsDurationSeconds);
+        hunterPrepareBoundaryRadius = PREPARE_BOUNDARY_RADIUS.clamp(hunterPrepareBoundaryRadius);
+        hunterPrepareBoundaryWarnDistance = PREPARE_BOUNDARY_WARN.clamp(hunterPrepareBoundaryWarnDistance);
         piglinPearlChancePercent = Math.max(0, Math.min(100, piglinPearlChancePercent));
         blazeRodChancePercent = Math.max(0, Math.min(100, blazeRodChancePercent));
         hunterDamageMultiplierPercent = Math.max(1, Math.min(1000, hunterDamageMultiplierPercent));
@@ -423,17 +445,17 @@ public class ModConfig {
         runnerSpeedPercent = Math.max(10, Math.min(500, runnerSpeedPercent));
         hunterHitCreditSeconds = Math.max(0, Math.min(120, hunterHitCreditSeconds));
         environmentDeathsPerKill = clampPositive(environmentDeathsPerKill);
-        runnerRespawnDistance = Math.max(16, Math.min(2000, runnerRespawnDistance));
-        hunterRespawnDistance = Math.max(16, Math.min(2000, hunterRespawnDistance));
-        hunterRespawnRunnerClearance = Math.max(0, Math.min(5000, hunterRespawnRunnerClearance));
-        hunterRespawnPenaltySeconds = Math.max(0, Math.min(60, hunterRespawnPenaltySeconds));
-        surviveBorderRadius = Math.max(16, Math.min(30_000, surviveBorderRadius));
+        runnerRespawnDistance = RESPAWN_DISTANCE.clamp(runnerRespawnDistance);
+        hunterRespawnDistance = RESPAWN_DISTANCE.clamp(hunterRespawnDistance);
+        hunterRespawnRunnerClearance = RESPAWN_CLEARANCE.clamp(hunterRespawnRunnerClearance);
+        hunterRespawnPenaltySeconds = RESPAWN_PENALTY_SECONDS.clamp(hunterRespawnPenaltySeconds);
+        surviveBorderRadius = SURVIVE_BORDER_RADIUS.clamp(surviveBorderRadius);
         runnerVictoryType = getRunnerVictoryType().name();
         syncLegacyRunnerWinFields();
         runnerWinMode = sanitizeRunnerWinMode(runnerWinMode);
         surviveTimeSeconds = clampSeconds(surviveTimeSeconds);
         targetDimension = sanitizeIdentifier(targetDimension, "minecraft:overworld");
-        targetRadius = clampPositive(targetRadius);
+        targetRadius = TARGET_RADIUS.clamp(targetRadius);
         reachMode = "HERE".equals(reachMode) ? "HERE" : "RANDOM";
         reachDistance = Math.max(200, Math.min(5000, reachDistance));
         targetItemId = sanitizeIdentifier(targetItemId, "minecraft:diamond");
@@ -442,7 +464,7 @@ public class ModConfig {
         hunterLives = Math.max(0, hunterLives);
         runnerRespawnMode = getRunnerRespawnMode().name();
         runnerLives = Math.max(0, runnerLives);
-        runnerRespawnSeconds = clampSeconds(runnerRespawnSeconds);
+        runnerRespawnSeconds = RESPAWN_SECONDS.clamp(runnerRespawnSeconds);
         runnerTeamLossMode = getRunnerTeamLossMode().name();
         hunterVictoryType = getHunterVictoryType().name();
         syncLegacyHunterWinFields();
@@ -561,6 +583,8 @@ public class ModConfig {
     /** Copies only the settings that are safe to change while a round is running. */
     public void copyLiveFrom(ModConfig other) {
         wildcardPace = other.wildcardPace;
+        // The compass tracker shortens a pending refresh when this drops (see CompassTracker).
+        compassUpdateSeconds = other.compassUpdateSeconds;
         shopEnabled = other.shopEnabled;
         hunterRespawnSeconds = other.hunterRespawnSeconds;
         runnerRespawnSeconds = other.runnerRespawnSeconds;

@@ -20,9 +20,9 @@ public final class RulePresets {
     }
 
     public static void apply(ModConfig c, int index) {
+        setRunnerWin(c, runnerWin(index));
         switch (index) {
             case 0 -> {
-                setRunnerWin(c, "DRAGON");
                 setHunterWin(c, "ALL");
                 setRunnerLives(c, 1);
                 setHunterResp(c, "INF");
@@ -33,23 +33,29 @@ public final class RulePresets {
                 c.shopEnabled = false;
             }
             case 1 -> {
-                setRunnerWin(c, "DRAGON");
                 common(c);
                 setSpeedrunBoost(c, true);
             }
             case 2 -> {
-                setRunnerWin(c, "SURVIVE");
                 c.surviveTimeSeconds = 900;
                 common(c);
             }
             default -> {
-                setRunnerWin(c, "COLLECT");
                 c.targetItemId = "minecraft:diamond";
                 c.targetItemCount = 16;
                 common(c);
             }
         }
         c.validate();
+    }
+
+    /** The runners' goal preset {@code index} sets ({@link #setRunnerWin}). */
+    public static String runnerWin(int index) {
+        return switch (index) {
+            case 0, 1 -> "DRAGON";
+            case 2 -> "SURVIVE";
+            default -> "COLLECT";
+        };
     }
 
     private static void common(ModConfig c) {
@@ -103,6 +109,42 @@ public final class RulePresets {
         c.hunterRespawnMode = RespawnMode.LIMITED_LIVES.name();
         c.hunterLives = Math.max(1, Math.min(99, n));
         c.validate();
+    }
+
+    /**
+     * One wildcard timing set by hand ({@code interval}: the time between wildcards, otherwise how long one lasts): the
+     * pace turns Custom and the other timing keeps what the pace had. Wildcards that are off stay off.
+     */
+    public static void setWildcardTiming(ModConfig c, boolean interval, int seconds) {
+        if (c.wildcardsOff()) {
+            return;
+        }
+        int[] named = ModConfig.WILDCARD_PACES.get(c.wildcardPace);
+        if (named != null) {
+            c.wildcardIntervalSeconds = named[0];
+            c.wildcardDurationSeconds = named[1];
+        }
+        c.wildcardPace = "CUSTOM";
+        if (interval) {
+            c.wildcardIntervalMode = "FIXED";
+            c.wildcardIntervalSeconds = seconds;
+        } else {
+            c.wildcardDurationMode = "FIXED";
+            c.wildcardDurationSeconds = seconds;
+        }
+        c.validate();
+    }
+
+    /** A wildcard timing as the pace has it now, in seconds; a random one (written in the file) gives its lower end. */
+    public static int wildcardTiming(ModConfig c, boolean interval) {
+        int[] named = ModConfig.WILDCARD_PACES.get(c.wildcardPace);
+        if (named != null) {
+            return named[interval ? 0 : 1];
+        }
+        if (interval) {
+            return c.isWildcardIntervalRandom() ? c.wildcardIntervalMinSeconds : c.wildcardIntervalSeconds;
+        }
+        return c.isWildcardDurationRandom() ? c.wildcardDurationMinSeconds : c.wildcardDurationSeconds;
     }
 
     public static void setSpeedrunBoost(ModConfig c, boolean on) {

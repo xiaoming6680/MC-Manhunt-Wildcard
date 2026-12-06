@@ -186,8 +186,12 @@ final class PaceSection {
                 runs = splitRuns("console.rules.pace.line_short", args, new int[]{Ui.PAPER, Ui.PAPER, Ui.LIME}, -1);
             }
         } else {
-            runs = splitRuns("console.rules.pace.custom_line", new Object[]{intervalText(d), durationText(d)},
-                    new int[]{Ui.PAPER, Ui.PAPER}, -1);
+            Object[] args = {intervalText(d), durationText(d)};
+            runs = splitRuns("console.rules.pace.custom_line", args, new int[]{Ui.PAPER, Ui.PAPER}, -1);
+            // As above: a line that would touch the end labels drops its lead-in.
+            if (runsWidth(runs) > w - 2 * (font.width(tr("console.rules.pace.end")) + 6)) {
+                runs = splitRuns("console.rules.pace.line_short", args, new int[]{Ui.PAPER, Ui.PAPER}, -1);
+            }
         }
         int cx = Math.round(x + w / 2.0F - runsWidth(runs) / 2.0F);
         for (Run run : runs) {

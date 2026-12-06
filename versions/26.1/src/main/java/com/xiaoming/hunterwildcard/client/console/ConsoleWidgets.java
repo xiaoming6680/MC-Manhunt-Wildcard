@@ -45,6 +45,14 @@ final class ConsoleWidgets {
     }
 
     void pageHeader(GuiGraphicsExtractor g, String num, String title, String micro, String right, int rightColor) {
+        pageHeader(g, num, title, micro, right, rightColor, 0);
+    }
+
+    /**
+     * {@code reserve}: pixels kept free at the right end for a control of the page's own; the note on the right ends
+     * left of them, and is left out when it would run into the title.
+     */
+    void pageHeader(GuiGraphicsExtractor g, String num, String title, String micro, String right, int rightColor, int reserve) {
         ConsoleScreen.Enter e = c.enter(0);
         if (!e.vis()) {
             return;
@@ -55,12 +63,14 @@ final class ConsoleWidgets {
         Ui.text(g, font, num, x, y, c.acc("00".equals(num) ? Ui.MAG : Ui.LIME), false);
         Ui.text(g, font, title, x + 14, y, Ui.PAPER, true);
         int microX = x + 14 + font.width(title) + 8;
-        int limit = right == null ? c.cx0() + c.cw() : c.cx0() + c.cw() - font.width(right) - 8;
+        int rightEnd = c.cx0() + c.cw() - reserve;
+        boolean showRight = right != null && rightEnd - font.width(right) >= microX;
+        int limit = showRight ? rightEnd - font.width(right) - 8 : rightEnd;
         if (microX + Ui.spacedWidth(font, micro, 1) <= limit) {
             Ui.spaced(g, font, micro, microX, y, Ui.DIM, 1);
         }
-        if (right != null) {
-            Ui.textRight(g, font, right, c.cx0() + c.cw(), y, rightColor, false);
+        if (showRight) {
+            Ui.textRight(g, font, right, rightEnd, y, rightColor, false);
         }
         Ui.fill(g, x, y + 11, x + c.cw(), y + 12, Ui.alpha(Ui.PAPER, 0.12F));
     }

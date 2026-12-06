@@ -402,14 +402,19 @@ public final class LobbyClientGameTest implements FabricClientGameTest {
             lobby.act(bots.get(1), new LobbyActionPayload(Kind.VOTE_PARAM, LobbyParam.PREPARING.name(), 0));
             lobby.act(bots.get(2), new LobbyActionPayload(Kind.VOTE_PARAM, LobbyParam.RUNNER_LIVES.name(), 3));
             lobby.act(bots.get(3), new LobbyActionPayload(Kind.VOTE_PARAM, LobbyParam.PACE.name(), 3));
+            lobby.act(bots.get(4), new LobbyActionPayload(Kind.VOTE_PARAM, LobbyParam.WILD_DURATION.name(), 0));
             lobby.act(player(s), new LobbyActionPayload(Kind.MAJORITY));
             // The host overrides the vote on the pace: the format's pace stays.
             lobby.act(player(s), new LobbyActionPayload(Kind.DECIDE_PARAM, LobbyParam.PACE.name(), -1));
+            // Timed survival was voted for, so the border is offered too.
+            lobby.act(player(s), new LobbyActionPayload(Kind.DECIDE_PARAM, LobbyParam.SURVIVE_BORDER.name(), 2));
         });
-        waitFor(c, "the parameters to reach the client", client -> LobbyClient.state().params().equals(List.of(0, 3, -1)), 20);
+        waitFor(c, "the parameters to reach the client", client -> LobbyClient.state().params().equals(List.of(0, 3, -1, 0, 2)), 20);
         c.waitTicks(SETTLE);
         c.takeScreenshot("lobby-params");
         whole(c, "params", "lobby-params", cut);
+        // Five settings in timed survival: in a small window too every row stays on the stage, its texts whole.
+        cut.addAll(smallBothLanguages(c, "lobby-params-small"));
     }
 
     private static void ready(ClientGameTestContext c, TestServerContext server, List<ServerPlayer> bots, List<String> cut) {
@@ -514,7 +519,10 @@ public final class LobbyClientGameTest implements FabricClientGameTest {
             check(game.getTeamManager().getRole(bots.get(3)) == PlayerRole.HUNTER, "Sides were locked during the countdown");
             check(config.runnerVictoryType.equals(RunnerVictoryType.SURVIVE_TIME.name()), "The format decided is in the config");
             check(config.preparingSeconds == 30 && config.runnerLives == 5, "The parameters decided are in the config");
-            check(config.wildcardPace.equals("STANDARD"), "A parameter left unchanged follows the format");
+            check(config.wildcardPace.equals("CUSTOM") && config.wildcardIntervalSeconds == 180 && config.wildcardDurationSeconds == 60,
+                    "The pace left unchanged follows the format (3:00 between cards), with the 1:00 duration decided: "
+                            + config.wildcardPace + " " + config.wildcardIntervalSeconds + "/" + config.wildcardDurationSeconds);
+            check(config.surviveBorderEnabled && config.surviveBorderRadius == 1000, "The timed-survival border decided is in the config");
             check(game.getRoundBans().size() == 6, "The bans decided hold for this round: " + game.getRoundBans());
         });
         if (c.computeOnClient(client -> MusicDirector.available())) {
