@@ -171,6 +171,7 @@
   "hunterwildcard.lobby.summary.bans": "Banned",
   "hunterwildcard.lobby.summary.none": "None",
   "hunterwildcard.lobby.summary.more": "%1$s and %2$s more",
+  "hunterwildcard.lobby.summary.bans_count": "%s cards",
   "hunterwildcard.lobby.summary.unchanged": "Kept (%s)",
   "hunterwildcard.lobby.summary.sides": "Sides",
   "hunterwildcard.lobby.summary.sides.value": "%s hunters, %s runners, %s watching",

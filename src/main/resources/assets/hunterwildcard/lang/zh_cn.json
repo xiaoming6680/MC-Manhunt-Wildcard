@@ -171,6 +171,7 @@
   "hunterwildcard.lobby.summary.bans": "本局禁用",
   "hunterwildcard.lobby.summary.none": "无",
   "hunterwildcard.lobby.summary.more": "%1$s等 %3$s 张",
+  "hunterwildcard.lobby.summary.bans_count": "%s 张",
   "hunterwildcard.lobby.summary.unchanged": "不调整（%s）",
   "hunterwildcard.lobby.summary.sides": "阵营",
   "hunterwildcard.lobby.summary.sides.value": "猎人 %s 人，逃亡者 %s 人，观战 %s 人",

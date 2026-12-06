@@ -425,9 +425,10 @@ public final class LobbyClientGameTest implements FabricClientGameTest {
         c.waitTicks(SETTLE);
         c.takeScreenshot("lobby-ready");
         whole(c, "ready", "lobby-ready", cut);
-        // Every step's line, hint and box shows whole in both languages.
+        // Every step's line, hint and box shows whole in both languages; in the small window the ready step's summary
+        // too (its line and the host's hint are only logged there).
+        cut.addAll(smallBothLanguages(c, "lobby-ready-small", "hunterwildcard.lobby.step.ready.desc", "hunterwildcard.lobby.hint.host.ready"));
         TextFitAssertions.report(cut);
-        smallWindow(c, "lobby-ready-small");
 
         // Without runners the start goes back to the sides step and says why.
         server.runOnServer(s -> {
@@ -542,13 +543,55 @@ public final class LobbyClientGameTest implements FabricClientGameTest {
         c.waitTicks(SETTLE);
     }
 
-    /** The same screen in a small window (854 by 480, the smallest the launcher offers). */
+    /**
+     * The same screen in a small window (854 by 480, the smallest the launcher offers). The texts it cuts there are
+     * logged rather than failed: only the ready step is held to the small window ({@link #smallBothLanguages}).
+     */
     private static void smallWindow(ClientGameTestContext c, String shot) {
         c.getInput().resizeWindow(854, 480);
         c.waitTicks(10);
+        List<String> cut = TextFitAssertions.cuts(c, shot);
+        if (!cut.isEmpty()) {
+            HunterWildcardMod.LOGGER.info("Lobby test: texts cut in the small window ({}): {}", cut.size(), String.join("; ", cut));
+        }
         c.takeScreenshot(shot);
         c.getInput().resizeWindow(1920, 1080);
         c.waitTicks(5);
+    }
+
+    /**
+     * The texts cut on the screen open now in the small window, in Chinese and then in English, each language
+     * screenshotted ({@code shot}, and {@code shot} with {@code -en}); the window is made large again and the round goes
+     * on in Chinese. A cut part of the text of one of {@code loggedKeys} is logged instead of returned.
+     */
+    private static List<String> smallBothLanguages(ClientGameTestContext c, String shot, String... loggedKeys) {
+        c.getInput().resizeWindow(854, 480);
+        c.waitTicks(10);
+        List<String> cut = smallCuts(c, "zh_cn " + shot, loggedKeys);
+        c.takeScreenshot(shot);
+        setLanguage(c, "en_us");
+        c.waitTicks(SETTLE);
+        cut.addAll(smallCuts(c, "en_us " + shot, loggedKeys));
+        c.takeScreenshot(shot + "-en");
+        setLanguage(c, "zh_cn");
+        c.getInput().resizeWindow(1920, 1080);
+        c.waitTicks(SETTLE);
+        return cut;
+    }
+
+    /** The texts cut now, noted with {@code where}, but for those logged: the end of the text of one of {@code loggedKeys}. */
+    private static List<String> smallCuts(ClientGameTestContext c, String where, String... loggedKeys) {
+        List<String> logged = c.computeOnClient(client -> java.util.Arrays.stream(loggedKeys).map(I18n::get).toList());
+        List<String> cut = new ArrayList<>();
+        List<String> kept = new ArrayList<>();
+        for (String line : TextFitAssertions.cuts(c, where)) {
+            String text = line.substring(where.length() + 2);
+            (logged.stream().anyMatch(full -> full.endsWith(text)) ? kept : cut).add(line);
+        }
+        if (!kept.isEmpty()) {
+            HunterWildcardMod.LOGGER.info("Lobby test: texts cut in the small window, not held there ({}): {}", kept.size(), String.join("; ", kept));
+        }
+        return cut;
     }
 
     private static List<ServerPlayer> addBots(MinecraftServer server) {

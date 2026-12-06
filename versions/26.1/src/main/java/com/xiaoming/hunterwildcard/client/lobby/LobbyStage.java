@@ -721,21 +721,20 @@ final class LobbyStage {
             keyW = Math.max(keyW, font.width(row[0]));
         }
         keyW = Math.min(keyW, (lw - 20) / 2);
+        int max = lw - keyW - 30;
+        SummaryLayout layout = summaryLayout(font, rows, bans.isEmpty() ? -1 : bansRow, max, h);
+        int[] lines = layout.lines();
         int ly = y + 6;
         for (int i = 0; i < rows.size() && ly + 9 <= y + h; i++) {
             // The summary lines arrive one frame apart after the step is uncovered, each 6, 2, then 0 pixels right.
             int e = Math.round(Ui.steps(c.sinceReveal() - (long) (i * Ui.FRAME_MS), 1, 6.0F, 2.0F, 0.0F));
             Ui.textFit(g, font, rows.get(i)[0], x + 8, ly, keyW, Ui.DIM, false);
-            // A value takes up to three lines, as many as fit while the rows below it keep one line each.
-            int room = y + h - ly - 9 - (rows.size() - 1 - i) * 12;
-            int lines = Math.clamp(1 + room / 10, 1, 3);
-            int max = lw - keyW - 30;
-            String text = i == bansRow && !bans.isEmpty() ? banList(font, bans, max, lines) : rows.get(i)[1];
-            List<String> value = wrapList(font, text, max, lines);
+            String text = i == bansRow && !bans.isEmpty() ? banList(font, bans, max, lines[i]) : rows.get(i)[1];
+            List<String> value = wrapList(font, text, max, lines[i]);
             for (int l = 0; l < value.size(); l++) {
                 Ui.text(g, font, value.get(l), x + 14 + keyW + e, ly + l * 10, Ui.PAPER, false);
             }
-            ly += 12 + (value.size() - 1) * 10;
+            ly += layout.gap() + (value.size() - 1) * 10;
         }
         int rx = x + lw + 2;
         int rw = w - lw - 2;
@@ -797,21 +796,64 @@ final class LobbyStage {
         return kept;
     }
 
+    /** How the summary's rows sit in its panel: the step from one row to the next, and the lines each value takes. */
+    private record SummaryLayout(int gap, int[] lines) {
+    }
+
     /**
-     * The banned cards' {@code names} as a list in {@code maxLines} lines {@code max} wide: all of them, or as many as
-     * fit followed by how many more there are (「空降、路标等 6 张」, "Airdrop, Signpost and 4 more").
+     * The summary of {@code rows} in a panel {@code h} high, values {@code max} wide. Every value but the ban list gets
+     * the lines it needs, up to three, top to bottom while there is room; the ban list at {@code bansRow} (-1 when
+     * nothing is banned), which can say how many more cards there are, or only how many, takes the room left, up to
+     * three lines. The rows stand 12 pixels apart, closer (down to 10) when that gives the other values their lines.
      */
-    private static String banList(Font font, List<String> names, int max, int maxLines) {
-        String text = "";
-        for (int k = names.size(); k >= 1; k--) {
-            String shown = String.join(tr("common.list_separator"), names.subList(0, k));
-            text = k == names.size() ? shown : tr("lobby.summary.more", shown, names.size() - k, names.size());
-            List<String> lines = listLines(font, text, max);
-            if ((lines == null ? Ui.wrap(font, text, max, Integer.MAX_VALUE) : lines).size() <= maxLines) {
-                break;
+    private static SummaryLayout summaryLayout(Font font, List<String[]> rows, int bansRow, int max, int h) {
+        int n = rows.size();
+        int[] need = new int[n];
+        int needed = 0;
+        for (int i = 0; i < n; i++) {
+            need[i] = 1;
+            if (i != bansRow) {
+                List<String> natural = listLines(font, rows.get(i)[1], max);
+                need[i] = Math.min(3, (natural == null ? Ui.wrap(font, rows.get(i)[1], max, Integer.MAX_VALUE) : natural).size());
+            }
+            needed += need[i] - 1;
+        }
+        // Each row takes the gap and each line past its first 10 pixels more, under a 6-pixel top and above a 9-pixel line.
+        int gap = 12;
+        while (gap > 10 && 15 + gap * (n - 1) + 10 * needed > h) {
+            gap--;
+        }
+        int extra = Math.max(0, (h - 15 - gap * (n - 1)) / 10);
+        int[] lines = new int[n];
+        for (int i = 0; i < n; i++) {
+            lines[i] = 1;
+            if (i != bansRow) {
+                int more = Math.min(need[i] - 1, extra);
+                lines[i] += more;
+                extra -= more;
             }
         }
-        return text;
+        if (bansRow >= 0) {
+            lines[bansRow] += Math.min(2, extra);
+        }
+        return new SummaryLayout(gap, lines);
+    }
+
+    /**
+     * The banned cards' {@code names} as a list in {@code maxLines} lines {@code max} wide: all of them, or as many as
+     * fit followed by how many more there are (「空降、路标等 6 张」, "Airdrop, Signpost and 4 more"), or only how many
+     * when not even one name fits with that.
+     */
+    private static String banList(Font font, List<String> names, int max, int maxLines) {
+        for (int k = names.size(); k >= 1; k--) {
+            String shown = String.join(tr("common.list_separator"), names.subList(0, k));
+            String text = k == names.size() ? shown : tr("lobby.summary.more", shown, names.size() - k, names.size());
+            List<String> lines = listLines(font, text, max);
+            if ((lines == null ? Ui.wrap(font, text, max, Integer.MAX_VALUE) : lines).size() <= maxLines) {
+                return text;
+            }
+        }
+        return tr("lobby.summary.bans_count", names.size());
     }
 
     /**
