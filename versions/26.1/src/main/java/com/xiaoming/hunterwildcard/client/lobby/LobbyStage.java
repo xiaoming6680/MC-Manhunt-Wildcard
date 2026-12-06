@@ -26,8 +26,9 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
- * What the lobby's stage shows for each step: the three side columns, the format cards, the card grid with its ban
- * votes, the parameter tiers and the summary with the ready list. Members' clicks are votes, the host's clicks are
+ * What the lobby's stage shows for each step: the three side columns, the format cards (on a narrow stage a row for
+ * each format, the description of the one in focus under the rows), the card grid with its ban votes, the parameter
+ * tiers and the summary with the ready list. Members' clicks are votes, the host's clicks are
  * decisions; both go to the server, and everyone sees the result in the next state. A vote shows as the voter's face
  * dropping into the option (6, 2, then 0 pixels), the clicked option inverts for one frame, the host's decision is
  * framed in lime. A member's vote ticks, the host's decision chimes and a withdrawn vote clicks low. The card under the
@@ -266,14 +267,51 @@ final class LobbyStage {
         for (int v : counts) {
             max = Math.max(max, v);
         }
-        boolean wide = w >= n * FORMAT_CARD_MIN + (n - 1) * GAP;
-        int cw = wide ? (w - (n - 1) * GAP) / n : w;
-        int chh = wide ? Math.min(h, 86) : Math.max(18, Math.min(24, (h - (n - 1) * 3) / n));
-        for (int i = 0; i < n; i++) {
-            int ox = wide ? x + i * (cw + GAP) : x;
-            int oy = wide ? y : y + i * (chh + 3);
-            formatOption(g, s, i, ox, oy, cw, chh, counts[i], max > 0 && counts[i] == max, wide);
+        if (w >= n * FORMAT_CARD_MIN + (n - 1) * GAP) {
+            int cw = (w - (n - 1) * GAP) / n;
+            for (int i = 0; i < n; i++) {
+                formatOption(g, s, i, x + i * (cw + GAP), y, cw, Math.min(h, 86), counts[i], max > 0 && counts[i] == max, true);
+            }
+            return;
         }
+        // A list: a row for each format with its votes, and under the rows the description of the format in focus (the
+        // one under the mouse, else the host's pick, else the one with the most votes) in as many lines as the longest
+        // description takes.
+        Font font = c.font();
+        int descW = w - 14;
+        int lines = 1;
+        for (int i = 0; i < n; i++) {
+            lines = Math.max(lines, Ui.wrap(font, formatDesc(i), descW, Integer.MAX_VALUE).size());
+        }
+        int rowH = Math.max(13, Math.min(24, (h - lines * 10 - 18) / n));
+        lines = Math.max(1, Math.min(lines, (h - n * rowH - 18) / 10));
+        int focus = s.format() >= 0 && s.format() < n ? s.format() : mostVoted(counts);
+        for (int i = 0; i < n; i++) {
+            int oy = y + i * (rowH + 2);
+            formatOption(g, s, i, x, oy, w, rowH, counts[i], max > 0 && counts[i] == max, false);
+            if (c.hover(x, oy, w, rowH)) {
+                focus = i;
+            }
+        }
+        int dy = y + n * (rowH + 2);
+        int dh = lines * 10 + 8;
+        Ui.plate(g, x, dy, w, dh, Ui.PANEL, 4);
+        Ui.fill(g, x, dy + 3, x + 2, dy + dh - 3, Ui.DIM);
+        List<String> desc = Ui.wrap(font, formatDesc(focus), descW, lines);
+        for (int l = 0; l < desc.size(); l++) {
+            Ui.text(g, font, desc.get(l), x + 7, dy + 4 + l * 10, Ui.MUTED, false);
+        }
+    }
+
+    /** The first format with the most votes, the first one when nobody voted. */
+    private static int mostVoted(int[] counts) {
+        int best = 0;
+        for (int i = 1; i < counts.length; i++) {
+            if (counts[i] > counts[best]) {
+                best = i;
+            }
+        }
+        return best;
     }
 
     private void formatOption(GuiGraphicsExtractor g, LobbyStatePayload s, int i, int x, int y, int w, int h, int votes,
@@ -306,14 +344,12 @@ final class LobbyStage {
             Ui.text(g, font, tally, x + 7, y + h - 22, most ? Ui.PAPER : Ui.DIM, false);
             faces(g, voters, x + 7, y + h - 12, w - 12);
         } else {
+            // A row of the list holds the name and the votes; the description stands under the rows.
             int tw = font.width(tally);
             int tagW = decided ? decidedTagWidth(font) + 4 : 0;
             int right = x + w - 7 - tagW;
-            int nameW = Math.min(font.width(name), w / 3);
-            Ui.textFit(g, font, name, x + 7, y + (h - 8) / 2, nameW, ink, false);
             int facesW = Math.min(voters.size() * 9, w / 4);
-            Ui.textFit(g, font, formatDesc(i), x + 14 + nameW, y + (h - 8) / 2, w - nameW - facesW - tw - tagW - 34,
-                    inv ? Ui.INK : Ui.DIM, false);
+            Ui.textFit(g, font, name, x + 7, y + (h - 8) / 2, right - tw - facesW - 12 - (x + 7), ink, false);
             Ui.text(g, font, tally, right - tw, y + (h - 8) / 2, most ? Ui.PAPER : Ui.DIM, false);
             faces(g, voters, right - 5 - tw - facesW, y + (h - 8) / 2, facesW);
         }
@@ -546,7 +582,6 @@ final class LobbyStage {
         int rowH = Math.max(24, Math.min(34, (h - (all.length - 1) * 4) / all.length));
         int labelW = Math.min(86, w / 4);
         int chips = LobbyParam.TIERS + 1;
-        int chipW = (w - labelW - (chips - 1) * 4) / chips;
         for (int r = 0; r < all.length; r++) {
             LobbyParam p = all[r];
             int ry = y + r * (rowH + 4);
@@ -555,9 +590,16 @@ final class LobbyStage {
             Ui.textFit(g, font, tr("lobby.param.current", currentLabel(p, sync)), x, ry + 14, labelW - 6, Ui.DIM, false);
             int decided = s.params().get(p.ordinal());
             int mine = me == null ? -1 : me.params().get(p.ordinal());
+            List<String> labels = new ArrayList<>();
+            labels.add(tr("lobby.param.keep"));
+            for (int t = 0; t < LobbyParam.TIERS; t++) {
+                labels.add(tierLabel(p, t));
+            }
+            int[] widths = chipWidths(font, labels, w - labelW - (chips - 1) * 4);
+            int cx = x + labelW;
             for (int t = -1; t < LobbyParam.TIERS; t++) {
                 int tier = t;
-                int cx = x + labelW + (t + 1) * (chipW + 4);
+                int chipW = widths[t + 1];
                 List<Member> voters = new ArrayList<>();
                 if (tier >= 0) {
                     for (Member m : s.members()) {
@@ -573,8 +615,7 @@ final class LobbyStage {
                 int fill = inv ? Ui.PAPER : isDecided ? c.acc(Ui.LIME) : hov ? Ui.PANEL2 : Ui.PANEL;
                 Ui.plate(g, cx, ry, chipW, rowH, fill, 3);
                 int ink = inv || isDecided ? Ui.INK : Ui.PAPER;
-                String label = tier < 0 ? tr("lobby.param.keep") : tierLabel(p, tier);
-                Ui.textFit(g, font, label, cx + 5, ry + 3, chipW - 8, ink, false);
+                Ui.textFit(g, font, labels.get(t + 1), cx + 5, ry + 3, chipW - 8, ink, false);
                 if (tier >= 0) {
                     Ui.text(g, font, String.valueOf(voters.size()), cx + 5, ry + rowH - 11, isDecided ? Ui.INK : Ui.DIM, false);
                     faces(g, voters, cx + 13, ry + rowH - 11, chipW - 16);
@@ -594,8 +635,31 @@ final class LobbyStage {
                         sent(false, isMine);
                     }
                 });
+                cx += chipW + 4;
             }
         }
+    }
+
+    /**
+     * The widths of a row's chips, {@code labels} on them, sharing {@code room}: equal shares, or, when an equal share
+     * would cut a label and the labels fit together, each label's width plus an equal part of the room left.
+     */
+    private static int[] chipWidths(Font font, List<String> labels, int room) {
+        int n = labels.size();
+        int[] need = new int[n];
+        int sum = 0;
+        boolean cut = false;
+        for (int i = 0; i < n; i++) {
+            need[i] = font.width(labels.get(i)) + 8;
+            sum += need[i];
+            cut |= need[i] > room / n;
+        }
+        boolean shared = cut && sum <= room;
+        int[] widths = new int[n];
+        for (int i = 0; i < n; i++) {
+            widths[i] = shared ? need[i] + (room - sum) / n : room / n;
+        }
+        return widths;
     }
 
     static String tierLabel(LobbyParam p, int tier) {
@@ -642,6 +706,7 @@ final class LobbyStage {
         for (String id : s.bans()) {
             bans.add(CardFace.name(id));
         }
+        int bansRow = rows.size();
         rows.add(new String[]{tr("lobby.summary.bans"), bans.isEmpty() ? tr("lobby.summary.none") : String.join(tr("common.list_separator"), bans)});
         for (LobbyParam p : LobbyParam.values()) {
             rows.add(new String[]{tr("lobby.param." + p.name().toLowerCase(Locale.ROOT)), paramLabel(p, s, sync)});
@@ -663,7 +728,10 @@ final class LobbyStage {
             Ui.textFit(g, font, rows.get(i)[0], x + 8, ly, keyW, Ui.DIM, false);
             // A value takes up to three lines, as many as fit while the rows below it keep one line each.
             int room = y + h - ly - 9 - (rows.size() - 1 - i) * 12;
-            List<String> value = wrapList(font, rows.get(i)[1], lw - keyW - 30, Math.clamp(1 + room / 10, 1, 3));
+            int lines = Math.clamp(1 + room / 10, 1, 3);
+            int max = lw - keyW - 30;
+            String text = i == bansRow && !bans.isEmpty() ? banList(font, bans, max, lines) : rows.get(i)[1];
+            List<String> value = wrapList(font, text, max, lines);
             for (int l = 0; l < value.size(); l++) {
                 Ui.text(g, font, value.get(l), x + 14 + keyW + e, ly + l * 10, Ui.PAPER, false);
             }
@@ -709,6 +777,48 @@ final class LobbyStage {
      * cut with an ellipsis; an item wider than a line falls back to {@link Ui#wrap}.
      */
     private static List<String> wrapList(Font font, String s, int max, int maxLines) {
+        List<String> lines = listLines(font, s, max);
+        if (lines == null) {
+            return Ui.wrap(font, s, max, maxLines);
+        }
+        if (lines.size() <= maxLines) {
+            return lines;
+        }
+        List<String> kept = new ArrayList<>(lines.subList(0, maxLines - 1));
+        StringBuilder rest = new StringBuilder();
+        for (String l : lines.subList(maxLines - 1, lines.size())) {
+            // English items end in ", ", whose space went with the break; Chinese marks need none.
+            if (!rest.isEmpty() && rest.charAt(rest.length() - 1) == ',') {
+                rest.append(' ');
+            }
+            rest.append(l);
+        }
+        kept.add(Ui.fit(font, rest.toString(), max));
+        return kept;
+    }
+
+    /**
+     * The banned cards' {@code names} as a list in {@code maxLines} lines {@code max} wide: all of them, or as many as
+     * fit followed by how many more there are (「空降、路标等 6 张」, "Airdrop, Signpost and 4 more").
+     */
+    private static String banList(Font font, List<String> names, int max, int maxLines) {
+        String text = "";
+        for (int k = names.size(); k >= 1; k--) {
+            String shown = String.join(tr("common.list_separator"), names.subList(0, k));
+            text = k == names.size() ? shown : tr("lobby.summary.more", shown, names.size() - k, names.size());
+            List<String> lines = listLines(font, text, max);
+            if ((lines == null ? Ui.wrap(font, text, max, Integer.MAX_VALUE) : lines).size() <= maxLines) {
+                break;
+            }
+        }
+        return text;
+    }
+
+    /**
+     * Every line of the list {@code s} {@code max} wide, broken only after a list mark, or null when an item is wider
+     * than a line.
+     */
+    private static List<String> listLines(Font font, String s, int max) {
         List<String> items = new ArrayList<>();
         int from = 0;
         for (int i = 0; i < s.length(); i++) {
@@ -733,23 +843,10 @@ final class LobbyStage {
         lines.add(line.stripTrailing());
         for (String l : lines) {
             if (font.width(l) > max) {
-                return Ui.wrap(font, s, max, maxLines);
+                return null;
             }
         }
-        if (lines.size() <= maxLines) {
-            return lines;
-        }
-        List<String> kept = new ArrayList<>(lines.subList(0, maxLines - 1));
-        StringBuilder rest = new StringBuilder();
-        for (String l : lines.subList(maxLines - 1, lines.size())) {
-            // English items end in ", ", whose space went with the break; Chinese marks need none.
-            if (!rest.isEmpty() && rest.charAt(rest.length() - 1) == ',') {
-                rest.append(' ');
-            }
-            rest.append(l);
-        }
-        kept.add(Ui.fit(font, rest.toString(), max));
-        return kept;
+        return lines;
     }
 
     /** The description's last line: what the card is in this lobby and what a click on it does. */

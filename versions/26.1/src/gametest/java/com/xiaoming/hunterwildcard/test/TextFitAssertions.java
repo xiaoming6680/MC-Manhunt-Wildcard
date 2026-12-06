@@ -201,11 +201,11 @@ final class TextFitAssertions {
         c.waitTicks(10);
     }
 
-    /** Nothing drawn on the screen open now is cut: {@code where} names it in the failure. */
-    static void whole(ClientGameTestContext c, String where) {
+    /** The texts cut on the screen open now, each noted with {@code where}. */
+    static List<String> cuts(ClientGameTestContext c, String where) {
         List<String> cut = new ArrayList<>();
         record(c, cut, where);
-        report(cut);
+        return cut;
     }
 
     /** The texts cut in a few frames drawn after what changed has settled, each noted with {@code where}. */
@@ -216,7 +216,8 @@ final class TextFitAssertions {
         c.runOnClient(client -> Ui.recordedCuts().forEach(text -> cut.add(where + ": " + text)));
     }
 
-    private static void report(List<String> cut) {
+    /** Fails with every text in {@code cut}, if there is any. */
+    static void report(List<String> cut) {
         if (!cut.isEmpty()) {
             throw new AssertionError("Text cut (" + cut.size() + "): " + String.join("; ", cut));
         }

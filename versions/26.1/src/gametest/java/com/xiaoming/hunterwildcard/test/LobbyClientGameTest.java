@@ -170,14 +170,29 @@ public final class LobbyClientGameTest implements FabricClientGameTest {
         c.waitTicks(SETTLE);
         check(c.computeOnClient(client -> LobbyClient.state().members().size()) == 6, "All six players are members");
 
-        sides(c, server, bots);
-        format(c, server, bots);
-        cards(c, server, bots);
-        params(c, server, bots);
-        ready(c, server, bots);
+        List<String> cut = new ArrayList<>();
+        sides(c, server, bots, cut);
+        format(c, server, bots, cut);
+        cards(c, server, bots, cut);
+        params(c, server, bots, cut);
+        ready(c, server, bots, cut);
     }
 
-    private static void sides(ClientGameTestContext c, TestServerContext server, List<ServerPlayer> bots) {
+    /**
+     * The texts cut on the step open now, in Chinese and then in English, added to {@code cut}; the English screen is
+     * screenshotted as {@code shot} with {@code -en}, and the round goes on in Chinese.
+     */
+    private static void whole(ClientGameTestContext c, String step, String shot, List<String> cut) {
+        cut.addAll(TextFitAssertions.cuts(c, "zh_cn lobby " + step));
+        setLanguage(c, "en_us");
+        c.waitTicks(SETTLE);
+        cut.addAll(TextFitAssertions.cuts(c, "en_us lobby " + step));
+        c.takeScreenshot(shot + "-en");
+        setLanguage(c, "zh_cn");
+        c.waitTicks(SETTLE);
+    }
+
+    private static void sides(ClientGameTestContext c, TestServerContext server, List<ServerPlayer> bots, List<String> cut) {
         server.runOnServer(s -> {
             LobbyManager lobby = LobbyManager.getInstance();
             lobby.act(player(s), new LobbyActionPayload(Kind.SIDE, "hunter", 0));
@@ -191,6 +206,7 @@ public final class LobbyClientGameTest implements FabricClientGameTest {
                 && count(LobbyClient.state(), "hunter") == 2 && count(LobbyClient.state(), "none") == 1, 40);
         c.waitTicks(SETTLE);
         c.takeScreenshot("lobby-sides");
+        whole(c, "sides", "lobby-sides", cut);
         String host = c.computeOnClient(client -> client.player.getGameProfile().name());
         check(c.computeOnClient(client -> Ui.skinFace(host) && Ui.skinFace(NAMES[0])),
                 "The members' faces are their skins: they are on the player list");
@@ -231,7 +247,7 @@ public final class LobbyClientGameTest implements FabricClientGameTest {
         waitFor(c, "the member who left to be gone", client -> LobbyClient.state().members().size() == 6, 20);
     }
 
-    private static void format(ClientGameTestContext c, TestServerContext server, List<ServerPlayer> bots) {
+    private static void format(ClientGameTestContext c, TestServerContext server, List<ServerPlayer> bots, List<String> cut) {
         step(c, server, LobbyStep.FORMAT, "lobby-format");
         server.runOnServer(s -> {
             LobbyManager lobby = LobbyManager.getInstance();
@@ -246,9 +262,10 @@ public final class LobbyClientGameTest implements FabricClientGameTest {
         waitFor(c, "the format with the most votes to be taken", client -> LobbyClient.state().format() == 2, 20);
         c.waitTicks(SETTLE);
         c.takeScreenshot("lobby-format");
+        whole(c, "format", "lobby-format", cut);
     }
 
-    private static void cards(ClientGameTestContext c, TestServerContext server, List<ServerPlayer> bots) {
+    private static void cards(ClientGameTestContext c, TestServerContext server, List<ServerPlayer> bots, List<String> cut) {
         List<String> enabled = server.computeOnServer(s -> {
             GameManager game = GameManager.getInstance();
             return game.getWildcardManager().getRuleStatuses(game.getConfig()).stream()
@@ -285,15 +302,8 @@ public final class LobbyClientGameTest implements FabricClientGameTest {
         c.getInput().setCursorPos(0, 0);
         c.waitTicks(SETTLE);
         c.takeScreenshot("lobby-cards");
-        // The cards are as wide as the language's longest name needs, in two lines when it has to: every name shows
-        // whole, in English too; the round goes on in Chinese.
-        TextFitAssertions.whole(c, "zh_cn lobby cards");
-        setLanguage(c, "en_us");
-        c.waitTicks(SETTLE);
-        TextFitAssertions.whole(c, "en_us lobby cards");
-        c.takeScreenshot("lobby-cards-en");
-        setLanguage(c, "zh_cn");
-        c.waitTicks(SETTLE);
+        // The cards are as wide as the language's longest name needs, in two lines when it has to.
+        whole(c, "cards", "lobby-cards", cut);
         cardHover(c, enabled.getFirst());
         encounterCards(c, enabled.getFirst());
         smallWindow(c, "lobby-cards-small");
@@ -384,7 +394,7 @@ public final class LobbyClientGameTest implements FabricClientGameTest {
         c.waitTicks(2);
     }
 
-    private static void params(ClientGameTestContext c, TestServerContext server, List<ServerPlayer> bots) {
+    private static void params(ClientGameTestContext c, TestServerContext server, List<ServerPlayer> bots, List<String> cut) {
         step(c, server, LobbyStep.PARAMS, "lobby-params");
         server.runOnServer(s -> {
             LobbyManager lobby = LobbyManager.getInstance();
@@ -399,9 +409,10 @@ public final class LobbyClientGameTest implements FabricClientGameTest {
         waitFor(c, "the parameters to reach the client", client -> LobbyClient.state().params().equals(List.of(0, 3, -1)), 20);
         c.waitTicks(SETTLE);
         c.takeScreenshot("lobby-params");
+        whole(c, "params", "lobby-params", cut);
     }
 
-    private static void ready(ClientGameTestContext c, TestServerContext server, List<ServerPlayer> bots) {
+    private static void ready(ClientGameTestContext c, TestServerContext server, List<ServerPlayer> bots, List<String> cut) {
         step(c, server, LobbyStep.READY, "lobby-ready");
         server.runOnServer(s -> {
             LobbyManager lobby = LobbyManager.getInstance();
@@ -413,6 +424,9 @@ public final class LobbyClientGameTest implements FabricClientGameTest {
                 client -> LobbyClient.state().members().stream().filter(LobbyStatePayload.Member::ready).count() == 3, 20);
         c.waitTicks(SETTLE);
         c.takeScreenshot("lobby-ready");
+        whole(c, "ready", "lobby-ready", cut);
+        // Every step's line, hint and box shows whole in both languages.
+        TextFitAssertions.report(cut);
         smallWindow(c, "lobby-ready-small");
 
         // Without runners the start goes back to the sides step and says why.
