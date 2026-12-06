@@ -1658,7 +1658,7 @@
   "hunterwildcard.item.shop.rift_tracker": "Rift Tracker",
   "hunterwildcard.item.shop.decoy.lore": "Places a decoy at your feet that hunters' compasses point to for 3 minutes; it stops once a hunter comes within 10 blocks and cannot be used during Silence",
   "hunterwildcard.item.shop.flashbang.lore": "Thrown; hunters within 8 blocks of where it lands are blinded for 8 seconds",
-  "hunterwildcard.item.shop.cloak.lore": "Fully hidden for 3 minutes, armour and held items included; compasses and Locator Pulses cannot find you. Attacking ends it, and it cannot be used during Exposure or while you carry a bounty",
+  "hunterwildcard.item.shop.cloak.lore": "Invisible for 3 minutes, armour and held items included; no compass or Locator Pulse finds you. Attacking ends it; unusable during Exposure or a bounty on you",
   "hunterwildcard.item.shop.evac.lore": "After a 2-second channel, teleports you to safe ground 300 to 500 blocks away in the same dimension. Damage breaks the channel",
   "hunterwildcard.item.shop.extra_life.lore": "Adds one life to yourself when bought",
   "hunterwildcard.item.shop.team_life.lore": "Adds one life to every runner in the field when bought; once per side per round",
