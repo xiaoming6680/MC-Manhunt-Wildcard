@@ -2,7 +2,6 @@ package com.xiaoming.hunterwildcard.test;
 
 import com.google.gson.JsonObject;
 import com.xiaoming.hunterwildcard.client.ClientGameStatus;
-import com.xiaoming.hunterwildcard.client.console.CardFace;
 import com.xiaoming.hunterwildcard.client.console.CardPreview;
 import com.xiaoming.hunterwildcard.client.console.ConsoleScreen;
 import com.xiaoming.hunterwildcard.client.console.RulesDraft;
@@ -20,7 +19,10 @@ import com.xiaoming.hunterwildcard.util.HunterWildcardText;
 import com.xiaoming.hunterwildcard.util.ModItems;
 import com.xiaoming.hunterwildcard.wildcard.WildcardCatalog;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.IntStream;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -107,10 +109,10 @@ final class TextFitAssertions {
     /**
      * Every page of the console in each language, in the window the test has made 1920×1080: no text drawn on it is cut
      * ({@link Ui#recordCuts}). The match and rules pages are checked with each goal of each side (the rules page with
-     * limited hunter respawns once); the result page shows {@link ConsoleClientGameTest#madeUpRound}. The faces of the
-     * wildcard page show as much of a card's name as they hold, the enlarged card beside the hovered one all of it, so
-     * card names cut there are not counted. The mouse rests in the top left corner, over nothing; the configuration and
-     * the round are put back afterwards, and the game is left in English.
+     * limited hunter respawns once); the wildcard page is scrolled through so that every card's face is drawn
+     * ({@link #wildCards}); the result page shows {@link ConsoleClientGameTest#madeUpRound}. Elsewhere the mouse rests in
+     * the top left corner, over nothing; the configuration and the round are put back afterwards, and the game is left
+     * in English.
      */
     static void console(ClientGameTestContext c) {
         List<String> cut = new ArrayList<>();
@@ -142,14 +144,12 @@ final class TextFitAssertions {
                 record(c, cut, language + " rules " + goal[0] + "/" + goal[1]);
             }
             c.runOnClient(client -> RulesDraft.revert());
-            for (String page : List.of("wild", "display")) {
-                c.getInput().pressKey(GLFW.GLFW_KEY_TAB);
-                c.waitTicks(40);
-                List<String> here = new ArrayList<>();
-                record(c, here, language + " " + page);
-                List<String> names = c.computeOnClient(client -> WildcardCatalog.CARDS.stream().map(card -> CardFace.name(card.id())).toList());
-                here.stream().filter(line -> !page.equals("wild") || names.stream().noneMatch(name -> line.endsWith(": " + name))).forEach(cut::add);
-            }
+            c.getInput().pressKey(GLFW.GLFW_KEY_TAB);
+            c.waitTicks(40);
+            wildCards(c, cut, language + " wild");
+            c.getInput().pressKey(GLFW.GLFW_KEY_TAB);
+            c.waitTicks(40);
+            record(c, cut, language + " display");
             c.runOnClient(client -> {
                 round.set(ClientGameStatus.details);
                 ClientGameStatus.details = ConsoleClientGameTest.madeUpRound();
@@ -164,6 +164,47 @@ final class TextFitAssertions {
             c.waitTicks(5);
         }
         ShopTestKit.setLanguage(c, "en_us");
+        report(cut);
+    }
+
+    /**
+     * The wildcard page, scrolled from the top two notches at a time with the mouse on the grid until every card has
+     * been drawn, so that each card's name is checked once; scrolled back afterwards, the mouse in the top left corner.
+     */
+    private static void wildCards(ClientGameTestContext c, List<String> cut, String where) {
+        List<String> ids = WildcardCatalog.CARDS.stream().map(WildcardCatalog.Card::id).toList();
+        double[] at = c.computeOnClient(client -> {
+            int[] r = ((ConsoleScreen) client.screen).hitRect("card:" + ids.getFirst());
+            if (r == null) {
+                throw new AssertionError("The wildcard page shows its first card at the top");
+            }
+            double k = client.getWindow().getGuiScale();
+            return new double[]{(r[0] + r[2]) / 2.0 * k, (r[1] + r[3]) / 2.0 * k};
+        });
+        c.getInput().setCursorPos(at[0], at[1]);
+        Set<String> drawn = new HashSet<>();
+        Set<String> here = new LinkedHashSet<>();
+        for (int i = 0; i < 20 && drawn.size() < ids.size(); i++) {
+            List<String> seen = new ArrayList<>();
+            record(c, seen, where);
+            here.addAll(seen);
+            drawn.addAll(c.computeOnClient(client -> ids.stream()
+                    .filter(id -> ((ConsoleScreen) client.screen).hitRect("card:" + id) != null).toList()));
+            c.getInput().scroll(-2);
+        }
+        if (drawn.size() < ids.size()) {
+            throw new AssertionError("Scrolled through, the wildcard page draws every card: " + drawn.size() + " of " + ids.size());
+        }
+        cut.addAll(here);
+        c.getInput().scroll(40);
+        c.getInput().setCursorPos(0, 0);
+        c.waitTicks(10);
+    }
+
+    /** Nothing drawn on the screen open now is cut: {@code where} names it in the failure. */
+    static void whole(ClientGameTestContext c, String where) {
+        List<String> cut = new ArrayList<>();
+        record(c, cut, where);
         report(cut);
     }
 

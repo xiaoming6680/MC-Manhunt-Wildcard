@@ -280,6 +280,15 @@ public final class LobbyClientGameTest implements FabricClientGameTest {
         c.getInput().setCursorPos(0, 0);
         c.waitTicks(SETTLE);
         c.takeScreenshot("lobby-cards");
+        // The cards are as wide as the language's longest name needs, in two lines when it has to: every name shows
+        // whole, in English too; the round goes on in Chinese.
+        TextFitAssertions.whole(c, "zh_cn lobby cards");
+        setLanguage(c, "en_us");
+        c.waitTicks(SETTLE);
+        TextFitAssertions.whole(c, "en_us lobby cards");
+        c.takeScreenshot("lobby-cards-en");
+        setLanguage(c, "zh_cn");
+        c.waitTicks(SETTLE);
         cardHover(c, enabled.getFirst());
         encounterCards(c, enabled.getFirst());
         smallWindow(c, "lobby-cards-small");
@@ -306,7 +315,8 @@ public final class LobbyClientGameTest implements FabricClientGameTest {
         for (int i = 0; i < 12 && !shown; i++) {
             int[] up = lobbyRect(c, vanish);
             int[] down = lobbyRect(c, step);
-            shown = up != null && down != null && up[3] - up[1] >= CardFace.H - iconTop && down[3] - down[1] >= iconBottom;
+            int cardH = c.computeOnClient(client -> CardFace.h());
+            shown = up != null && down != null && up[3] - up[1] >= cardH - iconTop && down[3] - down[1] >= iconBottom;
             if (!shown) {
                 c.getInput().scroll(1);
                 c.waitTicks(5);

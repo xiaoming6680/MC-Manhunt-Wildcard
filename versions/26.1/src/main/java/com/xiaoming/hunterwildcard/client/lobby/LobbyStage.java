@@ -443,10 +443,12 @@ final class LobbyStage {
         int top = y + 24;
         int areaH = h - 24;
         int gap = 5;
-        int cols = Math.max(1, (w + gap) / (CardFace.W + gap));
-        int gx = x + Math.floorDiv(w - (cols * (CardFace.W + gap) - gap), 2);
+        int cardW = CardFace.w();
+        int cardH = CardFace.h();
+        int cols = Math.max(1, (w + gap) / (cardW + gap));
+        int gx = x + Math.floorDiv(w - (cols * (cardW + gap) - gap), 2);
         int rows = (list.size() + cols - 1) / cols;
-        int contentH = rows * (CardFace.H + gap) - gap + 6;
+        int contentH = rows * (cardH + gap) - gap + 6;
         maxScroll = Math.max(0, contentH - areaH);
         scroll = Math.max(0, Math.min(maxScroll, scroll));
         listY0 = top;
@@ -459,9 +461,9 @@ final class LobbyStage {
         g.enableScissor(x - 2, top, x + w + 2, top + areaH);
         for (int i = 0; i < list.size(); i++) {
             Card card = list.get(i);
-            int cx = gx + (i % cols) * (CardFace.W + gap);
-            int cy = top + 4 + (i / cols) * (CardFace.H + gap) - scroll;
-            if (cy + CardFace.H < top || cy > top + areaH) {
+            int cx = gx + (i % cols) * (cardW + gap);
+            int cy = top + 4 + (i / cols) * (cardH + gap) - scroll;
+            if (cy + cardH < top || cy > top + areaH) {
                 continue;
             }
             int votes = 0;
@@ -472,7 +474,7 @@ final class LobbyStage {
             }
             boolean banned = s.bans().contains(card.id());
             boolean voted = mine.contains(card.id());
-            boolean hov = c.hover(cx, Math.max(cy, top), CardFace.W, Math.min(cy + CardFace.H, top + areaH) - Math.max(cy, top));
+            boolean hov = c.hover(cx, Math.max(cy, top), cardW, Math.min(cy + cardH, top + areaH) - Math.max(cy, top));
             boolean inv = Ui.first(c.since("card:" + card.id()));
             g.pose().pushMatrix();
             g.pose().translate(cx, cy - (hov ? 2 : 0));
@@ -483,9 +485,9 @@ final class LobbyStage {
             CardFace.draw(g, font, card, inv);
             Ui.fade = fade;
             if (banned) {
-                Ui.stripes(g, 1, 1, CardFace.W - 2, CardFace.H - 14, Ui.alpha(Ui.MAG, 0.35F), 0);
-                Ui.fill(g, 0, CardFace.H - 13, CardFace.W, CardFace.H, Ui.MAG);
-                Ui.textCentered(g, font, Ui.fit(font, tr("lobby.cards.banned"), CardFace.W - 4), CardFace.W / 2, CardFace.H - 11, Ui.INK, false);
+                Ui.stripes(g, 1, 1, cardW - 2, cardH - 14, Ui.alpha(Ui.MAG, 0.35F), 0);
+                Ui.fill(g, 0, cardH - 13, cardW, cardH, Ui.MAG);
+                Ui.textCentered(g, font, Ui.fit(font, tr("lobby.cards.banned"), cardW - 4), cardW / 2, cardH - 11, Ui.INK, false);
             }
             if (votes > 0) {
                 String v = "×" + votes;
@@ -493,10 +495,10 @@ final class LobbyStage {
                 Ui.text(g, font, v, 1, 0, Ui.INK, false);
             }
             if (voted) {
-                Ui.frame(g, -1, -1, CardFace.W + 2, CardFace.H + 2, c.acc(Ui.LIME));
-                Ui.diamond(g, CardFace.W - 5, 5, 3, c.acc(Ui.LIME));
+                Ui.frame(g, -1, -1, cardW + 2, cardH + 2, c.acc(Ui.LIME));
+                Ui.diamond(g, cardW - 5, 5, 3, c.acc(Ui.LIME));
             } else if (hov) {
-                Ui.frame(g, -1, -1, CardFace.W + 2, CardFace.H + 2, Ui.alpha(Ui.LIME, 0.7F));
+                Ui.frame(g, -1, -1, cardW + 2, cardH + 2, Ui.alpha(Ui.LIME, 0.7F));
             }
             g.pose().popMatrix();
             if (hov) {
@@ -507,9 +509,9 @@ final class LobbyStage {
                 hoverState = cardState(isHost, banned, voted);
             }
             int hy0 = Math.max(cy, top);
-            int hy1 = Math.min(cy + CardFace.H, top + areaH);
+            int hy1 = Math.min(cy + cardH, top + areaH);
             if (hy1 > hy0) {
-                c.hit("card:" + card.id(), cx, hy0, cx + CardFace.W, hy1, () -> {
+                c.hit("card:" + card.id(), cx, hy0, cx + cardW, hy1, () -> {
                     c.mark("card:" + card.id());
                     if (isHost) {
                         LobbyScreen.send(new LobbyActionPayload(Kind.DECIDE_BAN, card.id(), banned ? 0 : 1));
@@ -773,7 +775,7 @@ final class LobbyStage {
             preview.clear();
             return;
         }
-        preview.draw(g, c.font(), card, hoverX, hoverY, CardFace.W, screenW, bottom, now,
+        preview.draw(g, c.font(), card, hoverX, hoverY, CardFace.w(), screenW, bottom, now,
                 hoverBanned ? Ui.MAG : Ui.LIME, c.acc(Ui.LIME), hoverState);
     }
 

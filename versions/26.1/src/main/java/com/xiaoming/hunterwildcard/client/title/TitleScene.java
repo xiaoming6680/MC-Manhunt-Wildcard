@@ -264,7 +264,7 @@ final class TitleScene {
                 // A far card would shrink its name to a smudge in a small window; it grows while it turns.
                 scale += (legible - scale) * Ui.steps(sinceTurn, 1, FACE_GROW);
             }
-            float cw = CardFace.W * scale;
+            float cw = CardFace.w() * scale;
             int x0 = left ? 6 : layout.colX() + layout.colW() + 6;
             float x = x0 + (sideW - cw) * spec[1];
             float travel = (float) ((spec[2] * range + t * 6.0 * spec[0]) % range);
@@ -279,12 +279,12 @@ final class TitleScene {
             g.pose().translate(x + cw / 2, y);
             g.pose().rotate(turn);
             g.pose().scale(scale * (faceWindow ? sx : 1.0F), scale);
-            g.pose().translate(-CardFace.W / 2.0F, -CardFace.H / 2.0F);
+            g.pose().translate(-CardFace.w() / 2.0F, -CardFace.h() / 2.0F);
             if (face) {
                 List<WildcardCatalog.Card> deck = WildcardCatalog.CARDS;
                 CardFace.draw(g, font, deck.get(Math.floorMod(window * 5 + i * 7, deck.size())), false);
             } else {
-                CardFace.back(g, font, 0, 0, CardFace.W, CardFace.H, 0);
+                CardFace.back(g, font, 0, 0, CardFace.w(), CardFace.h(), 0);
             }
             g.pose().popMatrix();
         }

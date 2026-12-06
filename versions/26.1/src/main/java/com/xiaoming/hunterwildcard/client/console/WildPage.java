@@ -31,8 +31,6 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  * places and squashes the leaving ones flat in three frames.</p>
  */
 final class WildPage {
-    private static final int CARD_W = CardFace.W;
-    private static final int CARD_H = CardFace.H;
     private static final int GAP = 5;
     private static final String[] TABS = {"all", "situation", "encounter"};
     private static final String[] LEAN_IDS = CardFace.LEAN_IDS;
@@ -287,12 +285,14 @@ final class WildPage {
     // ---------------------------------------------------------------- card grid
 
     private void grid(GuiGraphicsExtractor g, int x0, int y, int cw, int[] deck) {
+        int cardW = CardFace.w();
+        int cardH = CardFace.h();
         List<Card> list = visibleCards();
         int y1 = c.gh() - 32;
-        int cols = Math.max(1, (cw + GAP) / (CARD_W + GAP));
-        int gx = x0 + Math.floorDiv(cw - (cols * (CARD_W + GAP) - GAP), 2);
+        int cols = Math.max(1, (cw + GAP) / (cardW + GAP));
+        int gx = x0 + Math.floorDiv(cw - (cols * (cardW + GAP) - GAP), 2);
         int rows = (list.size() + cols - 1) / cols;
-        int total = rows * (CARD_H + GAP) + 2;
+        int total = rows * (cardH + GAP) + 2;
         int max = Math.max(0, total - (y1 - y));
         int sc = c.scroll("wild", x0, y, x0 + cw + 6, y1, max);
         Set<String> ids = trackLeaving(list);
@@ -305,15 +305,15 @@ final class WildPage {
         for (int i = 0; i < list.size(); i++) {
             Card card = list.get(i);
             String id = card.id();
-            int tx = gx + (i % cols) * (CARD_W + GAP);
-            int ty = y + 3 + (i / cols) * (CARD_H + GAP);
+            int tx = gx + (i % cols) * (cardW + GAP);
+            int ty = y + 3 + (i / cols) * (cardH + GAP);
             if (now < dealAt + (long) (i * Ui.FRAME_MS) && !Ui.reduce()) {
                 continue;
             }
             float[] p = cardPos.get(id);
             if (p == null) {
                 // Dealt from under the lean bar.
-                p = new float[]{deck[0] - CARD_W / 2.0F, deck[1] + sc - 20};
+                p = new float[]{deck[0] - cardW / 2.0F, deck[1] + sc - 20};
                 cardPos.put(id, p);
             }
             p[0] = ease(p[0], tx, 0.62);
@@ -331,7 +331,7 @@ final class WildPage {
                 }
             }
             float dy = p[1] - sc;
-            if (dy + CARD_H < y - 30 || dy > y1) {
+            if (dy + cardH < y - 30 || dy > y1) {
                 continue;
             }
             drawCard(g, card, Math.round(p[0]), Math.round(dy), landed.contains(id));
@@ -363,6 +363,8 @@ final class WildPage {
 
     /** Leaving cards: a blank back squashed towards its bottom edge in three frames, then removed. */
     private void drawLeaving(GuiGraphicsExtractor g, Set<String> ids, int sc) {
+        int cardW = CardFace.w();
+        int cardH = CardFace.h();
         Iterator<Map.Entry<String, Leaving>> it = leaving.entrySet().iterator();
         while (it.hasNext()) {
             Map.Entry<String, Leaving> e = it.next();
@@ -375,11 +377,11 @@ final class WildPage {
             }
             float k = Ui.steps(d, 1, SQUASH);
             g.pose().pushMatrix();
-            g.pose().translate(l.x() + CARD_W / 2.0F, l.y() - sc + CARD_H);
+            g.pose().translate(l.x() + cardW / 2.0F, l.y() - sc + cardH);
             g.pose().scale(1, k);
-            g.pose().translate(-CARD_W / 2.0F, -CARD_H);
-            Ui.plate(g, 0, 0, CARD_W, CARD_H, Ui.INK, 4);
-            Ui.frame(g, 2, 2, CARD_W - 4, CARD_H - 4, Ui.alpha(Ui.PAPER, 0.2F));
+            g.pose().translate(-cardW / 2.0F, -cardH);
+            Ui.plate(g, 0, 0, cardW, cardH, Ui.INK, 4);
+            Ui.frame(g, 2, 2, cardW - 4, cardH - 4, Ui.alpha(Ui.PAPER, 0.2F));
             g.pose().popMatrix();
         }
     }
@@ -389,10 +391,12 @@ final class WildPage {
      * turning face up is then tapped (drawn larger, dropping back in steps) with one inverted frame.
      */
     private void drawCard(GuiGraphicsExtractor g, Card card, int x, int y, boolean isLanded) {
+        int cardW = CardFace.w();
+        int cardH = CardFace.h();
         String id = card.id();
         boolean on = enabled(id);
         x += c.shakeX("card:" + id);
-        boolean hov = isLanded && c.mouseIn(x, y, x + CARD_W, y + CARD_H);
+        boolean hov = isLanded && c.mouseIn(x, y, x + cardW, y + cardH);
         Long flipAt = flips.get(id);
         long fl = flipAt == null ? Long.MAX_VALUE / 2 : c.t() - flipAt;
         boolean flipping = fl >= 0 && fl < 7 * Ui.FRAME_MS && !Ui.reduce();
@@ -406,9 +410,9 @@ final class WildPage {
         boolean inv = faceNow && Ui.first(fl - FLIP_HALF);
         int lift = hov ? 2 : 0;
         g.pose().pushMatrix();
-        g.pose().translate(x + CARD_W / 2.0F, y - lift + CARD_H / 2.0F);
+        g.pose().translate(x + cardW / 2.0F, y - lift + cardH / 2.0F);
         g.pose().scale(sx * tap, tap);
-        g.pose().translate(-CARD_W / 2.0F, -CARD_H / 2.0F);
+        g.pose().translate(-cardW / 2.0F, -cardH / 2.0F);
         if (face) {
             cardFace(g, card, inv);
         } else {
@@ -419,30 +423,35 @@ final class WildPage {
             return;
         }
         if (hov && ConsoleScreen.op()) {
-            Ui.frame(g, x - 1, y - 1 - lift, CARD_W + 2, CARD_H + 2, Ui.LIME);
+            Ui.frame(g, x - 1, y - 1 - lift, cardW + 2, cardH + 2, Ui.LIME);
         }
         if (RulesDraft.cardChanged(id)) {
             Ui.fill(g, x + 3, y + 3 - lift, x + 6, y + 6 - lift, c.acc(Ui.LIME));
         }
-        cardCenter.put(id, new int[]{x + CARD_W / 2, y + 18});
+        cardCenter.put(id, new int[]{x + cardW / 2, y + 18});
         if (hov) {
-            hover = new Hover(card, x, y - lift, CARD_W);
+            hover = new Hover(card, x, y - lift, cardW);
         }
-        c.hit("card:" + id, x, y, x + CARD_W, y + CARD_H, () -> clickCard(card));
+        c.hit("card:" + id, x, y, x + cardW, y + cardH, () -> clickCard(card));
     }
 
     private void cardFace(GuiGraphicsExtractor g, Card card, boolean inv) {
         CardFace.draw(g, c.font(), card, inv);
     }
 
+    /** A switched-off card: a dim back with the name at its foot, in the lines the face gives it. */
     private void cardBack(GuiGraphicsExtractor g, Card card, boolean isLanded) {
-        Ui.plate(g, 0, 0, CARD_W, CARD_H, Ui.INK, 4);
-        Ui.frame(g, 2, 2, CARD_W - 4, CARD_H - 4, Ui.alpha(Ui.PAPER, 0.1F));
-        Ui.stripes(g, 4, 4, CARD_W - 8, CARD_H - 18, Ui.alpha(Ui.PAPER, 0.05F), 0);
-        Ui.diamond(g, CARD_W / 2, 18, 5, Ui.alpha(Ui.PAPER, 0.16F));
-        Ui.diamond(g, CARD_W / 2, 18, 2, Ui.INK);
-        if (isLanded) {
-            Ui.textCentered(g, c.font(), Ui.fit(c.font(), name(card.id()), CARD_W - 4), CARD_W / 2, CARD_H - 13, Ui.DIM, false);
+        int w = CardFace.w();
+        int h = CardFace.h();
+        List<String> lines = isLanded ? CardFace.nameLines(c.font(), name(card.id()), w) : List.of();
+        int nameY = h - 13 - Math.max(0, lines.size() - 1) * 10;
+        Ui.plate(g, 0, 0, w, h, Ui.INK, 4);
+        Ui.frame(g, 2, 2, w - 4, h - 4, Ui.alpha(Ui.PAPER, 0.1F));
+        Ui.stripes(g, 4, 4, w - 8, nameY - 5, Ui.alpha(Ui.PAPER, 0.05F), 0);
+        Ui.diamond(g, w / 2, 18, 5, Ui.alpha(Ui.PAPER, 0.16F));
+        Ui.diamond(g, w / 2, 18, 2, Ui.INK);
+        for (int i = 0; i < lines.size(); i++) {
+            Ui.textCentered(g, c.font(), Ui.fit(c.font(), lines.get(i), w - 4), w / 2, nameY + i * 10, Ui.DIM, false);
         }
     }
 
