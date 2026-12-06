@@ -39,6 +39,7 @@ final class CardTextAssertions {
     static void run(ClientGameTestContext c) {
         keys();
         percents();
+        joins();
         c.runOnClient(client -> whole(client.font));
     }
 
@@ -78,6 +79,25 @@ final class CardTextAssertions {
         }
         if (!bare.isEmpty()) {
             throw new AssertionError("Bare per cent sign (" + bare.size() + "): " + String.join(", ", bare));
+        }
+    }
+
+    /**
+     * No string joins pieces of information with a middle dot or a bar: they are written as a sentence, with commas,
+     * semicolons or colons. Only the old screens' footer separator is a bar on its own.
+     */
+    private static void joins() {
+        List<String> joined = new ArrayList<>();
+        for (String language : LANGUAGES) {
+            for (var entry : load(language).entrySet()) {
+                String text = entry.getValue().getAsString();
+                if (!entry.getKey().equals("hunterwildcard.screen.footer.separator") && (text.contains("·") || text.contains(" | "))) {
+                    joined.add(language + " " + entry.getKey());
+                }
+            }
+        }
+        if (!joined.isEmpty()) {
+            throw new AssertionError("Information joined with a dot or a bar (" + joined.size() + "): " + String.join(", ", joined));
         }
     }
 
